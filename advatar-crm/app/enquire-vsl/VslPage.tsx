@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { EnquiryFlow } from "@/app/enquire/EnquiryFlow";
@@ -113,7 +113,15 @@ export function VslPage({ initial, canEdit, ready }: { initial: VslContent; canE
 
       {/* 1. The pitch */}
       <section className="vsl-hero">
-        <Edit editing={editing} as="h1" className="vsl-title" value={c.title} onChange={(v) => patch({ title: v })} label="Title" />
+        {editing ? (
+          <RichEdit multiline={false} value={c.title} onChange={(v) => patch({ title: v })} label="Title" className="vsl-title-edit" />
+        ) : (
+          c.title.trim() && (
+            <FitTitle>
+              <RichText value={c.title} />
+            </FitTitle>
+          )
+        )}
         {editing ? (
           <RichEdit value={c.subheading} onChange={(v) => patch({ subheading: v })} label="Subheading" className="vsl-sub-edit" />
         ) : (
@@ -252,6 +260,45 @@ export function VslPage({ initial, canEdit, ready }: { initial: VslContent; canE
 // =================================================================
 // Pieces
 // =================================================================
+
+/**
+ * The page's big title: as large as it can be while still fitting on
+ * two lines, from 64px down to 34px. On a phone there isn't the width
+ * for two large lines, so it keeps its phone size and wraps as needed.
+ */
+function FitTitle({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = "";
+      if (window.innerWidth < 720) return;
+      for (let size = 64; size >= 34; size -= 1) {
+        el.style.fontSize = `${size}px`;
+        const line = parseFloat(getComputedStyle(el).lineHeight) || size * 1.08;
+        if (el.getBoundingClientRect().height <= line * 2 + 2) break;
+      }
+    };
+    fit();
+    let width = window.innerWidth;
+    const onResize = () => {
+      if (window.innerWidth !== width) {
+        width = window.innerWidth;
+        fit();
+      }
+    };
+    window.addEventListener("resize", onResize);
+    // The page's font arrives after the first paint, and is a different width.
+    document.fonts?.ready.then(fit).catch(() => undefined);
+    return () => window.removeEventListener("resize", onResize);
+  });
+  return (
+    <h1 ref={ref} className="vsl-title">
+      {children}
+    </h1>
+  );
+}
 
 /** A piece of text that turns into a box to type in while editing. */
 function Edit({

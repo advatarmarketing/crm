@@ -4269,14 +4269,69 @@ a.cw-meter:hover { border-color: var(--border-2); }
   padding: 28px 0 8px;
 }
 
+/* Wider than the column under it, so a long title fits on two large
+   lines (FitTitle in VslPage.tsx sizes it to do so). */
 .vsl-title {
   font-family: var(--font-display);
-  font-size: clamp(30px, 5.4vw, 52px);
+  font-size: clamp(30px, 7vw, 52px);
   line-height: 1.08;
   letter-spacing: -0.02em;
-  margin: 0 auto 14px;
-  max-width: 820px;
+  width: min(1180px, calc(100vw - 32px));
+  margin: 0 0 16px 50%;
+  transform: translateX(-50%);
   text-wrap: balance;
+}
+
+/* A highlight: the brand's orange, as a colour rather than a box. */
+mark.vsl-hl {
+  color: #e8862a;
+  background: linear-gradient(100deg, #f08a24 0%, #f5a84a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+:root[data-theme="dark"] mark.vsl-hl {
+  background: linear-gradient(100deg, #f29b38 0%, #ffbf73 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) mark.vsl-hl {
+    background: linear-gradient(100deg, #f29b38 0%, #ffbf73 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+}
+
+/* In the editor a highlight is a soft orange marker, easy to see. */
+.vsl-rich-area mark,
+.vsl-rich-area span[style*="background"] {
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+  background: #ffd59e;
+  border-radius: 3px;
+}
+
+.vsl-rich-bar .vsl-rich-hl {
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vsl-title-edit {
+  max-width: 900px;
+  margin: 0 auto 16px;
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.vsl-title-edit .vsl-rich-area {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .vsl-sub {

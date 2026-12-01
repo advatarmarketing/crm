@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { domToRich, richToHtml } from "@/lib/rich-text";
+import { domToRich, isHighlight, richToHtml } from "@/lib/rich-text";
 
 /**
- * A text box that shows its formatting as you type, with Bold, Italic
- * and Underline buttons (and the usual Ctrl/⌘ + B, I, U). Pasting
+ * A text box that shows its formatting as you type, with Bold, Italic,
+ * Underline and Highlight buttons (and the usual Ctrl/⌘ + B, I, U). Pasting
  * brings the words only, never another site's styling. What it hands
  * back is the safe stored form in lib/rich-text.tsx.
  */
@@ -24,7 +24,7 @@ export function RichEdit({
   className?: string;
 }) {
   const area = useRef<HTMLDivElement>(null);
-  const [on, setOn] = useState({ bold: false, italic: false, underline: false });
+  const [on, setOn] = useState({ bold: false, italic: false, underline: false, highlight: false });
 
   // Filled once; after that the box is the source and only reports back,
   // so the cursor never jumps while typing.
@@ -36,12 +36,22 @@ export function RichEdit({
   const emit = () => {
     if (area.current) onChange(domToRich(area.current));
   };
+  /** The highlighted element the cursor is in, if any. */
+  const highlightAround = (): HTMLElement | null => {
+    let n: Node | null = window.getSelection()?.anchorNode ?? null;
+    while (n && n !== area.current) {
+      if (n.nodeType === 1 && isHighlight(n as HTMLElement)) return n as HTMLElement;
+      n = n.parentNode;
+    }
+    return null;
+  };
   const look = () => {
     try {
       setOn({
         bold: document.queryCommandState("bold"),
         italic: document.queryCommandState("italic"),
         underline: document.queryCommandState("underline"),
+        highlight: Boolean(highlightAround()),
       });
     } catch {
       /* not supported: the buttons just don't light up */
@@ -51,6 +61,26 @@ export function RichEdit({
     area.current?.focus();
     document.execCommand("styleWithCSS", false, "false");
     document.execCommand(cmd);
+    emit();
+    look();
+  };
+
+  /**
+   * On: colours the selected words. Off (with the cursor inside a
+   * highlight): takes that whole highlight away.
+   */
+  const highlight = () => {
+    area.current?.focus();
+    const around = highlightAround();
+    if (around) {
+      around.replaceWith(...Array.from(around.childNodes));
+    } else {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) return;
+      document.execCommand("styleWithCSS", false, "true");
+      document.execCommand("hiliteColor", false, "#ffd59e");
+      document.execCommand("styleWithCSS", false, "false");
+    }
     emit();
     look();
   };
@@ -75,6 +105,17 @@ export function RichEdit({
         {button("bold", "B", "Bold")}
         {button("italic", "I", "Italic")}
         {button("underline", "U", "Underline")}
+        <button
+          type="button"
+          className={`vsl-rich-hl ${on.highlight ? "is-on" : ""}`}
+          aria-pressed={on.highlight}
+          aria-label="Highlight"
+          title="Highlight the selected words (click again inside a highlight to remove it)"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={highlight}
+        >
+          <mark className="vsl-hl">Highlight</mark>
+        </button>
       </div>
       <div
         ref={area}
