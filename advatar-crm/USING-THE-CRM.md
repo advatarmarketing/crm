@@ -346,7 +346,7 @@ Enquiries from it land on the Leads board as **Website enquiry (VSL page)**.
 **Editing it:**
 1. Sign in to the CRM as the CEO or operations, then open the page. An **Edit page** bar appears at the top.
 2. Every heading and paragraph becomes a box to type in. The button texts and links are editable too.
-3. **Video and case study media:** paste a Cloudinary link. Video and image links both work.
+3. **Video and case study media:** paste a Cloudinary or Google Drive link. Video and image links both work. For Drive, use the file's own share link (Share → Copy link) and set it to "Anyone with the link".
 4. **Logos:** press **Upload logos** and choose any number at once. Each one is turned into the same light shape at the same height, so the strip looks even whatever the original looked like. Transparent PNGs come out best. Name them, move them left or right, or remove them.
 5. **Case studies and testimonials:** add, edit, move up or down, or remove them.
 6. Press **Save changes**. Nothing changes for visitors until you do.

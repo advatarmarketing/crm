@@ -4732,3 +4732,13 @@ textarea.vsl-input {
     width: 100%;
   }
 }
+
+.vsl-link-note {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+.vsl-link-note.is-problem {
+  color: var(--danger-fg);
+}
