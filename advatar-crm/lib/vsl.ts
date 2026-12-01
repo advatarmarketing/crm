@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { driveFileId } from "@/lib/video-links";
 
 /**
  * The video sales letter page, app.advatar.co.uk/enquire-vsl (0062).
@@ -26,7 +27,7 @@ export interface VslCase {
   body: string;
   /** Who said it, or whose business it is: "Sarah, owner of Mehfil". */
   person: string;
-  /** A Cloudinary link (video or image), or empty for none. */
+  /** A Cloudinary or Google Drive link (video or picture), or empty for none. */
   media_url: string;
 }
 
@@ -188,10 +189,36 @@ export function checkVsl(raw: unknown): { ok: true; value: VslContent } | { ok: 
   return { ok: false, error: `${issue.message}${where ? ` (${where})` : ""}` };
 }
 
+/**
+ * Said under a video or media box while editing when the link pasted
+ * won't play on the page. Google Drive is the usual one: a folder link,
+ * or the address of Drive itself, instead of the file's own share link.
+ */
+export function mediaLinkProblem(url: string): string | null {
+  const u = url.trim();
+  if (!u) return null;
+  if (!/^https:\/\//i.test(u)) return "Links must start with https://";
+  let host = "";
+  try {
+    host = new URL(u).hostname;
+  } catch {
+    return "That doesn’t look like a link.";
+  }
+  if (/(^|\.)(drive|docs)\.google\.com$/.test(host) && !driveFileId(u)) {
+    return /\/folders\//.test(u)
+      ? "That’s a Google Drive folder. Open the video itself in Drive, then Share → Copy link, and paste that."
+      : "That Google Drive link isn’t a file’s share link. Open the video in Drive, then Share → Copy link, and paste that.";
+  }
+  return null;
+}
+
 /** What a case study's link shows: a picture, a video, or nothing. */
 export function mediaKind(url: string): "image" | "video" | null {
   const u = url.trim();
   if (!u) return null;
+  // A Drive file plays in Drive's own preview, which shows a picture
+  // just as well as a video, so it is treated as one either way.
+  if (driveFileId(u)) return "video";
   if (/\/image\/upload\//.test(u) || /\.(jpe?g|png|webp|gif|avif)(\?|#|$)/i.test(u)) return "image";
   return "video";
 }

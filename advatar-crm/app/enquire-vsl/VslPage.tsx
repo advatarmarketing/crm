@@ -5,7 +5,7 @@ import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { EnquiryFlow } from "@/app/enquire/EnquiryFlow";
 import { playerFor } from "@/lib/video-links";
-import { mediaKind, newId, type VslCase, type VslContent, type VslLinkSection } from "@/lib/vsl";
+import { mediaKind, mediaLinkProblem, newId, type VslCase, type VslContent, type VslLinkSection } from "@/lib/vsl";
 import { evenOutLogo } from "@/lib/vsl-logo";
 import { saveVslAction, uploadVslLogoAction } from "./actions";
 
@@ -106,8 +106,9 @@ export function VslPage({ initial, canEdit, ready }: { initial: VslContent; canE
 
         {editing ? (
           <label className="vsl-field">
-            <span>Video link (Cloudinary)</span>
-            <input value={c.video_url} onChange={(e) => patch({ video_url: e.target.value })} placeholder="https://res.cloudinary.com/…/video/upload/…" />
+            <span>Video link (Cloudinary or Google Drive)</span>
+            <input value={c.video_url} onChange={(e) => patch({ video_url: e.target.value })} placeholder="https://res.cloudinary.com/… or https://drive.google.com/file/d/…" />
+            <LinkNote url={c.video_url} />
           </label>
         ) : null}
         <Media url={c.video_url} wide placeholder={editing ? "Paste the video link above to show it here." : null} />
@@ -261,7 +262,19 @@ function Edit({
   return <Tag className={className}>{value}</Tag>;
 }
 
-/** A Cloudinary (or YouTube, Vimeo…) video, or a picture. */
+/**
+ * Under a media link while editing: what's wrong with it, or for a
+ * Google Drive file the one thing that can't be checked from here.
+ */
+function LinkNote({ url }: { url: string }) {
+  const problem = mediaLinkProblem(url);
+  if (problem) return <span className="vsl-link-note is-problem">{problem}</span>;
+  if (/(^|\.)(drive|docs)\.google\.com\//i.test(url.replace(/^https:\/\//i, "")))
+    return <span className="vsl-link-note">Make sure it’s shared as “Anyone with the link”, or visitors will see Drive’s “request access” page.</span>;
+  return null;
+}
+
+/** A Cloudinary or Google Drive (or YouTube, Vimeo…) video, or a picture. */
 function Media({ url, wide = false, placeholder }: { url: string; wide?: boolean; placeholder?: string | null }) {
   const kind = mediaKind(url);
   if (!kind) return placeholder ? <div className="vsl-media vsl-media--empty">{placeholder}</div> : null;
@@ -451,8 +464,9 @@ function CaseCard({
           <input value={item.person} onChange={(e) => onChange({ person: e.target.value })} placeholder="Sarah, owner of Mehfil" />
         </label>
         <label className="vsl-field">
-          <span>Video or picture (Cloudinary link, optional)</span>
-          <input value={item.media_url} onChange={(e) => onChange({ media_url: e.target.value })} placeholder="https://res.cloudinary.com/…" />
+          <span>Video or picture (Cloudinary or Google Drive link, optional)</span>
+          <input value={item.media_url} onChange={(e) => onChange({ media_url: e.target.value })} placeholder="https://res.cloudinary.com/… or https://drive.google.com/file/d/…" />
+          <LinkNote url={item.media_url} />
         </label>
         <Media url={item.media_url} />
       </article>
