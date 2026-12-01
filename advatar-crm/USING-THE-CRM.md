@@ -348,5 +348,8 @@ Enquiries from it land on the Leads board as **Website enquiry (VSL page)**.
 2. Every heading and paragraph becomes a box to type in. The button texts and links are editable too.
 3. **Video and case study media:** paste a Cloudinary or Google Drive link. Video and image links both work. For Drive, use the file's own share link (Share → Copy link) and set it to "Anyone with the link".
 4. **Logos:** press **Upload logos** and choose any number at once. Each one is turned into the same light shape at the same height, so the strip looks even whatever the original looked like. Transparent PNGs come out best. Name them, move them left or right, or remove them.
-5. **Case studies and testimonials:** add, edit, move up or down, or remove them.
+5. **Case studies and testimonials:** add, edit, move up or down, or remove them. Each one can have as many photos, videos and links as you like:
+   - **+ Add a video or photo**: a Cloudinary or Google Drive link, or a YouTube video. Several show as a gallery visitors swipe through, with arrows.
+   - **+ Add a link**: an Instagram, TikTok, YouTube or Facebook page or post, or a website. Each shows as a button with the platform's icon under the text. Give it your own words (e.g. "@theirbrand on Instagram"), or leave the box empty to show the platform's name.
+   - **Formatting:** the story, the title and the "who said it" line, the subheading, and the text in the three link sections have **B**, *I* and U buttons. Ctrl/⌘ + B, I or U work too.
 6. Press **Save changes**. Nothing changes for visitors until you do.

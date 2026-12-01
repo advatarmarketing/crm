@@ -4742,3 +4742,241 @@ textarea.vsl-input {
 .vsl-link-note.is-problem {
   color: var(--danger-fg);
 }
+
+/* VSL: text with bold / italic / underline while editing */
+.vsl-rich {
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  text-align: left;
+}
+
+.vsl-sub-edit {
+  max-width: 640px;
+  margin: 0 auto 18px;
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.vsl-rich-bar {
+  display: flex;
+  gap: 4px;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.vsl-rich-bar button {
+  min-width: 30px;
+  height: 28px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.vsl-rich-bar button:hover {
+  background: var(--surface-2);
+}
+
+.vsl-rich-bar button.is-on {
+  color: var(--text-1);
+  background: var(--surface-2);
+  border-color: var(--border-2);
+}
+
+.vsl-rich-area {
+  min-height: 92px;
+  padding: 10px 12px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text-1);
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+.vsl-rich-area.is-single {
+  min-height: 0;
+}
+
+.vsl-rich-area:empty::before {
+  content: attr(data-placeholder);
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.vsl-rich:focus-within {
+  border-color: var(--text-3);
+}
+
+/* VSL: a case study's photos and videos, swiped one at a time */
+.vsl-gallery {
+  position: relative;
+  min-width: 0;
+}
+
+.vsl-gallery-track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: var(--radius-lg);
+  background: #0b0b0b;
+  box-shadow: var(--shadow-md);
+}
+
+.vsl-gallery-track::-webkit-scrollbar {
+  display: none;
+}
+
+.vsl-slide {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  aspect-ratio: 4 / 5;
+  max-height: 640px;
+  display: grid;
+  place-items: center;
+}
+
+.vsl-media.is-fill {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: contain;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.vsl-gallery-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  line-height: 1;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.vsl-gallery-arrow.is-prev {
+  left: 10px;
+}
+
+.vsl-gallery-arrow.is-next {
+  right: 10px;
+}
+
+.vsl-gallery-arrow:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vsl-gallery-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.vsl-gallery-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border-2);
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.vsl-gallery-dots i.is-on {
+  background: var(--text-1);
+  transform: scale(1.25);
+}
+
+/* VSL: link buttons under a case study */
+.vsl-case-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.vsl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-1);
+  text-decoration: none;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+  max-width: 100%;
+}
+
+.vsl-chip span:not([aria-hidden]) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vsl-chip:hover {
+  border-color: var(--text-3);
+  transform: translateY(-1px);
+}
+
+.vsl-chip.is-instagram svg { color: #d6249f; }
+.vsl-chip.is-tiktok svg { color: var(--text-1); }
+.vsl-chip.is-youtube svg { color: #ff0000; }
+.vsl-chip.is-facebook svg { color: #1877f2; }
+.vsl-chip.is-linkedin svg { color: #0a66c2; }
+
+/* VSL: editing a case study's media */
+.vsl-field-label {
+  display: block;
+  font-size: 13px;
+  color: var(--text-3);
+  margin-bottom: 6px;
+}
+
+.vsl-media-editor {
+  margin-top: 4px;
+  text-align: left;
+}
+
+.vsl-media-row {
+  padding: 10px 12px 2px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.vsl-media-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.vsl-media-preview {
+  margin-top: 14px;
+  max-width: 420px;
+}

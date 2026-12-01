@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { VSL_SLUG, readVsl, type VslContent } from "@/lib/vsl";
+import { richPlain } from "@/lib/rich-text";
 import { VslPage } from "./VslPage";
 
 /**
@@ -46,7 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { content } = await load();
   return {
     title: content.title || "Work with Advatar",
-    description: content.subheading || "Tell us what you're looking for and we'll be in touch within 48 hours.",
+    description: richPlain(content.subheading) || "Tell us what you're looking for and we'll be in touch within 48 hours.",
   };
 }
 
