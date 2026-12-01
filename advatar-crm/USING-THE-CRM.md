@@ -351,5 +351,7 @@ Enquiries from it land on the Leads board as **Website enquiry (VSL page)**.
 5. **Case studies and testimonials:** add, edit, move up or down, or remove them. Each one can have as many photos, videos and links as you like:
    - **+ Add a video or photo**: a Cloudinary or Google Drive link, or a YouTube video. Several show as a gallery visitors swipe through, with arrows.
    - **+ Add a link**: an Instagram, TikTok, YouTube or Facebook page or post, or a website. Each shows as a button with the platform's icon under the text. Give it your own words (e.g. "@theirbrand on Instagram"), or leave the box empty to show the platform's name.
-   - **Formatting:** the story, the title and the "who said it" line, the subheading, and the text in the three link sections have **B**, *I* and U buttons. Ctrl/⌘ + B, I or U work too.
+   - **Formatting:** the page title, the subheading, each case study's story, title and "who said it" line, and the text in the three link sections have **B**, *I*, U and **Highlight** buttons. Ctrl/⌘ + B, I or U work too.
+   - **Highlight** turns the selected words the brand's orange. Put the cursor inside a highlight and press it again to take it off.
+   - **The page title** sizes itself to fit on two lines on a computer, as large as it can (up to 64px). On a phone it wraps onto more lines.
 6. Press **Save changes**. Nothing changes for visitors until you do.

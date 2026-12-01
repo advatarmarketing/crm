@@ -127,7 +127,7 @@ const link = z
 const section = z.object({ heading: text(160), body: text(3000), button: text(80), url: link });
 
 const schema = z.object({
-  title: text(200),
+  title: text(500),
   subheading: text(1500),
   video_url: link,
   proof_headline: text(120),
