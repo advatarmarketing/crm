@@ -5,7 +5,19 @@ import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { EnquiryFlow } from "@/app/enquire/EnquiryFlow";
 import { playerFor } from "@/lib/video-links";
-import { mediaKind, mediaLinkProblem, newId, type VslCase, type VslContent, type VslLinkSection } from "@/lib/vsl";
+import {
+  linkPlatform,
+  mediaKind,
+  mediaLinkProblem,
+  newId,
+  type PlatformId,
+  type VslCase,
+  type VslContent,
+  type VslLinkSection,
+  type VslMediaItem,
+} from "@/lib/vsl";
+import { RichText } from "@/lib/rich-text";
+import { RichEdit } from "./RichEdit";
 import { evenOutLogo } from "@/lib/vsl-logo";
 import { saveVslAction, uploadVslLogoAction } from "./actions";
 
@@ -102,7 +114,15 @@ export function VslPage({ initial, canEdit, ready }: { initial: VslContent; canE
       {/* 1. The pitch */}
       <section className="vsl-hero">
         <Edit editing={editing} as="h1" className="vsl-title" value={c.title} onChange={(v) => patch({ title: v })} label="Title" />
-        <Edit editing={editing} as="p" multiline className="vsl-sub" value={c.subheading} onChange={(v) => patch({ subheading: v })} label="Subheading" />
+        {editing ? (
+          <RichEdit value={c.subheading} onChange={(v) => patch({ subheading: v })} label="Subheading" className="vsl-sub-edit" />
+        ) : (
+          c.subheading.trim() && (
+            <p className="vsl-sub">
+              <RichText value={c.subheading} />
+            </p>
+          )
+        )}
 
         {editing ? (
           <label className="vsl-field">
@@ -241,7 +261,6 @@ function Edit({
   onChange,
   label,
   className,
-  multiline = false,
 }: {
   editing: boolean;
   as: "h1" | "h2" | "h3" | "p";
@@ -249,14 +268,9 @@ function Edit({
   onChange: (v: string) => void;
   label: string;
   className?: string;
-  multiline?: boolean;
 }) {
   if (editing) {
-    return multiline ? (
-      <textarea aria-label={label} placeholder={label} className={`vsl-input ${className ?? ""}`} rows={3} value={value} onChange={(e) => onChange(e.target.value)} />
-    ) : (
-      <input aria-label={label} placeholder={label} className={`vsl-input ${className ?? ""}`} value={value} onChange={(e) => onChange(e.target.value)} />
-    );
+    return <input aria-label={label} placeholder={label} className={`vsl-input ${className ?? ""}`} value={value} onChange={(e) => onChange(e.target.value)} />;
   }
   if (!value.trim()) return null;
   return <Tag className={className}>{value}</Tag>;
@@ -266,26 +280,29 @@ function Edit({
  * Under a media link while editing: what's wrong with it, or for a
  * Google Drive file the one thing that can't be checked from here.
  */
-function LinkNote({ url }: { url: string }) {
-  const problem = mediaLinkProblem(url);
+function LinkNote({ url, as = "media" }: { url: string; as?: "media" | "link" }) {
+  const problem = mediaLinkProblem(url, as);
   if (problem) return <span className="vsl-link-note is-problem">{problem}</span>;
   if (/(^|\.)(drive|docs)\.google\.com\//i.test(url.replace(/^https:\/\//i, "")))
-    return <span className="vsl-link-note">Make sure it’s shared as “Anyone with the link”, or visitors will see Drive’s “request access” page.</span>;
+    return as === "media" ? (
+      <span className="vsl-link-note">Make sure it’s shared as “Anyone with the link”, or visitors will see Drive’s “request access” page.</span>
+    ) : null;
   return null;
 }
 
 /** A Cloudinary or Google Drive (or YouTube, Vimeo…) video, or a picture. */
-function Media({ url, wide = false, placeholder }: { url: string; wide?: boolean; placeholder?: string | null }) {
+function Media({ url, wide = false, fill = false, placeholder }: { url: string; wide?: boolean; fill?: boolean; placeholder?: string | null }) {
   const kind = mediaKind(url);
+  const size = fill ? "is-fill" : wide ? "is-wide" : "";
   if (!kind) return placeholder ? <div className="vsl-media vsl-media--empty">{placeholder}</div> : null;
   if (kind === "image") {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" className="vsl-media vsl-media--img" loading="lazy" />;
+    return <img src={url} alt="" className={`vsl-media vsl-media--img ${size}`} loading="lazy" />;
   }
   const src = playerFor(null, url);
   if (!src) return null;
   if (src.kind === "native") {
-    return <video src={src.src} controls playsInline preload="metadata" className={`vsl-media ${wide ? "is-wide" : ""}`} />;
+    return <video src={src.src} controls playsInline preload="metadata" className={`vsl-media ${size}`} />;
   }
   if (src.kind === "frame") {
     return (
@@ -295,7 +312,7 @@ function Media({ url, wide = false, placeholder }: { url: string; wide?: boolean
         loading="lazy"
         allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
         allowFullScreen
-        className={`vsl-media is-frame ${wide ? "is-wide" : ""}`}
+        className={`vsl-media is-frame ${size}`}
       />
     );
   }
@@ -451,36 +468,52 @@ function CaseCard({
             )}
           </div>
         </div>
-        <label className="vsl-field">
+        <div className="vsl-field">
           <span>{item.kind === "testimonial" ? "Headline (optional)" : "Title"}</span>
-          <input value={item.title} onChange={(e) => onChange({ title: e.target.value })} placeholder={item.kind === "testimonial" ? "“They tripled our bookings”" : "How Mehfil doubled its takeaway orders"} />
-        </label>
-        <label className="vsl-field">
+          <RichEdit multiline={false} value={item.title} onChange={(v) => onChange({ title: v })} label={item.kind === "testimonial" ? "Headline" : "Title"} />
+        </div>
+        <div className="vsl-field">
           <span>{item.kind === "testimonial" ? "What they said" : "The story and the results"}</span>
-          <textarea rows={5} value={item.body} onChange={(e) => onChange({ body: e.target.value })} />
-        </label>
-        <label className="vsl-field">
+          <RichEdit value={item.body} onChange={(v) => onChange({ body: v })} label={item.kind === "testimonial" ? "What they said" : "The story and the results"} />
+        </div>
+        <div className="vsl-field">
           <span>{item.kind === "testimonial" ? "Who said it" : "Client"}</span>
-          <input value={item.person} onChange={(e) => onChange({ person: e.target.value })} placeholder="Sarah, owner of Mehfil" />
-        </label>
-        <label className="vsl-field">
-          <span>Video or picture (Cloudinary or Google Drive link, optional)</span>
-          <input value={item.media_url} onChange={(e) => onChange({ media_url: e.target.value })} placeholder="https://res.cloudinary.com/… or https://drive.google.com/file/d/…" />
-          <LinkNote url={item.media_url} />
-        </label>
-        <Media url={item.media_url} />
+          <RichEdit multiline={false} value={item.person} onChange={(v) => onChange({ person: v })} label="Sarah, owner of Mehfil" />
+        </div>
+        <MediaEditor items={item.media} onChange={(media) => onChange({ media })} />
       </article>
     );
   }
 
+  const visuals = item.media.filter((m) => m.type === "media");
+  const links = item.media.filter((m) => m.type === "link");
   return (
-    <article className={`vsl-case ${item.media_url ? "has-media" : ""}`}>
-      {item.media_url && <Media url={item.media_url} />}
+    <article className={`vsl-case ${visuals.length ? "has-media" : ""}`}>
+      {visuals.length > 0 && <Gallery items={visuals} />}
       <div className="vsl-case-text">
         <span className="vsl-kicker">{label}</span>
-        {item.title && <h3 className="vsl-h3">{item.title}</h3>}
-        {item.body && <p className={item.kind === "testimonial" ? "vsl-quote" : "vsl-body"}>{item.body}</p>}
-        {item.person && <p className="vsl-person">{item.person}</p>}
+        {item.title && (
+          <h3 className="vsl-h3">
+            <RichText value={item.title} />
+          </h3>
+        )}
+        {item.body && (
+          <p className={item.kind === "testimonial" ? "vsl-quote" : "vsl-body"}>
+            <RichText value={item.body} />
+          </p>
+        )}
+        {item.person && (
+          <p className="vsl-person">
+            <RichText value={item.person} />
+          </p>
+        )}
+        {links.length > 0 && (
+          <div className="vsl-case-links">
+            {links.map((l) => (
+              <LinkChip key={l.id} item={l} />
+            ))}
+          </div>
+        )}
       </div>
       <div className="vsl-case-cta">
         <span>{ctaText}</span>
@@ -500,10 +533,10 @@ function LinkBlock({ section, editing, onChange }: { section: VslLinkSection; ed
           <span>Heading</span>
           <input value={section.heading} onChange={(e) => onChange({ heading: e.target.value })} />
         </label>
-        <label className="vsl-field">
+        <div className="vsl-field">
           <span>Text</span>
-          <textarea rows={3} value={section.body} onChange={(e) => onChange({ body: e.target.value })} />
-        </label>
+          <RichEdit value={section.body} onChange={(v) => onChange({ body: v })} label="Text" />
+        </div>
         <div className="vsl-edit-row">
           <label className="vsl-field">
             <span>Button</span>
@@ -521,7 +554,11 @@ function LinkBlock({ section, editing, onChange }: { section: VslLinkSection; ed
   return (
     <section className="vsl-section vsl-link-block">
       {section.heading && <h2 className="vsl-h2">{section.heading}</h2>}
-      {section.body && <p className="vsl-body">{section.body}</p>}
+      {section.body && (
+        <p className="vsl-body">
+          <RichText value={section.body} />
+        </p>
+      )}
       {section.url && (
         <a href={section.url} target="_blank" rel="noopener" className="vsl-btn vsl-btn--quiet">
           {section.button || "Find out more"} →
@@ -531,8 +568,190 @@ function LinkBlock({ section, editing, onChange }: { section: VslLinkSection; ed
   );
 }
 
+/**
+ * A case study's photos and videos: one shows as it is; several are a
+ * gallery to swipe (or use the arrows), one at a time.
+ */
+function Gallery({ items }: { items: VslMediaItem[] }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  if (items.length === 1) return <Media url={items[0].url} />;
+  const go = (n: number) => {
+    const el = track.current;
+    if (!el) return;
+    const i = Math.max(0, Math.min(items.length - 1, n));
+    el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" });
+  };
+  return (
+    <div className="vsl-gallery" aria-roledescription="gallery">
+      <div
+        ref={track}
+        className="vsl-gallery-track"
+        onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
+      >
+        {items.map((m, i) => (
+          <div key={m.id} className="vsl-slide" aria-label={`${i + 1} of ${items.length}`}>
+            <Media url={m.url} fill />
+          </div>
+        ))}
+      </div>
+      <button type="button" className="vsl-gallery-arrow is-prev" onClick={() => go(at - 1)} disabled={at === 0} aria-label="Previous">
+        ‹
+      </button>
+      <button type="button" className="vsl-gallery-arrow is-next" onClick={() => go(at + 1)} disabled={at >= items.length - 1} aria-label="Next">
+        ›
+      </button>
+      <div className="vsl-gallery-dots" aria-hidden>
+        {items.map((m, i) => (
+          <i key={m.id} className={i === at ? "is-on" : undefined} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PlatformIcon({ id }: { id: PlatformId }) {
+  const common = { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  switch (id) {
+    case "instagram":
+      return (
+        <svg {...common}>
+          <rect x="3" y="3" width="18" height="18" rx="5" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" />
+        </svg>
+      );
+    case "tiktok":
+      return (
+        <svg {...common}>
+          <path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5" />
+          <path d="M14 3c.4 2.6 2.2 4.4 5 4.6" />
+        </svg>
+      );
+    case "youtube":
+      return (
+        <svg {...common}>
+          <rect x="2.5" y="5" width="19" height="14" rx="4" />
+          <path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor" />
+        </svg>
+      );
+    case "facebook":
+      return (
+        <svg {...common}>
+          <path d="M15 3h-2.5A3.5 3.5 0 0 0 9 6.5V21M6 11h8" />
+        </svg>
+      );
+    case "linkedin":
+      return (
+        <svg {...common}>
+          <rect x="3" y="3" width="18" height="18" rx="3" />
+          <path d="M8 10.5V17M8 7.5v.01M12 17v-6.5M12 13.5c0-2 1.2-3 2.6-3S17 11.4 17 13.5V17" />
+        </svg>
+      );
+    case "x":
+      return (
+        <svg {...common}>
+          <path d="M4 4l16 16M20 4L4 20" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" />
+        </svg>
+      );
+  }
+}
+
+function LinkChip({ item }: { item: VslMediaItem }) {
+  const p = linkPlatform(item.url);
+  return (
+    <a href={item.url} target="_blank" rel="noopener noreferrer" className={`vsl-chip is-${p.id}`}>
+      <PlatformIcon id={p.id} />
+      <span>{item.label.trim() || p.name}</span>
+      <span aria-hidden>↗</span>
+    </a>
+  );
+}
+
+/** While editing: the case study's photos, videos and links, in order. */
+function MediaEditor({ items, onChange }: { items: VslMediaItem[]; onChange: (m: VslMediaItem[]) => void }) {
+  const set = (id: string, p: Partial<VslMediaItem>) => onChange(items.map((m) => (m.id === id ? { ...m, ...p } : m)));
+  const add = (type: VslMediaItem["type"]) => onChange([...items, { id: newId("m"), type, url: "", label: "" }]);
+  const visuals = items.filter((m) => m.type === "media" && m.url.trim() && !mediaLinkProblem(m.url, "media"));
+  return (
+    <div className="vsl-media-editor">
+      <span className="vsl-field-label">Photos, videos and links</span>
+      {items.length === 0 && <p className="vsl-hint">None yet. Photos and videos show as a gallery; links show as buttons under the text.</p>}
+      {items.map((m, i) => (
+        <div key={m.id} className="vsl-media-row">
+          <div className="vsl-edit-row">
+            <span className={`vsl-media-type is-${m.type}`}>
+              {m.type === "media" ? "Video or photo" : (
+                <>
+                  <PlatformIcon id={linkPlatform(m.url).id} /> Link
+                </>
+              )}
+            </span>
+            <span style={{ flex: 1 }} />
+            <div className="vsl-tile-actions">
+              <button type="button" onClick={() => onChange(move(items, i, -1))} disabled={i === 0} aria-label="Move up">
+                ↑
+              </button>
+              <button type="button" onClick={() => onChange(move(items, i, 1))} disabled={i === items.length - 1} aria-label="Move down">
+                ↓
+              </button>
+              <button type="button" onClick={() => onChange(items.filter((x) => x.id !== m.id))}>
+                Remove
+              </button>
+            </div>
+          </div>
+          <label className="vsl-field">
+            <span className="sr-only">{m.type === "media" ? "Video or photo link" : "Link"}</span>
+            <input
+              value={m.url}
+              onChange={(e) => set(m.id, { url: e.target.value })}
+              placeholder={
+                m.type === "media"
+                  ? "Cloudinary or Google Drive link (or a YouTube video)"
+                  : "https://www.instagram.com/… , TikTok, YouTube or a website"
+              }
+            />
+            <LinkNote url={m.url} as={m.type} />
+          </label>
+          {m.type === "link" && (
+            <label className="vsl-field">
+              <span className="sr-only">Button text</span>
+              <input
+                value={m.label}
+                onChange={(e) => set(m.id, { label: e.target.value })}
+                placeholder={`Button text (optional), e.g. “@${"theirbrand"} on ${linkPlatform(m.url).name}”`}
+              />
+            </label>
+          )}
+        </div>
+      ))}
+      <div className="vsl-add" style={{ justifyContent: "flex-start", marginTop: 6 }}>
+        <button type="button" className="btn" onClick={() => add("media")}>
+          + Add a video or photo
+        </button>
+        <button type="button" className="btn" onClick={() => add("link")}>
+          + Add a link
+        </button>
+      </div>
+      {visuals.length > 0 && (
+        <div className="vsl-media-preview">
+          <span className="vsl-field-label">How the photos and videos will show</span>
+          <Gallery items={visuals} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function blankCase(kind: VslCase["kind"]): VslCase {
-  return { id: newId("case"), kind, title: "", body: "", person: "", media_url: "" };
+  return { id: newId("case"), kind, title: "", body: "", person: "", media: [] };
 }
 
 function move<T>(list: T[], i: number, dir: -1 | 1): T[] {

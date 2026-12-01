@@ -20,15 +20,30 @@ export interface VslLogo {
   url: string;
 }
 
+/**
+ * One thing attached to a case study:
+ *   "media" — a video or photo shown on the page (Cloudinary, Google
+ *             Drive, a YouTube or Vimeo video), several making a gallery;
+ *   "link"  — a button to somewhere else: their Instagram, TikTok or
+ *             YouTube page or post, their website.
+ */
+export interface VslMediaItem {
+  id: string;
+  type: "media" | "link";
+  url: string;
+  /** For a link, the words on its button. Empty: the platform's name. */
+  label: string;
+}
+
 export interface VslCase {
   id: string;
   kind: "case_study" | "testimonial";
+  /** These three may carry bold, italic and underline (lib/rich-text.tsx). */
   title: string;
   body: string;
   /** Who said it, or whose business it is: "Sarah, owner of Mehfil". */
   person: string;
-  /** A Cloudinary or Google Drive link (video or picture), or empty for none. */
-  media_url: string;
+  media: VslMediaItem[];
 }
 
 export interface VslLinkSection {
@@ -109,11 +124,11 @@ const link = z
   .max(1000)
   .refine((s) => s === "" || /^https:\/\//i.test(s), "Links must start with https://");
 
-const section = z.object({ heading: text(160), body: text(1500), button: text(80), url: link });
+const section = z.object({ heading: text(160), body: text(3000), button: text(80), url: link });
 
 const schema = z.object({
   title: text(200),
-  subheading: text(600),
+  subheading: text(1500),
   video_url: link,
   proof_headline: text(120),
   proof_line: text(200),
@@ -140,10 +155,19 @@ const schema = z.object({
       z.object({
         id: text(60).min(1),
         kind: z.enum(["case_study", "testimonial"]),
-        title: text(200),
-        body: text(4000),
+        title: text(400),
+        body: text(8000),
         person: text(160),
-        media_url: link,
+        media: z
+          .array(
+            z.object({
+              id: text(60).min(1),
+              type: z.enum(["media", "link"]),
+              url: link.refine((u) => u !== "", "Each photo, video or link needs its address"),
+              label: text(120),
+            })
+          )
+          .max(16),
       })
     )
     .max(40),
@@ -165,6 +189,16 @@ export function readVsl(raw: unknown): VslContent {
   const base: VslContent = JSON.parse(JSON.stringify(DEFAULT_VSL));
   if (!raw || typeof raw !== "object") return base;
   const merged = { ...base, ...(raw as Record<string, unknown>) } as Record<string, unknown>;
+  // Before several media: one optional link per case study.
+  if (Array.isArray(merged.cases)) {
+    merged.cases = (merged.cases as Record<string, unknown>[]).map((c) => {
+      if (!c || typeof c !== "object") return c;
+      const { media_url, ...rest } = c as Record<string, unknown> & { media_url?: unknown };
+      if (Array.isArray(rest.media)) return rest;
+      const url = typeof media_url === "string" ? media_url.trim() : "";
+      return { ...rest, media: url ? [{ id: `m_${String(rest.id ?? "x")}`, type: "media", url, label: "" }] : [] };
+    });
+  }
   for (const key of ["next", "about", "work"] as const) {
     merged[key] = { ...base[key], ...((raw as Record<string, unknown>)[key] as object | undefined) };
   }
@@ -194,9 +228,13 @@ export function checkVsl(raw: unknown): { ok: true; value: VslContent } | { ok: 
  * won't play on the page. Google Drive is the usual one: a folder link,
  * or the address of Drive itself, instead of the file's own share link.
  */
-export function mediaLinkProblem(url: string): string | null {
+export function mediaLinkProblem(url: string, as: "media" | "link" = "media"): string | null {
   const u = url.trim();
   if (!u) return null;
+  if (as === "media") {
+    const p = linkPlatform(u);
+    if (p.id !== "website" && p.id !== "youtube") return `A ${p.name} post can’t play on this page. Add it with “+ Add a link” instead.`;
+  }
   if (!/^https:\/\//i.test(u)) return "Links must start with https://";
   let host = "";
   try {
@@ -221,6 +259,26 @@ export function mediaKind(url: string): "image" | "video" | null {
   if (driveFileId(u)) return "video";
   if (/\/image\/upload\//.test(u) || /\.(jpe?g|png|webp|gif|avif)(\?|#|$)/i.test(u)) return "image";
   return "video";
+}
+
+export type PlatformId = "instagram" | "tiktok" | "youtube" | "facebook" | "linkedin" | "x" | "website";
+
+/** Which site a link goes to, for its icon and the words on its button. */
+export function linkPlatform(url: string): { id: PlatformId; name: string } {
+  let host = "";
+  try {
+    host = new URL(url.trim()).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return { id: "website", name: "Website" };
+  }
+  const is = (d: string) => host === d || host.endsWith(`.${d}`);
+  if (is("instagram.com")) return { id: "instagram", name: "Instagram" };
+  if (is("tiktok.com")) return { id: "tiktok", name: "TikTok" };
+  if (is("youtube.com") || host === "youtu.be") return { id: "youtube", name: "YouTube" };
+  if (is("facebook.com") || host === "fb.com" || host === "fb.watch") return { id: "facebook", name: "Facebook" };
+  if (is("linkedin.com")) return { id: "linkedin", name: "LinkedIn" };
+  if (is("x.com") || is("twitter.com")) return { id: "x", name: "X" };
+  return { id: "website", name: host || "Website" };
 }
 
 export function newId(prefix: string): string {
