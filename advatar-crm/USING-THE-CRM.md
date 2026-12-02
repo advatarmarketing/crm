@@ -353,5 +353,8 @@ Enquiries from it land on the Leads board as **Website enquiry (VSL page)**.
    - **+ Add a link**: an Instagram, TikTok, YouTube or Facebook page or post, or a website. Each shows as a button with the platform's icon under the text. Give it your own words (e.g. "@theirbrand on Instagram"), or leave the box empty to show the platform's name.
    - **Formatting:** the page title, the subheading, each case study's story, title and "who said it" line, and the text in the three link sections have **B**, *I*, U and **Highlight** buttons. Ctrl/⌘ + B, I or U work too.
    - **Highlight** turns the selected words the brand's orange. Put the cursor inside a highlight and press it again to take it off.
-   - **The page title** sizes itself to fit on two lines on a computer, as large as it can (up to 64px). On a phone it wraps onto more lines.
+   - **The page title** sizes itself to fit on two lines on a computer, as large as it can (up to 64px). A phone only fits about 30 characters a line at headline size, so there's an optional **shorter title for phones**: keep it to about 40 characters and it shows on two big lines. Left empty, phones get the full title on as few lines as it fits.
+   - **The main video** plays by itself, muted (phones only allow that), with a **Tap to turn on sound** button that restarts it with sound. For the best result, use a Cloudinary link. Google Drive videos also play in the page's own player when Google allows it; very large Drive files fall back to Google's player, which can't autoplay.
+   - **Photos and videos** show at their own shape, with no black bars. For a Google Drive file, choose whether it's a video or a photo under its link.
+   - **Case study text:** lines starting with "-" show as a list with orange ticks and their figures in bold, and "Info:" at the start of a paragraph is bold. A long story is folded with **Read more**.
 6. Press **Save changes**. Nothing changes for visitors until you do.
