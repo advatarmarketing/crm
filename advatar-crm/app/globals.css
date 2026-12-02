@@ -5737,3 +5737,87 @@ textarea.vsl-input {
     align-items: center;
   }
 }
+
+/* =================================================================
+   VSL gallery, one at a time (no scrolling strip): the stage fades in
+   each photo/video; arrows over it; dots are buttons.
+   ================================================================= */
+.vsl-gallery {
+  position: relative;
+  min-width: 0;
+  touch-action: pan-y;
+}
+
+.vsl-gallery-stage {
+  display: flex;
+  justify-content: center;
+  animation: vsl-stage-in 0.28s ease both;
+}
+
+@keyframes vsl-stage-in {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vsl-gallery-stage { animation: none; }
+}
+
+.vsl-gallery-stage .vsl-video,
+.vsl-gallery-stage .vsl-media--img {
+  box-shadow: var(--shadow-md);
+}
+
+.vsl-gallery-stage .vsl-media--img {
+  border-radius: var(--radius-lg);
+}
+
+.vsl-gallery-arrow {
+  top: calc(50% - 16px);
+  z-index: 2;
+}
+
+.vsl-gallery-dots button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--border-2);
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.vsl-gallery-dots button.is-on {
+  background: var(--text-1);
+  transform: scale(1.25);
+}
+
+/* On a phone, a landscape photo/video takes the card's full width;
+   back beside the text for a portrait one. */
+@media (max-width: 759px) {
+  .vsl-case.has-media.is-wide {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto;
+    grid-template-areas:
+      "media"
+      "head"
+      "meta"
+      "story"
+      "cta";
+  }
+  .vsl-case.has-media.is-wide .vsl-case-head {
+    grid-row: auto;
+    align-self: start;
+    margin-top: 16px;
+  }
+  .vsl-case.has-media.is-wide .vsl-case-meta .vsl-case-links {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .vsl-case.has-media.is-wide .vsl-gallery-arrow {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+  }
+}

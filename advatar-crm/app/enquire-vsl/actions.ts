@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { VSL_SLUG, checkVsl, newId, type VslContent } from "@/lib/vsl";
+import { cloudinaryCleanUrl } from "@/lib/video-links";
 
 /**
  * Saving the VSL page and uploading its logos. Only the CEO and
@@ -39,6 +40,7 @@ export async function saveVslAction(content: VslContent): Promise<{ error: strin
     return { error: error.message };
   }
   revalidatePath("/enquire-vsl");
+  await warmCloudinary(checked.value);
   return { error: null, content: checked.value };
 }
 
@@ -67,4 +69,21 @@ export async function uploadVslLogoAction(dataUrl: string): Promise<{ error: str
   }
   const { data } = admin.storage.from("site-media").getPublicUrl(path);
   return { error: null, url: data.publicUrl };
+}
+
+/**
+ * Asks Cloudinary for the clean copy of each video on the page (see
+ * cloudinaryCleanUrl), so it's made now rather than while the first
+ * visitor waits. Fire and forget: a slow or failed request changes
+ * nothing, as the page falls back to the file as uploaded.
+ */
+async function warmCloudinary(content: VslContent) {
+  const urls = [content.video_url, ...content.cases.flatMap((c) => c.media.filter((m) => m.type === "media").map((m) => m.url))]
+    .map((u) => cloudinaryCleanUrl(u))
+    .filter((u): u is string => Boolean(u));
+  await Promise.all(
+    Array.from(new Set(urls)).map((u) =>
+      fetch(u, { headers: { Range: "bytes=0-1023" }, signal: AbortSignal.timeout(4000), cache: "no-store" }).catch(() => undefined)
+    )
+  );
 }

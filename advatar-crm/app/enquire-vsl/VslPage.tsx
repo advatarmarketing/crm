@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { EnquiryFlow } from "@/app/enquire/EnquiryFlow";
-import { cloudinaryPosterUrl, driveFileId, drivePreviewUrl, driveStreamUrl, driveThumbUrl, playerFor } from "@/lib/video-links";
+import { cloudinaryCleanUrl, cloudinaryPosterUrl, driveFileId, drivePreviewUrl, driveStreamUrl, driveThumbUrl, playerFor } from "@/lib/video-links";
 import {
   linkPlatform,
   mediaKind,
@@ -144,9 +144,9 @@ export function VslPage({ initial, canEdit, ready }: { initial: VslContent; canE
           <RichEdit value={c.subheading} onChange={(v) => patch({ subheading: v })} label="Subheading" className="vsl-sub-edit" />
         ) : (
           c.subheading.trim() && (
-            <p className="vsl-sub">
+            <FitSub>
               <RichText value={c.subheading} />
-            </p>
+            </FitSub>
           )
         )}
 
@@ -298,12 +298,11 @@ function FitTitle({ children, hasPhoneTitle }: { children: ReactNode; hasPhoneTi
         const line = parseFloat(getComputedStyle(el).lineHeight) || size * 1.08;
         return el.getBoundingClientRect().height <= line * lines + 2;
       };
-      // Two lines first, everywhere. A phone goes down to 24px for it
-      // (22px on the narrowest, 320px-wide phones; below that it no
-      // longer reads as a headline), then allows more lines.
+      // Always two lines: as large as fits. On a phone a long title
+      // comes out small; a shorter "title on phones" keeps it big.
       const tries: [number, number, number][] = phone
-        ? [[2, 44, window.innerWidth < 360 ? 22 : 24], [3, 44, 26], [4, 40, 26]]
-        : [[2, 64, 34], [3, 64, 34]];
+        ? [[2, 44, 13], [3, 44, 13]]
+        : [[2, 64, 30], [3, 64, 30]];
       for (const [lines, max, min] of tries) {
         for (let size = max; size >= min; size -= 1) if (fits(size, lines)) return;
       }
@@ -380,6 +379,46 @@ function PhoneFitNote({ value, usingPhoneTitle }: { value: string; usingPhoneTit
   );
 }
 
+/**
+ * The subheading: on a phone, one line if it can be read on one line
+ * (down to 12px); otherwise as it is, on two.
+ */
+function FitSub({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.fontSize = "";
+      el.style.whiteSpace = "";
+      if (window.innerWidth >= 720) return;
+      el.style.whiteSpace = "nowrap";
+      for (let size = 17; size >= 12; size -= 0.5) {
+        el.style.fontSize = `${size}px`;
+        if (el.scrollWidth <= el.clientWidth + 1) return;
+      }
+      el.style.fontSize = "";
+      el.style.whiteSpace = "";
+    };
+    fit();
+    let width = window.innerWidth;
+    const onResize = () => {
+      if (window.innerWidth !== width) {
+        width = window.innerWidth;
+        fit();
+      }
+    };
+    window.addEventListener("resize", onResize);
+    document.fonts?.ready.then(fit).catch(() => undefined);
+    return () => window.removeEventListener("resize", onResize);
+  });
+  return (
+    <p ref={ref} className="vsl-sub">
+      {children}
+    </p>
+  );
+}
+
 /** A piece of text that turns into a box to type in while editing. */
 function Edit({
   editing,
@@ -429,25 +468,32 @@ function Media({
   show = "auto",
   hero = false,
   placeholder,
+  onRatio,
 }: {
   url: string;
   show?: VslMediaItem["show"];
   hero?: boolean;
   placeholder?: string | null;
+  /** Told the media's width ÷ height once it's known (a gallery lays itself out by it). */
+  onRatio?: (ratio: number) => void;
 }) {
   const kind = mediaKind(url);
   if (!kind) return placeholder ? <div className="vsl-media vsl-media--empty">{placeholder}</div> : null;
 
   if (driveFileId(url)) {
-    if (show === "photo") return <Photo src={driveThumbUrl(url, 2000)!} fallback={drivePreviewUrl(url)} />;
-    return <Video src={driveStreamUrl(url)!} poster={driveThumbUrl(url, 1280)} fallback={drivePreviewUrl(url)} hero={hero} />;
+    if (show === "photo") return <Photo src={driveThumbUrl(url, 2000)!} fallback={drivePreviewUrl(url)} onRatio={onRatio} />;
+    return <Video sources={[driveStreamUrl(url)!]} poster={driveThumbUrl(url, 1280)} fallback={drivePreviewUrl(url)} hero={hero} onRatio={onRatio} />;
   }
-  if (kind === "image") return <Photo src={url} fallback={null} />;
+  if (kind === "image") return <Photo src={url} fallback={null} onRatio={onRatio} />;
 
   const src = playerFor(null, url);
   if (!src) return null;
-  if (src.kind === "native") return <Video src={src.src} poster={cloudinaryPosterUrl(url)} fallback={null} hero={hero} />;
-  if (src.kind === "frame") return <Frame src={src.src} />;
+  if (src.kind === "native") {
+    // Cloudinary's clean re-encoded copy first (see cloudinaryCleanUrl), the file as uploaded if that fails.
+    const clean = cloudinaryCleanUrl(url);
+    return <Video sources={clean ? [clean, src.src] : [src.src]} poster={cloudinaryPosterUrl(url)} fallback={null} hero={hero} onRatio={onRatio} />;
+  }
+  if (src.kind === "frame") return <Frame src={src.src} onRatio={onRatio} />;
   return (
     <a href={src.href} target="_blank" rel="noopener noreferrer" className="vsl-btn vsl-btn--quiet">
       Watch the video ↗
@@ -455,7 +501,12 @@ function Media({
   );
 }
 
-function Frame({ src }: { src: string }) {
+function Frame({ src, onRatio }: { src: string; onRatio?: (r: number) => void }) {
+  // A framed player is always drawn 16:9.
+  useEffect(() => {
+    onRatio?.(16 / 9);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src]);
   return (
     <iframe
       src={src}
@@ -468,22 +519,44 @@ function Frame({ src }: { src: string }) {
   );
 }
 
-function Photo({ src, fallback }: { src: string; fallback: string | null }) {
+function Photo({ src, fallback, onRatio }: { src: string; fallback: string | null; onRatio?: (r: number) => void }) {
   const ref = useRef<HTMLImageElement>(null);
   const [failed, setFailed] = useState(false);
-  // It may have failed before the page's script was running to hear it.
+  const loaded = () => {
+    const img = ref.current;
+    if (img && img.naturalWidth > 0 && img.naturalHeight > 0) onRatio?.(img.naturalWidth / img.naturalHeight);
+  };
+  // It may have failed, or loaded, before the page's script was running to hear it.
   useEffect(() => {
     const img = ref.current;
     if (img && img.complete && img.naturalWidth === 0) setFailed(true);
+    else if (img?.complete) loaded();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
-  if (failed && fallback) return <Frame src={fallback} />;
+  if (failed && fallback) return <Frame src={fallback} onRatio={onRatio} />;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img ref={ref} src={src} alt="" className="vsl-media vsl-media--img" loading="lazy" onError={() => setFailed(true)} />;
+  return <img ref={ref} src={src} alt="" className="vsl-media vsl-media--img" onLoad={loaded} onError={() => setFailed(true)} />;
 }
 
-function Video({ src, poster, fallback, hero }: { src: string; poster: string | null; fallback: string | null; hero: boolean }) {
+function Video({
+  sources,
+  poster,
+  fallback,
+  hero,
+  onRatio,
+}: {
+  /** Tried in order: the next one when one fails. */
+  sources: string[];
+  poster: string | null;
+  fallback: string | null;
+  hero: boolean;
+  onRatio?: (r: number) => void;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
-  const [failed, setFailed] = useState(false);
+  const [which, setWhich] = useState(0);
+  const src = sources[Math.min(which, sources.length - 1)];
+  const failed = which >= sources.length;
+  const fail = () => setWhich((w) => w + 1);
   const [muted, setMuted] = useState(hero);
   /**
    * The video's own width ÷ height, once known. The box is drawn at
@@ -494,13 +567,17 @@ function Video({ src, poster, fallback, hero }: { src: string; poster: string | 
   const [ratio, setRatio] = useState<number | null>(null);
   const measure = () => {
     const v = ref.current;
-    if (v && v.videoWidth > 0 && v.videoHeight > 0) setRatio(v.videoWidth / v.videoHeight);
+    if (v && v.videoWidth > 0 && v.videoHeight > 0) {
+      setRatio(v.videoWidth / v.videoHeight);
+      onRatio?.(v.videoWidth / v.videoHeight);
+    }
   };
 
   // It may have failed (or loaded) before the page's script was running to hear it.
   useEffect(() => {
-    if (ref.current?.error) setFailed(true);
+    if (ref.current?.error) fail();
     else measure();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
 
   // Autoplay is only allowed muted, and iOS wants the muted flag set on
@@ -513,7 +590,7 @@ function Video({ src, poster, fallback, hero }: { src: string; poster: string | 
     v.play().catch(() => undefined);
   }, [hero, src]);
 
-  if (failed && fallback) return <Frame src={fallback} />;
+  if (failed && fallback) return <Frame src={fallback} onRatio={onRatio} />;
 
   const soundOn = () => {
     const v = ref.current;
@@ -528,6 +605,7 @@ function Video({ src, poster, fallback, hero }: { src: string; poster: string | 
   return (
     <div className={`vsl-video ${hero ? "is-hero" : ""} ${ratio !== null && ratio < 1 ? "is-portrait" : ""}`}>
       <video
+        key={src}
         ref={ref}
         src={src}
         poster={poster ?? undefined}
@@ -541,7 +619,7 @@ function Video({ src, poster, fallback, hero }: { src: string; poster: string | 
         autoPlay={hero}
         muted={hero}
         loop={hero && muted}
-        onError={() => setFailed(true)}
+        onError={fail}
         onClick={hero && muted ? soundOn : undefined}
       />
       {hero && muted && (
@@ -666,6 +744,8 @@ function CaseCard({
   last: boolean;
 }) {
   const [confirm, setConfirm] = useState(false);
+  /** The photo/video showing is landscape: on a phone it takes the card's full width. */
+  const [wide, setWide] = useState(false);
   const label = item.kind === "testimonial" ? "Testimonial" : "Case study";
 
   if (editing) {
@@ -723,13 +803,13 @@ function CaseCard({
   const visuals = item.media.filter((m) => m.type === "media");
   const links = item.media.filter((m) => m.type === "link");
   return (
-    <article className={`vsl-case ${visuals.length ? "has-media" : ""}`}>
+    <article className={`vsl-case ${visuals.length ? "has-media" : ""} ${wide ? "is-wide" : ""}`}>
       {/* Placed by the grid: on a phone the photos/videos take the left
           half with the heading and details beside them and the story
           underneath, full width; on a computer it's media left, text right. */}
       {visuals.length > 0 && (
         <div className="vsl-case-media">
-          <Gallery items={visuals} />
+          <Gallery items={visuals} onShape={setWide} />
         </div>
       )}
       <div className="vsl-case-head">
@@ -815,63 +895,72 @@ function LinkBlock({ section, editing, onChange }: { section: VslLinkSection; ed
 }
 
 /**
- * A case study's photos and videos: one shows as it is; several are a
- * gallery to swipe (or use the arrows), one at a time. Each keeps its
- * own shape, and the gallery grows or shrinks to the one showing, so
- * there are no black bars. Moving on pauses a video left playing.
+ * A case study's photos and videos, one at a time: swipe, or use the
+ * arrows or dots. Only the one showing is on the page, so moving on
+ * stops a video that was playing, and each keeps its own shape. It
+ * tells the card whether what's showing is landscape, so on a phone a
+ * horizontal video can take the card's full width and a vertical one
+ * sit beside the text.
  */
-function Gallery({ items }: { items: VslMediaItem[] }) {
-  const track = useRef<HTMLDivElement>(null);
+function Gallery({ items, onShape }: { items: VslMediaItem[]; onShape?: (wide: boolean) => void }) {
   const [at, setAt] = useState(0);
-  const [height, setHeight] = useState<number | undefined>(undefined);
+  const ratios = useRef(new Map<string, number>());
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const item = items[Math.min(at, items.length - 1)];
 
+  // Coming back to one already seen: its shape is known straight away.
   useEffect(() => {
-    const el = track.current;
-    if (!el) return;
-    const slides = Array.from(el.children) as HTMLElement[];
-    const size = () => setHeight(slides[at]?.offsetHeight || undefined);
-    size();
-    el.querySelectorAll("video").forEach((v, i) => {
-      if (!slides[at]?.contains(v)) (v as HTMLVideoElement).pause();
-      void i;
-    });
-    const watch = new ResizeObserver(size);
-    slides.forEach((s) => watch.observe(s));
-    return () => watch.disconnect();
-  }, [at, items.length]);
+    const r = ratios.current.get(item.id);
+    if (r) onShape?.(r > 1.05);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.id]);
 
-  if (items.length === 1) return <Media url={items[0].url} show={items[0].show} />;
-  const go = (n: number) => {
-    const el = track.current;
-    if (!el) return;
-    const i = Math.max(0, Math.min(items.length - 1, n));
-    el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" });
-  };
+  const go = (n: number) => setAt(Math.max(0, Math.min(items.length - 1, n)));
+  const several = items.length > 1;
+
   return (
-    <div className="vsl-gallery" aria-roledescription="gallery">
-      <div
-        ref={track}
-        className="vsl-gallery-track"
-        style={{ height }}
-        onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
-      >
-        {items.map((m, i) => (
-          <div key={m.id} className="vsl-slide" aria-label={`${i + 1} of ${items.length}`}>
-            <Media url={m.url} show={m.show} />
+    <div
+      className="vsl-gallery"
+      aria-roledescription={several ? "gallery" : undefined}
+      onTouchStart={(e) => {
+        const t = e.touches[0];
+        touch.current = { x: t.clientX, y: t.clientY };
+      }}
+      onTouchEnd={(e) => {
+        const start = touch.current;
+        touch.current = null;
+        if (!start || !several) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - start.x;
+        const dy = t.clientY - start.y;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) go(at + (dx < 0 ? 1 : -1));
+      }}
+    >
+      <div key={item.id} className="vsl-gallery-stage" aria-label={several ? `${at + 1} of ${items.length}` : undefined}>
+        <Media
+          url={item.url}
+          show={item.show}
+          onRatio={(r) => {
+            ratios.current.set(item.id, r);
+            onShape?.(r > 1.05);
+          }}
+        />
+      </div>
+      {several && (
+        <>
+          <button type="button" className="vsl-gallery-arrow is-prev" onClick={() => go(at - 1)} disabled={at === 0} aria-label="Previous">
+            ‹
+          </button>
+          <button type="button" className="vsl-gallery-arrow is-next" onClick={() => go(at + 1)} disabled={at >= items.length - 1} aria-label="Next">
+            ›
+          </button>
+          <div className="vsl-gallery-dots">
+            {items.map((m, i) => (
+              <button key={m.id} type="button" className={i === at ? "is-on" : undefined} aria-label={`Show ${i + 1} of ${items.length}`} onClick={() => go(i)} />
+            ))}
           </div>
-        ))}
-      </div>
-      <button type="button" className="vsl-gallery-arrow is-prev" onClick={() => go(at - 1)} disabled={at === 0} aria-label="Previous">
-        ‹
-      </button>
-      <button type="button" className="vsl-gallery-arrow is-next" onClick={() => go(at + 1)} disabled={at >= items.length - 1} aria-label="Next">
-        ›
-      </button>
-      <div className="vsl-gallery-dots" aria-hidden>
-        {items.map((m, i) => (
-          <i key={m.id} className={i === at ? "is-on" : undefined} />
-        ))}
-      </div>
+        </>
+      )}
     </div>
   );
 }
