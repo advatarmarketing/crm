@@ -362,7 +362,7 @@ Enquiries from it land on the Leads board as **Website enquiry (VSL page)**.
 ## Website enquiries (Prospects → Enquiries)
 
 Every form sent from app.advatar.co.uk/enquire or /enquire-vsl does three things:
-1. **Notifies you (the CEO).** A pop-up appears top right on a computer, or across the top on a phone, as soon as you're in the app, or the next time you log in. It's also in the bell, and you get an email if email is set up.
+1. **Notifies you (the CEO)** with a big pop-up as soon as you're in the app, or the next time you log in. It's also in the bell, and you get an email if email is set up.
 2. **Opens the enquiry when you click.** Clicking the pop-up or the bell takes you to **Prospects → Enquiries**, scrolled to that enquiry and outlined.
 3. **Shows the enquiry there:** where it came from (enquiry page or VSL page), when, their name, phone and email, and their answers. Each one has:
    - **Call**, **WhatsApp** and **Email** buttons;
@@ -371,3 +371,13 @@ Every form sent from app.advatar.co.uk/enquire or /enquire-vsl does three things
    - **Open the lead**.
 
 The number on the Enquiries tab is how many haven't been contacted yet. Enquiries are still leads on the Leads board too.
+
+## Notification pop-ups
+
+Every new notification, for everyone (enquiries, uploads, client feedback and approvals, tasks, proposals and so on), opens as a **big pop-up in the middle of the screen** with the page dimmed behind it:
+- **What it shows:** a coloured icon and label for the kind of notification, the title in large text and the details.
+- **Open:** the big button takes you straight to it and marks it read.
+- **Later** (or ×, or Esc) leaves it unread in the bell.
+- **Several waiting:** they come one at a time ("1 of 3") with **Next**, and **Dismiss all**.
+- **It stays until you choose.** If the tab is in the background, its title flashes until you look.
+- **Each one pops up once per device:** when it arrives, or the next time you log in (anything from the last 3 days). After that it's in the bell.

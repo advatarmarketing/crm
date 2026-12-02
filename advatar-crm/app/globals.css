@@ -5407,3 +5407,221 @@ textarea.vsl-input {
 .enq-actions .pd-new {
   flex-basis: 100%;
 }
+
+/* =================================================================
+   NOTIFICATION POP-UP: a big card in the middle of a dimmed screen
+   (components/NotificationToasts.tsx). Above the walkthrough, which
+   it interrupts only when something new arrives.
+   ================================================================= */
+
+.npop-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  background: rgba(8, 8, 14, 0.55);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: npop-fade 0.25s ease both;
+}
+
+.npop {
+  --np: #f29b38;
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  padding: 34px 28px 24px;
+  text-align: center;
+  color: var(--text-1);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 5px solid var(--np);
+  border-radius: 22px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  animation: npop-in 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.2) both;
+}
+
+.npop--orange { --np: #f29b38; }
+.npop--violet { --np: #8b5cf6; }
+.npop--green { --np: #22a06b; }
+.npop--blue { --np: #3b82f6; }
+.npop--red { --np: #e5484d; }
+
+.npop-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--text-3);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.npop-close:hover {
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+
+.npop-icon {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 16px;
+  display: grid;
+  place-items: center;
+  font-size: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--np) 16%, transparent);
+}
+
+.npop-icon::before,
+.npop-icon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--np);
+  opacity: 0;
+  animation: npop-ring 2s ease-out infinite;
+}
+
+.npop-icon::after {
+  animation-delay: 1s;
+}
+
+.npop-label {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--np);
+}
+
+.npop-count {
+  color: var(--text-3);
+  letter-spacing: 0.06em;
+}
+
+.npop-title {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 5.4vw, 27px);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.npop-body {
+  margin: 0 0 22px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.npop-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.npop-open {
+  min-height: 54px;
+  padding: 14px 20px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--np);
+  border: 0;
+  border-radius: 14px;
+  cursor: pointer;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--np) 40%, transparent);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.npop-open:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+
+.npop-later {
+  min-height: 46px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-1);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.npop-all {
+  margin-top: 14px;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text-3);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+@keyframes npop-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes npop-in {
+  from { opacity: 0; transform: translateY(26px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes npop-ring {
+  0% { opacity: 0.6; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npop-backdrop,
+  .npop,
+  .npop-icon::before,
+  .npop-icon::after {
+    animation: none;
+  }
+}
+
+/* The pop-up is solid, not glass: nothing behind it should show through. */
+.npop {
+  background: #ffffff;
+}
+
+:root[data-theme="dark"] .npop {
+  background: #1a1a21;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .npop {
+    background: #1a1a21;
+  }
+}
+
+.npop-open:focus {
+  outline: none;
+}
+
+.npop-open:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--np) 35%, transparent), 0 10px 24px color-mix(in srgb, var(--np) 40%, transparent);
+}
