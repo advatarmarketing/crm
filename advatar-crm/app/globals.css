@@ -5625,3 +5625,115 @@ textarea.vsl-input {
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--np) 35%, transparent), 0 10px 24px color-mix(in srgb, var(--np) 40%, transparent);
 }
+
+/* =================================================================
+   VSL: a case study with photos/videos. Phone: media on the left half,
+   heading and details beside it, story underneath at full width.
+   Computer: media on the left, everything else on the right.
+   ================================================================= */
+.vsl-case.has-media {
+  display: grid;
+  column-gap: 16px;
+  row-gap: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: 1fr 1fr auto auto;
+  grid-template-areas:
+    "media head"
+    "media meta"
+    "story story"
+    "cta cta";
+  align-items: start;
+}
+
+.vsl-case.has-media .vsl-case-media { grid-area: media; min-width: 0; }
+.vsl-case.has-media .vsl-case-head { grid-area: head; align-self: end; }
+.vsl-case.has-media .vsl-case-meta { grid-area: meta; align-self: start; }
+.vsl-case.has-media .vsl-case-story { grid-area: story; margin-top: 18px; }
+.vsl-case.has-media .vsl-case-cta { grid-area: cta; margin-top: 16px; }
+
+/* With nothing in the details, the heading sits in the middle of the media. */
+.vsl-case.has-media:not(:has(.vsl-case-meta)) .vsl-case-head {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+
+.vsl-case-head .vsl-h3 {
+  margin-bottom: 6px;
+}
+
+.vsl-case-meta .vsl-person {
+  margin: 0;
+}
+
+.vsl-case-meta .vsl-case-links {
+  margin-top: 10px;
+}
+
+/* Without media: heading, story, then who it's from. */
+.vsl-case:not(.has-media) .vsl-case-meta {
+  margin-top: 12px;
+}
+
+@media (max-width: 759px) {
+  .vsl-case.has-media .vsl-kicker {
+    font-size: 10.5px;
+    margin-bottom: 6px;
+  }
+  .vsl-case.has-media .vsl-case-head .vsl-h3 {
+    font-size: 18px;
+    line-height: 1.25;
+  }
+  .vsl-case.has-media .vsl-person {
+    font-size: 13.5px;
+  }
+  /* Link buttons stack, and shrink to fit half the card. */
+  .vsl-case.has-media .vsl-case-meta .vsl-case-links {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .vsl-case.has-media .vsl-chip {
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    gap: 6px;
+  }
+  /* Smaller arrows on a half-width gallery. */
+  .vsl-case.has-media .vsl-gallery-arrow {
+    width: 28px;
+    height: 28px;
+    font-size: 18px;
+  }
+  .vsl-case.has-media .vsl-gallery-arrow.is-prev { left: 6px; }
+  .vsl-case.has-media .vsl-gallery-arrow.is-next { right: 6px; }
+}
+
+@media (min-width: 760px) {
+  .vsl-case.has-media {
+    column-gap: 28px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas:
+      "media head"
+      "media meta"
+      "media story"
+      "cta cta";
+  }
+  .vsl-case.has-media .vsl-case-head { align-self: start; }
+  .vsl-case.has-media .vsl-case-story { margin-top: 14px; }
+  .vsl-case.has-media:not(:has(.vsl-case-meta)) .vsl-case-head { grid-row: auto; align-self: start; }
+}
+
+/* Half-width link buttons on a phone show their whole label, wrapping if needed. */
+@media (max-width: 759px) {
+  .vsl-case.has-media .vsl-chip span:not([aria-hidden]) {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+  }
+  .vsl-case.has-media .vsl-chip {
+    align-items: center;
+  }
+}

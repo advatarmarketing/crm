@@ -724,28 +724,43 @@ function CaseCard({
   const links = item.media.filter((m) => m.type === "link");
   return (
     <article className={`vsl-case ${visuals.length ? "has-media" : ""}`}>
-      {visuals.length > 0 && <Gallery items={visuals} />}
-      <div className="vsl-case-text">
+      {/* Placed by the grid: on a phone the photos/videos take the left
+          half with the heading and details beside them and the story
+          underneath, full width; on a computer it's media left, text right. */}
+      {visuals.length > 0 && (
+        <div className="vsl-case-media">
+          <Gallery items={visuals} />
+        </div>
+      )}
+      <div className="vsl-case-head">
         <span className="vsl-kicker">{label}</span>
         {item.title && (
           <h3 className="vsl-h3">
             <RichText value={item.title} />
           </h3>
         )}
-        {item.body && <CaseBody value={item.body} quote={item.kind === "testimonial"} />}
-        {item.person && (
-          <p className="vsl-person">
-            <RichText value={item.person} />
-          </p>
-        )}
-        {links.length > 0 && (
-          <div className="vsl-case-links">
-            {links.map((l) => (
-              <LinkChip key={l.id} item={l} />
-            ))}
-          </div>
-        )}
       </div>
+      {item.body && (
+        <div className="vsl-case-story">
+          <CaseBody value={item.body} quote={item.kind === "testimonial"} />
+        </div>
+      )}
+      {(item.person || links.length > 0) && (
+        <div className="vsl-case-meta">
+          {item.person && (
+            <p className="vsl-person">
+              <RichText value={item.person} />
+            </p>
+          )}
+          {links.length > 0 && (
+            <div className="vsl-case-links">
+              {links.map((l) => (
+                <LinkChip key={l.id} item={l} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <div className="vsl-case-cta">
         <span>{ctaText}</span>
         <button type="button" className="vsl-btn" onClick={toForm}>
