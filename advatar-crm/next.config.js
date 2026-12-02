@@ -33,6 +33,12 @@ const nextConfig = {
     // blocking bad deploys.
     ignoreBuildErrors: true,
   },
+  // The VSL page moved from /enquire-vsl to /enquire (the plain form
+  // that was at /enquire is now /form). Links already shared, like an
+  // Instagram bio, keep working.
+  async redirects() {
+    return [{ source: "/enquire-vsl", destination: "/enquire", permanent: false }];
+  },
   // The public Privacy Policy and Terms pages, linked from Meta's and
   // TikTok's app settings. Plain text with nothing to sign in to, but
   // locked down anyway: no framing by other sites (clickjacking), no

@@ -330,12 +330,12 @@ The contract, invoice and login emails need email set up: `RESEND_API_KEY` and `
 
 The 3 months upfront option is a one-off Stripe payment. After the 3 months, set up their monthly billing (or a new proposal) as you agree with them.
 
-## The VSL page (app.advatar.co.uk/enquire-vsl)
+## The VSL page (app.advatar.co.uk/enquire)
 
 The video version of the enquiry page. From top to bottom:
 1. Title, subheading and video.
 2. Your proof line, under the video.
-3. The same enquiry form as /enquire.
+3. The same enquiry form as the plain form page, app.advatar.co.uk/form.
 4. A strip of client logos.
 5. Case studies and testimonials, each with a button back to the form.
 6. "What will happen next?", "Who we are" and "View more of our work", each linking to the main website.
@@ -362,7 +362,7 @@ Enquiries from it land on the Leads board as **Website enquiry (VSL page)**.
 
 ## Website enquiries (Prospects → Enquiries)
 
-Every form sent from app.advatar.co.uk/enquire or /enquire-vsl does three things:
+Every form sent from app.advatar.co.uk/enquire (the VSL page) or /form (the plain form) does three things:
 1. **Notifies you (the CEO)** with a big pop-up as soon as you're in the app, or the next time you log in. It's also in the bell, and you get an email if email is set up.
 2. **Opens the enquiry when you click.** Clicking the pop-up or the bell takes you to **Prospects → Enquiries**, scrolled to that enquiry and outlined.
 3. **Shows the enquiry there:** where it came from (enquiry page or VSL page), when, their name, phone and email, and their answers. Each one has:

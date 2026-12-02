@@ -1,5 +1,5 @@
 /**
- * The questions on /enquire, in one place.
+ * The questions on the enquiry form (/form, and inside /enquire), in one place.
  *
  * Shared by the page that asks them and the server action that saves
  * the answers, so the lead's notes read back in the same words the

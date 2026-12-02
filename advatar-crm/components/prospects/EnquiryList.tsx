@@ -8,8 +8,8 @@ import { markEnquiryContactedAction } from "@/app/app/prospects/actions";
 import { NewProposalForm } from "@/components/proposals/NewProposalForm";
 
 /**
- * Prospects → Enquiries: everyone who filled in the form on /enquire or
- * the VSL page, newest first. A notification for one opens this tab
+ * Prospects → Enquiries: everyone who filled in the form on /enquire (the
+ * VSL page) or /form (the plain form), newest first. A notification for one opens this tab
  * with ?enquiry=<id>, which scrolls to it and picks it out.
  */
 
@@ -78,7 +78,7 @@ export function EnquiryList({
     return (
       <div className="card card-pad">
         <p style={{ margin: 0, color: "var(--text-2)" }}>
-          No enquiries yet. When someone fills in the form on app.advatar.co.uk/enquire or /enquire-vsl, they appear here and you get a notification.
+          No enquiries yet. When someone fills in the form on app.advatar.co.uk/enquire or /form, they appear here and you get a notification.
         </p>
       </div>
     );
@@ -129,7 +129,7 @@ function EnquiryCard({ e, templates, clients }: { e: Enquiry; templates: { id: s
           ) : (
             <span className="pill pill-accent">New</span>
           )}
-          <span className="pill">{vsl ? "VSL page" : "Enquiry page"}</span>
+          <span className="pill">{vsl ? "VSL page (/enquire)" : "Form page (/form)"}</span>
         </div>
         <span className="enq-when" title={new Date(e.created_at).toLocaleString("en-GB")}>
           {ago(e.created_at)}
