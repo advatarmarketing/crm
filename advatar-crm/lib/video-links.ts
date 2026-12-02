@@ -36,6 +36,39 @@ export function drivePreviewUrl(url: string | null | undefined): string | null {
   return id ? `https://drive.google.com/file/d/${id}/preview` : null;
 }
 
+/**
+ * The file itself, for the browser's own <video> player: plays inline
+ * on a phone, can autoplay muted, and keeps the video's real shape.
+ * Google serves most shared videos this way; when it won't (very large
+ * files get a warning page instead), the player falls back to the
+ * Drive preview frame above.
+ */
+export function driveStreamUrl(url: string | null | undefined): string | null {
+  const id = driveFileId(url);
+  return id ? `https://drive.google.com/uc?export=download&id=${id}` : null;
+}
+
+/** A still of the file (a photo itself, or a frame of a video), at up to `width` pixels. */
+export function driveThumbUrl(url: string | null | undefined, width = 1600): string | null {
+  const id = driveFileId(url);
+  return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w${width}` : null;
+}
+
+/** A Cloudinary video's still, which Cloudinary makes from the same address with .jpg. */
+export function cloudinaryPosterUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url.trim());
+    if (u.hostname !== "res.cloudinary.com" || !/\/video\/upload\//.test(u.pathname)) return null;
+    if (!/\.(mp4|m4v|mov|webm)$/i.test(u.pathname)) return null;
+    u.pathname = u.pathname.replace(/\.(mp4|m4v|mov|webm)$/i, ".jpg");
+    u.search = "";
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function driveDownloadUrl(url: string | null | undefined): string | null {
   const id = driveFileId(url);
   return id ? `https://drive.google.com/uc?export=download&id=${id}` : null;

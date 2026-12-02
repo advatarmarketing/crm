@@ -1,10 +1,10 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { EnquiryFlow } from "@/app/enquire/EnquiryFlow";
-import { playerFor } from "@/lib/video-links";
+import { cloudinaryPosterUrl, driveFileId, drivePreviewUrl, driveStreamUrl, driveThumbUrl, playerFor } from "@/lib/video-links";
 import {
   linkPlatform,
   mediaKind,
@@ -16,7 +16,7 @@ import {
   type VslLinkSection,
   type VslMediaItem,
 } from "@/lib/vsl";
-import { RichText } from "@/lib/rich-text";
+import { RichBlocks, RichText } from "@/lib/rich-text";
 import { RichEdit } from "./RichEdit";
 import { evenOutLogo } from "@/lib/vsl-logo";
 import { saveVslAction, uploadVslLogoAction } from "./actions";
@@ -114,11 +114,28 @@ export function VslPage({ initial, canEdit, ready }: { initial: VslContent; canE
       {/* 1. The pitch */}
       <section className="vsl-hero">
         {editing ? (
-          <RichEdit multiline={false} value={c.title} onChange={(v) => patch({ title: v })} label="Title" className="vsl-title-edit" />
+          <>
+            <RichEdit multiline={false} value={c.title} onChange={(v) => patch({ title: v })} label="Title" className="vsl-title-edit" />
+            <div className="vsl-field vsl-mobile-title-field">
+              <span>Shorter title for phones (optional). A phone only fits about 30 characters a line at this size; leave empty to use the title above.</span>
+              <RichEdit multiline={false} value={c.mobile_title} onChange={(v) => patch({ mobile_title: v })} label="Title on phones" />
+            </div>
+          </>
         ) : (
           c.title.trim() && (
-            <FitTitle>
-              <RichText value={c.title} />
+            <FitTitle hasPhoneTitle={Boolean(c.mobile_title.trim())}>
+              {c.mobile_title.trim() ? (
+                <>
+                  <span className="vsl-title-desktop">
+                    <RichText value={c.title} />
+                  </span>
+                  <span className="vsl-title-phone">
+                    <RichText value={c.mobile_title} />
+                  </span>
+                </>
+              ) : (
+                <RichText value={c.title} />
+              )}
             </FitTitle>
           )
         )}
@@ -139,7 +156,7 @@ export function VslPage({ initial, canEdit, ready }: { initial: VslContent; canE
             <LinkNote url={c.video_url} />
           </label>
         ) : null}
-        <Media url={c.video_url} wide placeholder={editing ? "Paste the video link above to show it here." : null} />
+        <Media url={c.video_url} hero placeholder={editing ? "Paste the video link above to show it here." : null} />
 
         <div className="vsl-proof">
           {editing ? (
@@ -262,23 +279,29 @@ export function VslPage({ initial, canEdit, ready }: { initial: VslContent; canE
 // =================================================================
 
 /**
- * The page's big title: as large as it can be while still fitting on
- * two lines, from 64px down to 34px. On a phone there isn't the width
- * for two large lines, so it keeps its phone size and wraps as needed.
+ * The page's big title, as large as it can be on as few lines as
+ * possible: two lines on a computer (64px down to 34px); on a phone the
+ * fewest lines that still read as a headline (44px down to 26px). A
+ * shorter phone title, if set, is the one measured on a phone.
  */
-function FitTitle({ children }: { children: ReactNode }) {
+function FitTitle({ children, hasPhoneTitle }: { children: ReactNode; hasPhoneTitle: boolean }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
       el.style.fontSize = "";
-      if (window.innerWidth < 720) return;
-      for (let size = 64; size >= 34; size -= 1) {
+      const phone = window.innerWidth < 720;
+      const [max, min] = phone ? [44, 26] : [64, 34];
+      const fits = (size: number, lines: number) => {
         el.style.fontSize = `${size}px`;
         const line = parseFloat(getComputedStyle(el).lineHeight) || size * 1.08;
-        if (el.getBoundingClientRect().height <= line * 2 + 2) break;
+        return el.getBoundingClientRect().height <= line * lines + 2;
+      };
+      for (const lines of [2, 3, 4]) {
+        for (let size = max; size >= min; size -= 1) if (fits(size, lines)) return;
       }
+      el.style.fontSize = `${min}px`;
     };
     fit();
     let width = window.innerWidth;
@@ -294,7 +317,7 @@ function FitTitle({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("resize", onResize);
   });
   return (
-    <h1 ref={ref} className="vsl-title">
+    <h1 ref={ref} className={`vsl-title ${hasPhoneTitle ? "has-phone-title" : ""}`}>
       {children}
     </h1>
   );
@@ -337,36 +360,128 @@ function LinkNote({ url, as = "media" }: { url: string; as?: "media" | "link" })
   return null;
 }
 
-/** A Cloudinary or Google Drive (or YouTube, Vimeo…) video, or a picture. */
-function Media({ url, wide = false, fill = false, placeholder }: { url: string; wide?: boolean; fill?: boolean; placeholder?: string | null }) {
+/**
+ * A photo or video at its own shape: never stretched, never boxed in
+ * black. Videos play in the browser's own player (inline on a phone),
+ * including Google Drive files, which fall back to Drive's preview
+ * frame only if Google won't hand the file over. The hero video
+ * autoplays muted, with a button to turn the sound on.
+ */
+function Media({
+  url,
+  show = "auto",
+  hero = false,
+  placeholder,
+}: {
+  url: string;
+  show?: VslMediaItem["show"];
+  hero?: boolean;
+  placeholder?: string | null;
+}) {
   const kind = mediaKind(url);
-  const size = fill ? "is-fill" : wide ? "is-wide" : "";
   if (!kind) return placeholder ? <div className="vsl-media vsl-media--empty">{placeholder}</div> : null;
-  if (kind === "image") {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" className={`vsl-media vsl-media--img ${size}`} loading="lazy" />;
+
+  if (driveFileId(url)) {
+    if (show === "photo") return <Photo src={driveThumbUrl(url, 2000)!} fallback={drivePreviewUrl(url)} />;
+    return <Video src={driveStreamUrl(url)!} poster={driveThumbUrl(url, 1280)} fallback={drivePreviewUrl(url)} hero={hero} />;
   }
+  if (kind === "image") return <Photo src={url} fallback={null} />;
+
   const src = playerFor(null, url);
   if (!src) return null;
-  if (src.kind === "native") {
-    return <video src={src.src} controls playsInline preload="metadata" className={`vsl-media ${size}`} />;
-  }
-  if (src.kind === "frame") {
-    return (
-      <iframe
-        src={src.src}
-        title="Video"
-        loading="lazy"
-        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-        allowFullScreen
-        className={`vsl-media is-frame ${size}`}
-      />
-    );
-  }
+  if (src.kind === "native") return <Video src={src.src} poster={cloudinaryPosterUrl(url)} fallback={null} hero={hero} />;
+  if (src.kind === "frame") return <Frame src={src.src} />;
   return (
     <a href={src.href} target="_blank" rel="noopener noreferrer" className="vsl-btn vsl-btn--quiet">
       Watch the video ↗
     </a>
+  );
+}
+
+function Frame({ src }: { src: string }) {
+  return (
+    <iframe
+      src={src}
+      title="Video"
+      loading="lazy"
+      allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+      allowFullScreen
+      className="vsl-media is-frame"
+    />
+  );
+}
+
+function Photo({ src, fallback }: { src: string; fallback: string | null }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [failed, setFailed] = useState(false);
+  // It may have failed before the page's script was running to hear it.
+  useEffect(() => {
+    const img = ref.current;
+    if (img && img.complete && img.naturalWidth === 0) setFailed(true);
+  }, [src]);
+  if (failed && fallback) return <Frame src={fallback} />;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img ref={ref} src={src} alt="" className="vsl-media vsl-media--img" loading="lazy" onError={() => setFailed(true)} />;
+}
+
+function Video({ src, poster, fallback, hero }: { src: string; poster: string | null; fallback: string | null; hero: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [failed, setFailed] = useState(false);
+  const [muted, setMuted] = useState(hero);
+
+  // It may have failed before the page's script was running to hear it.
+  useEffect(() => {
+    if (ref.current?.error) setFailed(true);
+  }, [src]);
+
+  // Autoplay is only allowed muted, and iOS wants the muted flag set on
+  // the element itself before play() (React's `muted` prop isn't enough).
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || !hero) return;
+    v.muted = true;
+    v.defaultMuted = true;
+    v.play().catch(() => undefined);
+  }, [hero, src]);
+
+  if (failed && fallback) return <Frame src={fallback} />;
+
+  const soundOn = () => {
+    const v = ref.current;
+    if (!v) return;
+    v.muted = false;
+    v.loop = false;
+    v.currentTime = 0;
+    v.play().catch(() => undefined);
+    setMuted(false);
+  };
+
+  return (
+    <div className={`vsl-video ${hero ? "is-hero" : ""}`}>
+      <video
+        ref={ref}
+        src={src}
+        poster={poster ?? undefined}
+        className="vsl-media vsl-media--video"
+        playsInline
+        preload={hero ? "auto" : "metadata"}
+        controls={!hero || !muted}
+        autoPlay={hero}
+        muted={hero}
+        loop={hero && muted}
+        onError={() => setFailed(true)}
+        onClick={hero && muted ? soundOn : undefined}
+      />
+      {hero && muted && (
+        <button type="button" className="vsl-sound" onClick={soundOn}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M11 5 6 9H3v6h3l5 4V5z" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+          </svg>
+          Tap to turn on sound
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -377,7 +492,8 @@ function LogoStrip({ logos }: { logos: VslContent["logos"] }) {
   const run = Array.from({ length: copies }, () => logos).flat();
   return (
     <div className="vsl-marquee" aria-label={logos.map((l) => l.name).filter(Boolean).join(", ")}>
-      <div className="vsl-marquee-track" style={{ animationDuration: `${Math.max(20, logos.length * 6)}s` }}>
+      {/* --n: how many logos pass in one loop; the CSS gives each a fixed time (shorter on phones). */}
+      <div className="vsl-marquee-track" style={{ ["--n" as string]: run.length / 2 }}>
         {run.map((l, i) => (
           // eslint-disable-next-line @next/next/no-img-element
           <img key={`${l.id}-${i}`} src={l.url} alt={i < logos.length ? l.name : ""} aria-hidden={i >= logos.length} className="vsl-logo" loading="lazy" />
@@ -544,11 +660,7 @@ function CaseCard({
             <RichText value={item.title} />
           </h3>
         )}
-        {item.body && (
-          <p className={item.kind === "testimonial" ? "vsl-quote" : "vsl-body"}>
-            <RichText value={item.body} />
-          </p>
-        )}
+        {item.body && <CaseBody value={item.body} quote={item.kind === "testimonial"} />}
         {item.person && (
           <p className="vsl-person">
             <RichText value={item.person} />
@@ -617,12 +729,31 @@ function LinkBlock({ section, editing, onChange }: { section: VslLinkSection; ed
 
 /**
  * A case study's photos and videos: one shows as it is; several are a
- * gallery to swipe (or use the arrows), one at a time.
+ * gallery to swipe (or use the arrows), one at a time. Each keeps its
+ * own shape, and the gallery grows or shrinks to the one showing, so
+ * there are no black bars. Moving on pauses a video left playing.
  */
 function Gallery({ items }: { items: VslMediaItem[] }) {
   const track = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
-  if (items.length === 1) return <Media url={items[0].url} />;
+  const [height, setHeight] = useState<number | undefined>(undefined);
+
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const slides = Array.from(el.children) as HTMLElement[];
+    const size = () => setHeight(slides[at]?.offsetHeight || undefined);
+    size();
+    el.querySelectorAll("video").forEach((v, i) => {
+      if (!slides[at]?.contains(v)) (v as HTMLVideoElement).pause();
+      void i;
+    });
+    const watch = new ResizeObserver(size);
+    slides.forEach((s) => watch.observe(s));
+    return () => watch.disconnect();
+  }, [at, items.length]);
+
+  if (items.length === 1) return <Media url={items[0].url} show={items[0].show} />;
   const go = (n: number) => {
     const el = track.current;
     if (!el) return;
@@ -634,11 +765,12 @@ function Gallery({ items }: { items: VslMediaItem[] }) {
       <div
         ref={track}
         className="vsl-gallery-track"
+        style={{ height }}
         onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
       >
         {items.map((m, i) => (
           <div key={m.id} className="vsl-slide" aria-label={`${i + 1} of ${items.length}`}>
-            <Media url={m.url} fill />
+            <Media url={m.url} show={m.show} />
           </div>
         ))}
       </div>
@@ -654,6 +786,39 @@ function Gallery({ items }: { items: VslMediaItem[] }) {
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * A case study's story, laid out to read: paragraphs with room between
+ * them, lines starting "-" or "•" as a list with ticks and the figures
+ * picked out, and "Label:" at the start of a paragraph in bold. A long
+ * story is folded after a few lines, with Read more.
+ */
+function CaseBody({ value, quote }: { value: string; quote: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || open) return;
+    const check = () => setLong(el.scrollHeight > el.clientHeight + 4);
+    check();
+    const watch = new ResizeObserver(check);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [value, open]);
+  return (
+    <>
+      <div ref={box} className={`vsl-story ${quote ? "is-quote" : ""} ${open ? "is-open" : ""} ${long && !open ? "is-folded" : ""}`}>
+        <RichBlocks value={value} />
+      </div>
+      {(long || open) && (
+        <button type="button" className="vsl-more" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+          {open ? "Show less" : "Read more"}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -725,7 +890,7 @@ function LinkChip({ item }: { item: VslMediaItem }) {
 /** While editing: the case study's photos, videos and links, in order. */
 function MediaEditor({ items, onChange }: { items: VslMediaItem[]; onChange: (m: VslMediaItem[]) => void }) {
   const set = (id: string, p: Partial<VslMediaItem>) => onChange(items.map((m) => (m.id === id ? { ...m, ...p } : m)));
-  const add = (type: VslMediaItem["type"]) => onChange([...items, { id: newId("m"), type, url: "", label: "" }]);
+  const add = (type: VslMediaItem["type"]) => onChange([...items, { id: newId("m"), type, url: "", label: "", show: "auto" }]);
   const visuals = items.filter((m) => m.type === "media" && m.url.trim() && !mediaLinkProblem(m.url, "media"));
   return (
     <div className="vsl-media-editor">
@@ -767,6 +932,15 @@ function MediaEditor({ items, onChange }: { items: VslMediaItem[]; onChange: (m:
             />
             <LinkNote url={m.url} as={m.type} />
           </label>
+          {m.type === "media" && driveFileId(m.url) && (
+            <label className="vsl-field">
+              <span>This Google Drive file is a</span>
+              <select value={m.show === "photo" ? "photo" : "video"} onChange={(e) => set(m.id, { show: e.target.value as VslMediaItem["show"] })}>
+                <option value="video">Video</option>
+                <option value="photo">Photo</option>
+              </select>
+            </label>
+          )}
           {m.type === "link" && (
             <label className="vsl-field">
               <span className="sr-only">Button text</span>

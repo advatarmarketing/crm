@@ -33,6 +33,11 @@ export interface VslMediaItem {
   url: string;
   /** For a link, the words on its button. Empty: the platform's name. */
   label: string;
+  /**
+   * For a Google Drive file, whose link doesn't say what it is: show it
+   * as a video (the phone's own player) or a photo. Others: "auto".
+   */
+  show: "auto" | "video" | "photo";
 }
 
 export interface VslCase {
@@ -55,6 +60,8 @@ export interface VslLinkSection {
 
 export interface VslContent {
   title: string;
+  /** A shorter title for phones, where the full one can't fit two big lines. Empty: the same title. */
+  mobile_title: string;
   subheading: string;
   video_url: string;
   /** The line beside the stars: "95% client satisfaction rate". */
@@ -78,6 +85,7 @@ export interface VslContent {
 
 export const DEFAULT_VSL: VslContent = {
   title: "We build brands people can’t scroll past",
+  mobile_title: "",
   subheading: "Watch this short video to see how we turn content into customers, then tell us about your business below.",
   video_url: "",
   proof_headline: "95% client satisfaction rate",
@@ -128,6 +136,7 @@ const section = z.object({ heading: text(160), body: text(3000), button: text(80
 
 const schema = z.object({
   title: text(500),
+  mobile_title: text(500),
   subheading: text(1500),
   video_url: link,
   proof_headline: text(120),
@@ -165,6 +174,7 @@ const schema = z.object({
               type: z.enum(["media", "link"]),
               url: link.refine((u) => u !== "", "Each photo, video or link needs its address"),
               label: text(120),
+              show: z.enum(["auto", "video", "photo"]).default("auto"),
             })
           )
           .max(16),

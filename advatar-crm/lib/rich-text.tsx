@@ -127,3 +127,77 @@ export function domToRich(root: HTMLElement): string {
   }
   return tidy.replace(/(<br>)+$/, "");
 }
+
+/**
+ * Longer text laid out to read, for a case study's story:
+ *   - a blank line starts a new paragraph;
+ *   - lines starting "-", "•", "–" or "*" become a list (shown with ticks),
+ *     with the figures in them ("100k+", "£90,000", "2x") picked out;
+ *   - "Something:" at the very start of a paragraph is set in bold.
+ * Formatting inside a line (bold, highlight...) is kept as it was.
+ */
+export function RichBlocks({ value }: { value: string }): ReactNode {
+  const lines = value.split(/<br\s*\/?>|\n/i);
+  type Block = { kind: "p"; lines: string[] } | { kind: "ul"; items: string[] };
+  const blocks: Block[] = [];
+  const BULLET = /^((?:<(?:b|i|u|mark)>)*)\s*[-•–*]\s+/i;
+  for (const raw of lines) {
+    const line = raw.replace(/\s+$/, "");
+    const bare = richPlain(line);
+    const last = blocks[blocks.length - 1];
+    if (!bare) {
+      blocks.push({ kind: "p", lines: [] });
+      continue;
+    }
+    if (BULLET.test(line)) {
+      const item = line.replace(BULLET, "$1");
+      if (last?.kind === "ul") last.items.push(item);
+      else blocks.push({ kind: "ul", items: [item] });
+      continue;
+    }
+    if (last?.kind === "p") last.lines.push(line);
+    else blocks.push({ kind: "p", lines: [line] });
+  }
+  const shown = blocks.filter((b) => (b.kind === "p" ? b.lines.length > 0 : b.items.length > 0));
+  return (
+    <>
+      {shown.map((b, i) =>
+        b.kind === "ul" ? (
+          <ul key={i} className="vsl-ticks">
+            {b.items.map((item, j) => (
+              <li key={j}>
+                <Figures value={item} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p key={i}>
+            <Lead value={b.lines.join("<br>")} />
+          </p>
+        )
+      )}
+    </>
+  );
+}
+
+/** "Info : An organisation…" → "Info:" in bold, then the rest. */
+function Lead({ value }: { value: string }): ReactNode {
+  const m = /^([A-Za-z][A-Za-z0-9 &'’/-]{0,28}?)\s*:\s+(?!\/\/)/.exec(value);
+  if (!m || /<|&/.test(m[1])) return <RichText value={value} />;
+  return (
+    <>
+      <strong className="vsl-lead">{m[1]}:</strong> <RichText value={value.slice(m[0].length)} />
+    </>
+  );
+}
+
+/** A list line with its numbers picked out: 100k+, £90,000, 95%, 2x, ~40. */
+function Figures({ value }: { value: string }): ReactNode {
+  const FIG = /((?:[£$€~]\s?)?\d[\d,.]*(?:\s?(?:k|m|bn|x))?\+?%?)/gi;
+  // Only in plain text, never inside the tags themselves.
+  const marked = value
+    .split(TOKEN)
+    .map((t) => (!t || TOKEN.test(t) ? t : t.replace(FIG, (n) => (/\d/.test(n) ? `<b>${n}</b>` : n))))
+    .join("");
+  return <RichText value={marked} />;
+}

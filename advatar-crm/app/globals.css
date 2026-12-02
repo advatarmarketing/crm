@@ -5035,3 +5035,266 @@ textarea.vsl-input {
   margin-top: 14px;
   max-width: 420px;
 }
+
+/* =================================================================
+   VSL: phone fixes. Photos and videos at their own shape (no black
+   boxes), the hero video's sound button, a phone-only title, faster
+   logos on phones, and case study text laid out to read.
+   ================================================================= */
+
+.vsl-title-phone {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  .vsl-title.has-phone-title .vsl-title-desktop {
+    display: none;
+  }
+  .vsl-title.has-phone-title .vsl-title-phone {
+    display: inline;
+  }
+  .vsl-title {
+    line-height: 1.12;
+  }
+}
+
+.vsl-mobile-title-field {
+  max-width: 900px;
+  margin: 0 auto 18px;
+}
+
+/* A photo or video is its own size, capped to the screen, centred. */
+.vsl-media--img,
+.vsl-media--video {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(78vh, 680px);
+  margin: 0 auto;
+  aspect-ratio: auto;
+  object-fit: contain;
+  background: transparent;
+}
+
+.vsl-video {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.vsl-video .vsl-media--video {
+  border-radius: var(--radius-lg);
+}
+
+/* The hero video fills the column's width when it's landscape. */
+.vsl-video.is-hero,
+.vsl-video.is-hero .vsl-media--video {
+  width: 100%;
+}
+
+.vsl-video.is-hero .vsl-media--video {
+  max-height: min(80vh, 720px);
+  background: #0b0b0b;
+}
+
+.vsl-sound {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  background: rgba(10, 10, 10, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: vsl-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes vsl-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(242, 155, 56, 0.55); }
+  50% { box-shadow: 0 0 0 10px rgba(242, 155, 56, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vsl-sound { animation: none; }
+}
+
+/* Drive's own player, when it has to be used: a 16:9 frame. */
+.vsl-media.is-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0b0b0b;
+}
+
+/* The gallery: no black track; it takes the height of the slide showing. */
+.vsl-gallery-track {
+  align-items: flex-start;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  transition: height 0.3s ease;
+}
+
+.vsl-slide {
+  aspect-ratio: auto;
+  max-height: none;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  place-items: initial;
+}
+
+.vsl-slide .vsl-video,
+.vsl-slide .vsl-media--img {
+  box-shadow: var(--shadow-md);
+}
+
+.vsl-slide .vsl-media--img,
+.vsl-case > .vsl-media--img {
+  border-radius: var(--radius-lg);
+}
+
+.vsl-gallery-arrow {
+  top: calc(50% - 14px);
+}
+
+/* Logos: each takes the same time to pass, shorter on a phone. */
+.vsl-marquee-track {
+  animation-duration: calc(var(--n, 12) * 2.4s);
+}
+
+@media (max-width: 719px) {
+  .vsl-marquee-track {
+    animation-duration: calc(var(--n, 12) * 1.25s);
+  }
+}
+
+/* A case study's story */
+.vsl-story {
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+
+.vsl-story p {
+  margin: 0 0 14px;
+}
+
+.vsl-story p:last-child,
+.vsl-story ul:last-child {
+  margin-bottom: 0;
+}
+
+.vsl-story .vsl-lead {
+  color: var(--text-1);
+}
+
+.vsl-ticks {
+  list-style: none;
+  margin: 4px 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.vsl-ticks li {
+  position: relative;
+  padding-left: 30px;
+  line-height: 1.5;
+  color: var(--text-1);
+}
+
+.vsl-ticks li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(242, 155, 56, 0.16)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='%23e8862a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 20px 20px no-repeat;
+}
+
+.vsl-ticks li strong,
+.vsl-ticks li b {
+  color: var(--text-1);
+  font-weight: 700;
+}
+
+.vsl-story.is-quote {
+  font-size: 18px;
+  color: var(--text-1);
+}
+
+.vsl-story.is-quote > p:first-child::before {
+  content: "“";
+}
+
+.vsl-story.is-quote > p:last-child::after {
+  content: "”";
+}
+
+/* A long story, folded until "Read more" */
+.vsl-story.is-folded {
+  max-height: 15.5em;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent);
+  mask-image: linear-gradient(180deg, #000 70%, transparent);
+}
+
+@media (min-width: 760px) {
+  .vsl-story.is-folded {
+    max-height: 22em;
+  }
+}
+
+.vsl-story:not(.is-open) {
+  max-height: 15.5em;
+  overflow: hidden;
+}
+
+@media (min-width: 760px) {
+  .vsl-story:not(.is-open) {
+    max-height: 22em;
+  }
+}
+
+.vsl-more {
+  margin: 8px 0 0;
+  padding: 6px 0;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-1);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+@media (max-width: 719px) {
+  .vsl-case {
+    gap: 16px;
+  }
+  .vsl-story {
+    font-size: 15.5px;
+  }
+  .vsl-h3 {
+    font-size: 20px;
+  }
+}
