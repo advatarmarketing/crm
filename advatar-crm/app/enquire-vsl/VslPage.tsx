@@ -16,7 +16,7 @@ import {
   type VslLinkSection,
   type VslMediaItem,
 } from "@/lib/vsl";
-import { RichBlocks, RichText } from "@/lib/rich-text";
+import { RichBlocks, RichText, richPlain, richToHtml } from "@/lib/rich-text";
 import { RichEdit } from "./RichEdit";
 import { evenOutLogo } from "@/lib/vsl-logo";
 import { saveVslAction, uploadVslLogoAction } from "./actions";
@@ -117,8 +117,9 @@ export function VslPage({ initial, canEdit, ready }: { initial: VslContent; canE
           <>
             <RichEdit multiline={false} value={c.title} onChange={(v) => patch({ title: v })} label="Title" className="vsl-title-edit" />
             <div className="vsl-field vsl-mobile-title-field">
-              <span>Shorter title for phones (optional). A phone only fits about 30 characters a line at this size; leave empty to use the title above.</span>
+              <span>Title on phones (optional). Most people from Instagram see this one. Up to about 50 characters fits two big lines; leave empty to use the title above.</span>
               <RichEdit multiline={false} value={c.mobile_title} onChange={(v) => patch({ mobile_title: v })} label="Title on phones" />
+              <PhoneFitNote value={c.mobile_title.trim() ? c.mobile_title : c.title} usingPhoneTitle={Boolean(c.mobile_title.trim())} />
             </div>
           </>
         ) : (
@@ -292,16 +293,21 @@ function FitTitle({ children, hasPhoneTitle }: { children: ReactNode; hasPhoneTi
     const fit = () => {
       el.style.fontSize = "";
       const phone = window.innerWidth < 720;
-      const [max, min] = phone ? [44, 26] : [64, 34];
       const fits = (size: number, lines: number) => {
         el.style.fontSize = `${size}px`;
         const line = parseFloat(getComputedStyle(el).lineHeight) || size * 1.08;
         return el.getBoundingClientRect().height <= line * lines + 2;
       };
-      for (const lines of [2, 3, 4]) {
+      // Two lines first, everywhere. A phone goes down to 24px for it
+      // (22px on the narrowest, 320px-wide phones; below that it no
+      // longer reads as a headline), then allows more lines.
+      const tries: [number, number, number][] = phone
+        ? [[2, 44, window.innerWidth < 360 ? 22 : 24], [3, 44, 26], [4, 40, 26]]
+        : [[2, 64, 34], [3, 64, 34]];
+      for (const [lines, max, min] of tries) {
         for (let size = max; size >= min; size -= 1) if (fits(size, lines)) return;
       }
-      el.style.fontSize = `${min}px`;
+      el.style.fontSize = phone ? "26px" : "34px";
     };
     fit();
     let width = window.innerWidth;
@@ -320,6 +326,57 @@ function FitTitle({ children, hasPhoneTitle }: { children: ReactNode; hasPhoneTi
     <h1 ref={ref} className={`vsl-title ${hasPhoneTitle ? "has-phone-title" : ""}`}>
       {children}
     </h1>
+  );
+}
+
+/**
+ * While editing: how the title will sit on an iPhone, worked out live
+ * by laying it out at the width of the narrowest common iPhone (375px,
+ * less the page's margins) in the title's own font.
+ */
+function PhoneFitNote({ value, usingPhoneTitle }: { value: string; usingPhoneTitle: boolean }) {
+  const [fit, setFit] = useState<{ lines: number; size: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const run = () => {
+      const h = document.createElement("h1");
+      h.className = "vsl-title";
+      Object.assign(h.style, { position: "absolute", visibility: "hidden", left: "0", top: "0", width: "343px", transform: "none", margin: "0", lineHeight: "1.12" });
+      // Safe: richToHtml escapes everything but the formatting tags.
+      h.innerHTML = richToHtml(value).replace(/<mark>/g, '<mark class="vsl-hl">');
+      document.body.appendChild(h);
+      let found: { lines: number; size: number } | null = null;
+      for (const [lines, min] of [[2, 24], [3, 26], [4, 26]] as const) {
+        for (let size = 44; size >= min && !found; size -= 1) {
+          h.style.fontSize = `${size}px`;
+          const line = parseFloat(getComputedStyle(h).lineHeight) || size * 1.12;
+          if (h.getBoundingClientRect().height <= line * lines + 2) found = { lines, size };
+        }
+        if (found) break;
+      }
+      h.remove();
+      if (alive) setFit(found ?? { lines: 5, size: 26 });
+    };
+    const t = window.setTimeout(run, 150);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+    };
+  }, [value]);
+  if (!fit || !value.trim()) return null;
+  const chars = richPlain(value).length;
+  if (fit.lines === 2) {
+    return (
+      <span className="vsl-link-note is-good">
+        ✓ On an iPhone {usingPhoneTitle ? "this" : "the title"} shows on two lines at {fit.size}px.
+      </span>
+    );
+  }
+  return (
+    <span className="vsl-link-note is-problem">
+      On an iPhone {usingPhoneTitle ? "this" : "the title"} needs {fit.lines} lines ({chars} characters).{" "}
+      {usingPhoneTitle ? "Shorten it to about 50 characters for two lines." : "Add a phone title of about 40–50 characters here for two lines."}
+    </span>
   );
 }
 
@@ -428,10 +485,22 @@ function Video({ src, poster, fallback, hero }: { src: string; poster: string | 
   const ref = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
   const [muted, setMuted] = useState(hero);
+  /**
+   * The video's own width ÷ height, once known. The box is drawn at
+   * exactly this shape: iPhones otherwise size it from a guess, then
+   * fill the spare room by cropping the picture from its left edge,
+   * which pushed everything in the video off to the right.
+   */
+  const [ratio, setRatio] = useState<number | null>(null);
+  const measure = () => {
+    const v = ref.current;
+    if (v && v.videoWidth > 0 && v.videoHeight > 0) setRatio(v.videoWidth / v.videoHeight);
+  };
 
-  // It may have failed before the page's script was running to hear it.
+  // It may have failed (or loaded) before the page's script was running to hear it.
   useEffect(() => {
     if (ref.current?.error) setFailed(true);
+    else measure();
   }, [src]);
 
   // Autoplay is only allowed muted, and iOS wants the muted flag set on
@@ -457,12 +526,15 @@ function Video({ src, poster, fallback, hero }: { src: string; poster: string | 
   };
 
   return (
-    <div className={`vsl-video ${hero ? "is-hero" : ""}`}>
+    <div className={`vsl-video ${hero ? "is-hero" : ""} ${ratio !== null && ratio < 1 ? "is-portrait" : ""}`}>
       <video
         ref={ref}
         src={src}
         poster={poster ?? undefined}
         className="vsl-media vsl-media--video"
+        style={{ aspectRatio: ratio ? String(ratio) : hero ? "16 / 9" : undefined }}
+        onLoadedMetadata={measure}
+        onResize={measure}
         playsInline
         preload={hero ? "auto" : "metadata"}
         controls={!hero || !muted}
