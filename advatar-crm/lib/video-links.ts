@@ -54,6 +54,34 @@ export function driveThumbUrl(url: string | null | undefined, width = 1600): str
   return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w${width}` : null;
 }
 
+/**
+ * The same Cloudinary video, re-encoded by Cloudinary into a plain
+ * H.264 MP4 (and sized for the web). Videos edited on a phone can carry
+ * hidden "show only this part of the frame" information that iPhones
+ * obey and other browsers ignore, which crops one side and pushes the
+ * picture off-centre on an iPhone only. Cloudinary's re-encoded copy
+ * has none of it. Null when the link already asks Cloudinary for a
+ * change of its own, or isn't a Cloudinary video.
+ */
+export function cloudinaryCleanUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url.trim());
+    if (u.hostname !== "res.cloudinary.com") return null;
+    const m = /^(\/[^/]+\/video\/upload\/)(.+)$/.exec(u.pathname);
+    if (!m) return null;
+    const first = m[2].split("/")[0];
+    // Already has its own transformation (e.g. "q_auto,w_720").
+    if (!/^v\d+$/.test(first) && /^[a-z]{1,4}_[^/]*$/.test(first)) return null;
+    const rest = m[2].replace(/\.(mp4|m4v|mov|webm|mkv|avi)$/i, "") + ".mp4";
+    u.pathname = `${m[1]}vc_h264,q_auto,c_limit,w_1920,h_1920/${rest}`;
+    u.search = "";
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
 /** A Cloudinary video's still, which Cloudinary makes from the same address with .jpg. */
 export function cloudinaryPosterUrl(url: string | null | undefined): string | null {
   if (!url) return null;
