@@ -195,10 +195,18 @@ const schema = z.object({
  * laid over the defaults. Anything that fails the rules falls back to
  * the default for that piece rather than taking the page down.
  */
-export function readVsl(raw: unknown): VslContent {
+/**
+ * Whatever arrived, with anything missing filled in from the defaults:
+ * a row saved before a field existed, or an edit sent by a page that
+ * was opened before an update (it doesn't know the new fields). Older
+ * shapes are brought up to date on the way.
+ */
+function withDefaults(raw: unknown): Record<string, unknown> {
   const base: VslContent = JSON.parse(JSON.stringify(DEFAULT_VSL));
-  if (!raw || typeof raw !== "object") return base;
-  const merged = { ...base, ...(raw as Record<string, unknown>) } as Record<string, unknown>;
+  if (!raw || typeof raw !== "object") return base as unknown as Record<string, unknown>;
+  const given = raw as Record<string, unknown>;
+  const merged = { ...base } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(given)) if (v !== undefined && v !== null) merged[k] = v;
   // Before several media: one optional link per case study.
   if (Array.isArray(merged.cases)) {
     merged.cases = (merged.cases as Record<string, unknown>[]).map((c) => {
@@ -210,8 +218,19 @@ export function readVsl(raw: unknown): VslContent {
     });
   }
   for (const key of ["next", "about", "work"] as const) {
-    merged[key] = { ...base[key], ...((raw as Record<string, unknown>)[key] as object | undefined) };
+    merged[key] = { ...base[key], ...((given[key] as object | null | undefined) ?? {}) };
   }
+  return merged;
+}
+
+/**
+ * A saved row (which may be from an older shape, or missing pieces)
+ * laid over the defaults. Anything that fails the rules falls back to
+ * the default for that piece rather than taking the page down.
+ */
+export function readVsl(raw: unknown): VslContent {
+  const base: VslContent = JSON.parse(JSON.stringify(DEFAULT_VSL));
+  const merged = withDefaults(raw);
   const parsed = schema.safeParse(merged);
   if (parsed.success) return parsed.data;
   // Keep what is valid, piece by piece.
@@ -224,13 +243,38 @@ export function readVsl(raw: unknown): VslContent {
   return out as unknown as VslContent;
 }
 
+/** What each part is called on the page, for a problem worth reporting. */
+const PART: Record<string, string> = {
+  title: "the title",
+  mobile_title: "the phone title",
+  subheading: "the subheading",
+  video_url: "the video link",
+  proof_headline: "the proof line",
+  proof_line: "the small proof line",
+  form_heading: "the heading above the form",
+  logos_heading: "the logos heading",
+  logos: "a logo",
+  cases_heading: "the case studies heading",
+  cases: "a case study",
+  case_cta_text: "the text beside the case study button",
+  case_cta_button: "the case study button",
+  next: "“What will happen next?”",
+  about: "“Who we are”",
+  work: "“View more of our work”",
+  final_heading: "the last heading",
+  final_button: "the last button",
+};
+
 /** An edit, checked: the content to save, or the first problem in plain words. */
 export function checkVsl(raw: unknown): { ok: true; value: VslContent } | { ok: false; error: string } {
-  const parsed = schema.safeParse(raw);
+  const parsed = schema.safeParse(withDefaults(raw));
   if (parsed.success) return { ok: true, value: parsed.data };
   const issue = parsed.error.issues[0];
-  const where = issue.path.join(" → ");
-  return { ok: false, error: `${issue.message}${where ? ` (${where})` : ""}` };
+  const top = String(issue.path[0] ?? "");
+  const n = typeof issue.path[1] === "number" ? ` ${Number(issue.path[1]) + 1}` : "";
+  const where = PART[top] ? `${PART[top]}${n}` : issue.path.join(" → ");
+  const what = /too_big/.test(issue.code) ? "is too long" : issue.message;
+  return { ok: false, error: where ? `Couldn’t save: ${where} ${what.startsWith("is ") ? what : `— ${what}`}.` : `Couldn’t save: ${what}.` };
 }
 
 /**
