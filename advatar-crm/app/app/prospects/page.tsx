@@ -6,6 +6,7 @@ import { NewProposalForm } from "@/components/proposals/NewProposalForm";
 import { TemplatesPanel } from "@/components/proposals/TemplatesPanel";
 import { internalClientIds } from "@/lib/internal-clients";
 import { money } from "@/lib/proposals/pricing";
+import { EnquiryList, type Enquiry } from "@/components/prospects/EnquiryList";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,16 @@ export default async function ProspectsPage({ searchParams }: { searchParams?: {
   const { data: me } = await supabase.from("profiles").select("role").eq("id", user?.id ?? "").maybeSingle();
   const role = (me as { role?: string } | null)?.role ?? "";
   const manager = role === "ceo" || role === "operations_manager";
+
+  // Website enquiries (/enquire and /enquire-vsl) arrive as leads; this
+  // is where their notification sends you.
+  const enquiriesRes = await supabase
+    .from("clients")
+    .select("id, name, contact_name, contact_email, contact_phone, notes, stage, lead_source, created_at, last_contacted_at")
+    .like("lead_source", "Website enquiry%")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  const enquiries = (enquiriesRes.error ? [] : enquiriesRes.data ?? []) as unknown as Enquiry[];
 
   const [{ data: calls }, dealsRes, templatesRes, clientsRes, internal, needRes] = await Promise.all([
     supabase
@@ -240,6 +251,12 @@ export default async function ProspectsPage({ searchParams }: { searchParams?: {
   );
 
   const tabs: SectionTab[] = [
+    {
+      key: "enquiries",
+      label: "Enquiries",
+      badge: enquiries.filter((e) => !e.last_contacted_at).length,
+      content: <EnquiryList enquiries={enquiries} templates={templates.map((t) => ({ id: t.id, name: t.name }))} clients={clients} />,
+    },
     { key: "proposals", label: "Proposals", badge: needing.length, content: proposals },
     { key: "calls", label: "Discovery calls", badge: rows.length, content: discovery },
   ];
