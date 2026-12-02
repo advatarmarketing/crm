@@ -9,6 +9,7 @@ import { GUIDE_STAGES, guideHref } from "@/lib/guides";
 import { ASPECTS, BOX_LABEL, aspectCss, prettyDay, type BoxState, type ContentVideo, type VideoCycle } from "@/lib/videos";
 import { compact, type VideoPost } from "@/lib/performance";
 import { AddPost, PostRow, type MetricsSetup } from "@/components/performance/PostRow";
+import { EmailClientButton } from "@/components/videos/EmailClientButton";
 import { approveVideoAction, fixVideoLinkAction, sendVideoToClientAction, setVideoLinkAction, type VideoTextField } from "@/app/app/videos/actions";
 import type { Delivery, VideoPatch } from "./VideoSchedule";
 
@@ -483,6 +484,7 @@ export function VideoDetail({
                       </button>
                     ))}
                 </div>
+                {editable && shared && !posted && <EmailClientButton key={`ready-${video.id}`} videoId={video.id} kind="ready" />}
               </>
             )}
           </section>
@@ -500,6 +502,7 @@ export function VideoDetail({
               <p className="vm-hint">{posted ? "Posted." : "Not posted yet."}</p>
             )}
             {posted && linkable && <p className="vm-hint">Click again to untick.</p>}
+            {editable && posted && <EmailClientButton key={`posted-${video.id}`} videoId={video.id} kind="posted" />}
           </section>
 
           {posts !== null && (posted || posts.length > 0) && (

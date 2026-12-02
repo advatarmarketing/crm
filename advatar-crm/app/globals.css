@@ -2548,6 +2548,16 @@ input.vd-title { background: color-mix(in srgb, var(--surface) 70%, transparent)
 .vd-empty-icon { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--surface-2); font-size: 18px; padding-left: 3px; }
 .vd-link { display: grid; gap: 8px; }
 .vd-link textarea { width: 100%; }
+.vd-link input { width: 100%; }
+/* "Email the client" on a video (ready to watch / posted). */
+.vd-email { display: grid; gap: 8px; margin-top: 12px; }
+.vd-email-btn { justify-self: start; display: inline-flex; align-items: center; gap: 8px; }
+.vd-email-form { padding: 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); }
+.vd-email-form textarea { line-height: 1.5; }
+.vd-email-form .vm-hint { overflow-wrap: anywhere; }
+.vd-email-done { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ok-fg, rgb(22, 163, 74)); }
+.vd-email-warn { margin: 0; padding: 8px 10px; border-radius: var(--radius-sm); font-size: 13px; line-height: 1.45; color: var(--warn-fg); background: var(--warn-bg); border: 1px solid var(--warn-border); }
+@media (max-width: 640px) { .vd-email-btn { justify-self: stretch; justify-content: center; } }
 .vd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .vd-share { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); }
 .vd-share p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-2); flex: 1 1 200px; }

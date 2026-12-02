@@ -36,12 +36,18 @@ export async function sendEmail({
   text,
   actionUrl,
   actionLabel,
+  footer,
+  replyTo,
 }: {
-  to: string;
+  to: string | string[];
   subject: string;
   text: string;
   actionUrl?: string;
   actionLabel?: string;
+  /** The small print at the bottom. Defaults to the team-notification one. */
+  footer?: string;
+  /** Where a reply goes, e.g. the person on the team who sent it. */
+  replyTo?: string;
 }): Promise<EmailResult> {
   if (!emailIsConfigured()) {
     return { sent: false, reason: "not-configured" };
@@ -56,10 +62,11 @@ export async function sendEmail({
       },
       body: JSON.stringify({
         from: process.env.EMAIL_FROM,
-        to: [to],
+        to: Array.isArray(to) ? to : [to],
+        ...(replyTo ? { reply_to: replyTo } : {}),
         subject,
         text: actionUrl ? `${text}\n\n${actionLabel ?? "Open"}: ${actionUrl}` : text,
-        html: renderHtml({ subject, text, actionUrl, actionLabel }),
+        html: renderHtml({ subject, text, actionUrl, actionLabel, footer }),
       }),
     });
 
@@ -83,11 +90,13 @@ function renderHtml({
   text,
   actionUrl,
   actionLabel,
+  footer = "Sent by Advatar CRM. You can turn these off from your profile.",
 }: {
   subject: string;
   text: string;
   actionUrl?: string;
   actionLabel?: string;
+  footer?: string;
 }): string {
   const button = actionUrl
     ? `<p style="margin:24px 0;">
@@ -101,10 +110,10 @@ function renderHtml({
 
   return `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:520px;">
     <p style="font-size:17px;font-weight:bold;margin:0 0 12px;">${escapeHtml(subject)}</p>
-    <p style="margin:0;">${escapeHtml(text)}</p>
+    <p style="margin:0;">${escapeHtml(text).replace(/\n/g, "<br>")}</p>
     ${button}
     <p style="color:#777;font-size:12px;margin-top:28px;">
-      Sent by Advatar CRM. You can turn these off from your profile.
+      ${escapeHtml(footer)}
     </p>
   </div>`;
 }

@@ -60,6 +60,28 @@ coming up in the next four weeks, and every video with its deadline.
   when a video has missed its target, red within 3 days of going out.
   Every client's meter is also on the front dashboard, worst first.
 
+### Emailing the client about a video
+Open a video on the client's **Videos** tab. Two buttons appear when
+they're useful:
+
+- **Email the client that it's ready**, once the video is approved: a
+  ready-written email with a **Watch your video** button (their portal
+  if they have a login, otherwise the video link).
+- **Email the client that it's posted**, once it's ticked as posted: it
+  says where it went out and has a **See it live** button. Add the post
+  links under *Where it's posted* first, so they're in the email.
+
+It fills in the client's contact email and their login emails, and you
+can change the address and the wording before pressing **Send the
+email**. Nothing goes until you press it. Replies come back to you. Each
+one sent goes on the client's timeline, and the button warns you if
+that email has already gone out.
+
+The CEO, operations and staff on the client can send these; videographers
+can't. Sending from the CRM needs email set up (`RESEND_API_KEY` and
+`EMAIL_FROM`). Without it, the button shows **Open in my email** instead,
+which opens the same email in your own email app, ready to send.
+
 ### Scripts
 Each client has a **Scripts** tab. Write a script, then either put it on
 a planned video (its hook, body and call to action are copied onto the
