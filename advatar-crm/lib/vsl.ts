@@ -2,10 +2,11 @@ import { z } from "zod";
 import { driveFileId } from "@/lib/video-links";
 
 /**
- * The video sales letter page, app.advatar.co.uk/enquire-vsl (0062).
+ * The video sales letter page, app.advatar.co.uk/enquire (0062).
  *
  * Everything on it that words or pictures can change lives in one
- * jsonb row (site_pages, slug "enquire-vsl"), edited on the page itself
+ * jsonb row (site_pages, slug "enquire-vsl", the page's first address,
+ * kept as the row's name), edited on the page itself
  * by the CEO or operations. What is here is the shape of that row, the
  * wording it starts with, and the one function that turns whatever
  * arrives (a saved row, an edit) into something safe to show.

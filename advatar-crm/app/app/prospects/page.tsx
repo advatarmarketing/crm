@@ -50,7 +50,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams?: {
   const role = (me as { role?: string } | null)?.role ?? "";
   const manager = role === "ceo" || role === "operations_manager";
 
-  // Website enquiries (/enquire and /enquire-vsl) arrive as leads; this
+  // Website enquiries (/enquire and /form) arrive as leads; this
   // is where their notification sends you.
   const enquiriesRes = await supabase
     .from("clients")

@@ -59,7 +59,7 @@ export const viewport: Viewport = {
  * operating system's own preference for anyone who has never used the
  * toggle.
  *
- * The one exception is /enquire (and its video version, /enquire-vsl).
+ * The one exception is the public enquiry pages, /enquire and /form.
  * That page is the brochure, not the
  * app: it is the first thing a stranger sees of Advatar, and it should
  * look the same for all of them rather than depending on how their
@@ -79,7 +79,7 @@ const themeScript = `
   } catch (e) {}
   try {
     var p = location.pathname.replace(/\\/+$/, "");
-    if (p === "/enquire" || p === "/enquire-vsl") {
+    if (p === "/enquire" || p === "/form") {
       document.documentElement.setAttribute("data-theme", "light");
     }
   } catch (e) {}

@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { EnquiryFlow } from "@/app/enquire/EnquiryFlow";
+import { EnquiryFlow } from "@/app/form/EnquiryFlow";
 import { cloudinaryCleanUrl, cloudinaryPosterUrl, driveFileId, drivePreviewUrl, driveStreamUrl, driveThumbUrl, playerFor } from "@/lib/video-links";
 import {
   linkPlatform,
