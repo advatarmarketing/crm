@@ -358,3 +358,16 @@ Enquiries from it land on the Leads board as **Website enquiry (VSL page)**.
    - **Photos and videos** show at their own shape, with no black bars. For a Google Drive file, choose whether it's a video or a photo under its link.
    - **Case study text:** lines starting with "-" show as a list with orange ticks and their figures in bold, and "Info:" at the start of a paragraph is bold. A long story is folded with **Read more**.
 6. Press **Save changes**. Nothing changes for visitors until you do.
+
+## Website enquiries (Prospects → Enquiries)
+
+Every form sent from app.advatar.co.uk/enquire or /enquire-vsl does three things:
+1. **Notifies you (the CEO).** A pop-up appears top right on a computer, or across the top on a phone, as soon as you're in the app, or the next time you log in. It's also in the bell, and you get an email if email is set up.
+2. **Opens the enquiry when you click.** Clicking the pop-up or the bell takes you to **Prospects → Enquiries**, scrolled to that enquiry and outlined.
+3. **Shows the enquiry there:** where it came from (enquiry page or VSL page), when, their name, phone and email, and their answers. Each one has:
+   - **Call**, **WhatsApp** and **Email** buttons;
+   - **Mark as contacted**, so it stops counting as new;
+   - **Make a proposal**, which starts one filled in with their business, name and email;
+   - **Open the lead**.
+
+The number on the Enquiries tab is how many haven't been contacted yet. Enquiries are still leads on the Leads board too.

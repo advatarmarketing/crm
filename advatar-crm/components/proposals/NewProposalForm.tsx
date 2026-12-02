@@ -5,14 +5,25 @@ import { useRouter } from "next/navigation";
 import { createDealAction } from "@/app/app/prospects/proposal-actions";
 
 /** Starting a new proposal: who it's for, and which pre-save to start from. */
-export function NewProposalForm({ templates, clients }: { templates: { id: string; name: string }[]; clients: { id: string; name: string }[] }) {
+export function NewProposalForm({
+  templates,
+  clients,
+  prefill,
+  buttonLabel = "+ New proposal",
+}: {
+  templates: { id: string; name: string }[];
+  clients: { id: string; name: string }[];
+  /** From an enquiry: the lead it came in as, who sent it and their email. */
+  prefill?: { clientId: string; contact: string; email: string };
+  buttonLabel?: string;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [existing, setExisting] = useState(false);
+  const [existing, setExisting] = useState(Boolean(prefill));
   const [business, setBusiness] = useState("");
-  const [contact, setContact] = useState("");
-  const [email, setEmail] = useState("");
-  const [clientId, setClientId] = useState("");
+  const [contact, setContact] = useState(prefill?.contact ?? "");
+  const [email, setEmail] = useState(prefill?.email ?? "");
+  const [clientId, setClientId] = useState(prefill?.clientId ?? "");
   const [templateId, setTemplateId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -20,8 +31,8 @@ export function NewProposalForm({ templates, clients }: { templates: { id: strin
   if (!open) {
     return (
       <div className="pd-new-row">
-        <button type="button" className="btn btn-accent" onClick={() => setOpen(true)}>
-          + New proposal
+        <button type="button" className={prefill ? "btn" : "btn btn-accent"} onClick={() => setOpen(true)}>
+          {buttonLabel}
         </button>
       </div>
     );

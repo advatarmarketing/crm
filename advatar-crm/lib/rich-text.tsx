@@ -182,11 +182,13 @@ export function RichBlocks({ value }: { value: string }): ReactNode {
 
 /** "Info : An organisation…" → "Info:" in bold, then the rest. */
 function Lead({ value }: { value: string }): ReactNode {
-  const m = /^([A-Za-z][A-Za-z0-9 &'’/-]{0,28}?)\s*:\s+(?!\/\/)/.exec(value);
+  // "Label: the rest", or a label alone on its line ("Looking for:").
+  const m = /^([A-Za-z][A-Za-z0-9 &'’/-]{0,28}?)\s*:(?:\s+(?!\/\/)|(?=<br>)|$)/.exec(value);
   if (!m || /<|&/.test(m[1])) return <RichText value={value} />;
+  const rest = value.slice(m[0].length);
   return (
     <>
-      <strong className="vsl-lead">{m[1]}:</strong> <RichText value={value.slice(m[0].length)} />
+      <strong className="vsl-lead">{m[1]}:</strong> <RichText value={rest} />
     </>
   );
 }

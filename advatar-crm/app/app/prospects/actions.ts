@@ -1,7 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { logActivity } from "@/lib/activity";
 
 /**
  * Marks a fathom_calls row reviewed and sends the staff member
@@ -19,4 +21,28 @@ export async function reviewAndOpen(formData: FormData) {
   await supabase.from("fathom_calls").update({ reviewed_at: new Date().toISOString() }).eq("id", callId);
 
   redirect(`/app/clients/${clientId}?tab=plan`);
+}
+
+/**
+ * An enquiry on Prospects → Enquiries: they've been called, messaged or
+ * emailed. Stamps the lead as contacted (the same field the Leads board
+ * uses) so it stops counting as new, and notes it on the lead.
+ */
+export async function markEnquiryContactedAction(clientId: string, contacted: boolean): Promise<{ error: string | null }> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in." };
+  const { data, error } = await supabase
+    .from("clients")
+    .update({ last_contacted_at: contacted ? new Date().toISOString() : null } as never)
+    .eq("id", clientId)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data || data.length === 0) return { error: "You can’t change this enquiry." };
+  if (contacted) await logActivity(supabase, { clientId, kind: "contact_logged", summary: "Contacted about their website enquiry", actorId: user.id });
+  revalidatePath("/app/prospects");
+  revalidatePath("/app/leads");
+  return { error: null };
 }

@@ -221,7 +221,8 @@ async function tellTheTeam({
   answers: string;
 }) {
   const base = siteUrl();
-  const href = leadId ? `/app/clients/${leadId}` : "/app/leads";
+  // Straight to the enquiry on Prospects → Enquiries, picked out.
+  const href = leadId ? `/app/prospects?tab=enquiries&enquiry=${leadId}` : "/app/prospects?tab=enquiries";
   const title = `New website enquiry: ${business}`;
   const body = `${name} · ${phone}${email ? ` · ${email}` : ""}\n\n${answers}`;
 
@@ -230,7 +231,7 @@ async function tellTheTeam({
     subject: title,
     text: body,
     actionUrl: base ? `${base}${href}` : undefined,
-    actionLabel: "Open the lead",
+    actionLabel: "Open the enquiry",
   });
 
   const { data: ceos } = await admin.from("profiles").select("id").eq("role", "ceo");
