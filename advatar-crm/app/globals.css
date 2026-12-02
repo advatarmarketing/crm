@@ -5298,3 +5298,28 @@ textarea.vsl-input {
     font-size: 20px;
   }
 }
+
+/* Videos: the box is the video's own shape (set from the file once it
+   loads), the picture pinned to its centre. A landscape hero spans the
+   column; a portrait one is capped in height and centred. */
+.vsl-media--video {
+  object-position: 50% 50%;
+}
+
+.vsl-video.is-hero .vsl-media--video {
+  height: auto;
+}
+
+.vsl-video.is-hero.is-portrait,
+.vsl-video.is-hero.is-portrait .vsl-media--video {
+  width: auto;
+}
+
+.vsl-video.is-hero.is-portrait .vsl-media--video {
+  height: min(80vh, 720px);
+  max-width: 100%;
+}
+
+.vsl-link-note.is-good {
+  color: var(--ok-fg);
+}
