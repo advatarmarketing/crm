@@ -50,6 +50,8 @@ export interface Delivery {
   /** The latest version's link, and its optional player link. */
   url: string | null;
   streamUrl: string | null;
+  /** Each version's player link, by version number (older cuts too). */
+  streams?: Record<number, string>;
   /** Rounds of changes the client has used on this video. */
   roundsUsed: number;
 }
@@ -189,6 +191,7 @@ export function VideoSchedule({
         upload: u,
         url: latest?.url ?? null,
         streamUrl: streams.get(`${u.id}:${u.current_version}`) ?? null,
+        streams: Object.fromEntries(u.versions.map((x) => [x.version, streams.get(`${u.id}:${x.version}`)]).filter((e) => e[1])) as Record<number, string>,
         roundsUsed: rounds.get(u.id) ?? 0,
       });
     }

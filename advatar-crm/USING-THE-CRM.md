@@ -77,6 +77,13 @@ coming up in the next four weeks, and every video with its deadline.
   any item to change its wording, or remove it. Videographers can only
   tick them off.
 
+### Older versions of a video
+Once a video has a version 2 (or 3, 4…), a row of **Versions** buttons
+appears under the player: **v1**, **v2**, … **· latest**. Click one to
+watch that cut; a note says you're on an older version, with **Back to the
+latest**. The latest version is always what the client sees and what
+approval applies to.
+
 ### Thumbnails
 Each video has a **Thumbnail** box under the player. Click **+ Upload a
 thumbnail** (or drop an image on it): PNG, JPEG, WebP, GIF or HEIC, up to

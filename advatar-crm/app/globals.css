@@ -2549,6 +2549,12 @@ input.vd-title { background: color-mix(in srgb, var(--surface) 70%, transparent)
 .vd-link { display: grid; gap: 8px; }
 .vd-link textarea { width: 100%; }
 .vd-link input { width: 100%; }
+/* Switching between versions of a video. */
+.vd-versions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.vd-ver { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border-2); background: transparent; color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.vd-ver:hover { border-color: var(--accent); color: var(--text-1); }
+.vd-ver.is-on { background: var(--accent-soft); border-color: var(--accent); color: var(--text-1); }
+.vd-older { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 13.5px; color: var(--warn-fg); background: var(--warn-bg); border: 1px solid var(--warn-border); }
 /* A video's thumbnail (0066). */
 .vd-thumb { display: grid; gap: 10px; }
 .vd-thumb-has { display: grid; gap: 10px; }

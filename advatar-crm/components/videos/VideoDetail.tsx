@@ -108,14 +108,23 @@ export function VideoDetail({
   const decision = upload?.clientDecision ?? null;
   const mode = pkg ? pkg.revisions : "unset";
   const reviews = mode !== "none";
-  const source = hasVideo ? playerFor(delivery?.streamUrl, delivery?.url) : null;
+  // Which version is on screen: the latest, unless an older cut was picked.
+  const [viewing, setViewing] = useState<number | null>(null);
+  const versions = useMemo(() => [...(upload?.versions ?? [])].sort((a, b) => a.version - b.version), [upload?.versions]);
+  const current = upload?.current_version ?? 0;
+  const shownVersion = viewing && versions.some((v) => v.version === viewing) ? viewing : current;
+  const older = shownVersion !== current;
+  const shownRow = versions.find((v) => v.version === shownVersion) ?? null;
+  const shownUrl = older ? shownRow?.url ?? null : delivery?.url ?? null;
+  const shownStream = older ? delivery?.streams?.[shownVersion] ?? null : delivery?.streamUrl ?? null;
+  const source = hasVideo ? playerFor(shownStream, shownUrl) : null;
   // Can add the link and work through the changes: the team, or the
   // videographer on this client.
   const linkable = editable || linkMode === "add";
 
   // A framed player cannot tell us its shape, so it is chosen; wide
   // hosts start wide. A direct video file sizes itself.
-  const wideHost = source?.kind === "frame" && (source.via === "vimeo" || source.via === "loom" || (source.via === "youtube" && !/\/shorts\//.test(delivery?.url ?? "")));
+  const wideHost = source?.kind === "frame" && (source.via === "vimeo" || source.via === "loom" || (source.via === "youtube" && !/\/shorts\//.test(shownUrl ?? "")));
   const shape = aspectCss(video.aspect, wideHost ? "16:9" : "9:16");
   const shapeId = ASPECTS.find((a) => a.css === shape)?.id ?? "9:16";
 
@@ -472,14 +481,46 @@ export function VideoDetail({
 
             {hasVideo && upload && (
               <>
+                {versions.length > 1 && (
+                  <div className="vd-versions" role="group" aria-label="Versions of this video">
+                    <span className="vm-label" style={{ margin: 0 }}>
+                      Versions
+                    </span>
+                    {versions.map((v) => (
+                      <button
+                        key={v.version}
+                        type="button"
+                        className={v.version === shownVersion ? "vd-ver is-on" : "vd-ver"}
+                        aria-pressed={v.version === shownVersion}
+                        onClick={() => setViewing(v.version === current ? null : v.version)}
+                        title={`Version ${v.version}, added ${new Date(v.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}${v.submittedByName ? ` by ${v.submittedByName}` : ""}`}
+                      >
+                        v{v.version}
+                        {v.version === current ? " · latest" : ""}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {older && (
+                  <p className="vd-older" role="status">
+                    <span>
+                      <strong>You’re watching version {shownVersion}</strong>, an older cut
+                      {shownRow ? ` from ${new Date(shownRow.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}
+                      {shownRow?.submittedByName ? ` by ${shownRow.submittedByName}` : ""}.
+                    </span>
+                    <button type="button" className="vm-link" onClick={() => setViewing(null)}>
+                      Back to the latest (v{current})
+                    </button>
+                  </p>
+                )}
                 <div className="vd-row">
-                  <span className="pill">Version {upload.current_version}</span>
-                  {delivery?.url && (
-                    <a href={delivery.url} target="_blank" rel="noopener noreferrer" className="vm-link">
+                  <span className="pill">Version {shownVersion}{older ? ` of ${current}` : ""}</span>
+                  {shownUrl && (
+                    <a href={shownUrl} target="_blank" rel="noopener noreferrer" className="vm-link">
                       Open link ↗
                     </a>
                   )}
-                  {(canApprove || linkMode === "add") && !linking && (
+                  {(canApprove || linkMode === "add") && !linking && !older && (
                     <button type="button" className="vm-link" onClick={() => setLinking("fix")}>
                       Wrong link? Change it
                     </button>
