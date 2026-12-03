@@ -60,6 +60,13 @@ coming up in the next four weeks, and every video with its deadline.
   when a video has missed its target, red within 3 days of going out.
   Every client's meter is also on the front dashboard, worst first.
 
+### The day a video was posted
+Ticking **Posted** on a video stamps it with the day it was scheduled
+for, if that day has already passed (handy when going back over older
+videos), or with today if it hasn't. Underneath, **Posted on** shows the
+day; change it if it's wrong. It can't be a day in the future.
+Videographers can change it too once database update 0063 is run.
+
 ### Emailing the client about a video
 Open a video on the client's **Videos** tab. Two buttons appear when
 they're useful:

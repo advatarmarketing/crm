@@ -263,28 +263,99 @@ async function isVideographer(supabase: ReturnType<typeof createClient>, userId:
   return (data as { role?: string } | null)?.role === "videographer";
 }
 
-export async function setPostedAction(id: string, posted: boolean): Promise<VideoResult> {
+const NEEDS_0063 = "Changing the posted day isn’t switched on for videographers yet: database update 0063 still needs running.";
+
+/** Today in the UK, as YYYY-MM-DD. */
+function ukToday(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+}
+
+/** A posted day is kept at midday UTC, so it reads as the same date in the UK all year. */
+function dayStamp(day: string): string {
+  return `${day}T12:00:00.000Z`;
+}
+
+export interface PostedResult extends VideoResult {
+  /** When it now says it was posted, or null if unticked. */
+  postedAt?: string | null;
+}
+
+/**
+ * Ticking (or unticking) a video as posted. Going back over older
+ * videos, the tick takes the day it was scheduled for when that has
+ * already passed, rather than today; the day can be changed after
+ * with setPostedDayAction.
+ */
+export async function setPostedAction(id: string, posted: boolean): Promise<PostedResult> {
   const { supabase, user } = await signedIn();
   if (!user) return { error: "Not signed in." };
+
+  let day: string | null = null;
+  if (posted) {
+    const { data: v } = await supabase.from("content_videos").select("publish_on").eq("id", id).maybeSingle();
+    const on = (v as { publish_on: string | null } | null)?.publish_on ?? null;
+    if (on && DATE.test(on) && on < ukToday()) day = on;
+  }
+
   // The videographer on the client can tick it too (0061), through a
-  // function that changes nothing else on the video.
+  // function that changes nothing else on the video; picking the day
+  // is 0063, and without it the tick still works, as today.
   if (await isVideographer(supabase, user.id)) {
-    const { error } = await supabase.rpc("set_video_posted" as never, { target_video: id, posted } as never);
-    if (error) return { error: missingFn(error, "set_video_posted") ? NEEDS_0061 : error.message };
+    let stamp: string | null = null;
+    if (day) {
+      const { data, error } = await supabase.rpc("set_video_posted_on" as never, { target_video: id, posted_on: day } as never);
+      if (!error) stamp = data as unknown as string;
+      else if (!missingFn(error, "set_video_posted_on")) return { error: error.message };
+    }
+    if (!stamp) {
+      const { data, error } = await supabase.rpc("set_video_posted" as never, { target_video: id, posted } as never);
+      if (error) return { error: missingFn(error, "set_video_posted") ? NEEDS_0061 : error.message };
+      stamp = (data as unknown as string | null) ?? null;
+    }
     const { data: v } = await supabase.from("content_videos").select("client_id").eq("id", id).maybeSingle();
     refresh((v as { client_id: string } | null)?.client_id);
     revalidatePath("/app/my-clients");
-    return { error: null };
+    return { error: null, postedAt: posted ? stamp : null };
   }
+
+  const postedAt = posted ? (day ? dayStamp(day) : new Date().toISOString()) : null;
   const { data, error } = await supabase
     .from("content_videos")
-    .update({ posted_at: posted ? new Date().toISOString() : null, updated_by: user.id } as never)
+    .update({ posted_at: postedAt, updated_by: user.id } as never)
     .eq("id", id)
     .select("client_id");
   if (error) return { error: friendly(error.message, error.code) };
   if (!wrote(data)) return { error: friendly("violates row-level security") };
   refresh((data as { client_id: string }[])[0]?.client_id);
-  return { error: null };
+  return { error: null, postedAt };
+}
+
+/** Changing the day a video was posted. */
+export async function setPostedDayAction(id: string, day: string): Promise<PostedResult> {
+  const { supabase, user } = await signedIn();
+  if (!user) return { error: "Not signed in." };
+  if (!DATE.test(day) || Number.isNaN(Date.parse(day))) return { error: "Pick a day." };
+  if (day > ukToday()) return { error: "Pick a day that isn’t in the future." };
+
+  if (await isVideographer(supabase, user.id)) {
+    const { data, error } = await supabase.rpc("set_video_posted_on" as never, { target_video: id, posted_on: day } as never);
+    if (error) return { error: missingFn(error, "set_video_posted_on") ? NEEDS_0063 : error.message };
+    const { data: v } = await supabase.from("content_videos").select("client_id").eq("id", id).maybeSingle();
+    refresh((v as { client_id: string } | null)?.client_id);
+    revalidatePath("/app/my-clients");
+    return { error: null, postedAt: data as unknown as string };
+  }
+
+  const postedAt = dayStamp(day);
+  const { data, error } = await supabase
+    .from("content_videos")
+    .update({ posted_at: postedAt, updated_by: user.id } as never)
+    .eq("id", id)
+    .select("client_id");
+  if (error) return { error: friendly(error.message, error.code) };
+  if (!wrote(data)) return { error: friendly("violates row-level security") };
+  refresh((data as { client_id: string }[])[0]?.client_id);
+  return { error: null, postedAt };
 }
 
 export async function deleteVideoAction(id: string): Promise<VideoResult> {

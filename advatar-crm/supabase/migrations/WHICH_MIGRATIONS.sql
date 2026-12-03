@@ -161,8 +161,12 @@ from (
       case when to_regprocedure('public.fix_video_link(uuid, text)') is not null then 'RUN' else 'NOT RUN' end
     ),
     (
-      '0062', 'The video sales letter page (enquire-vsl)',
+      '0062', 'The video sales letter page (/enquire)',
       case when to_regclass('public.site_pages') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0063', 'Choosing the day a video was posted (for videographers)',
+      case when to_regprocedure('public.set_video_posted_on(uuid, date)') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;
