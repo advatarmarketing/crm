@@ -88,6 +88,22 @@ function cssQuote(text: string) {
   return `"${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
+/**
+ * What was typed, as it should be saved: line breaks kept, a dash or
+ * star at the start of a line turned into a bullet, and stray blank
+ * lines and trailing spaces tidied away.
+ */
+function cleanTyped(raw: string, multiline: boolean): string {
+  const text = raw.replace(/\r/g, "").replace(/\u00a0/g, " ");
+  if (!multiline) return text.replace(/\s*\n+\s*/g, " ");
+  return text
+    .split("\n")
+    .map((line) => line.replace(/\s+$/, "").replace(/^(\s*)[-*\u2022\u2013]\s*(?=\S)/, "$1\u2022 "))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/^\n+|\n+$/g, "");
+}
+
 function Editable({
   as: Tag = "span",
   value,
@@ -96,6 +112,7 @@ function Editable({
   className,
   style,
   placeholder,
+  multiline,
 }: {
   as?: keyof JSX.IntrinsicElements;
   value: string;
@@ -110,13 +127,26 @@ function Editable({
    * half-written instruction to ourselves.
    */
   placeholder?: string;
+  /**
+   * Whether Enter starts a new line (kept when saved and shown on the
+   * page), or just finishes editing. Paragraphs default to new lines;
+   * titles, labels and numbers don't.
+   */
+  multiline?: boolean;
 }) {
+  const lines = multiline ?? Tag === "p";
+  // Remounted after each save: the browser rebuilds the text into its
+  // own lines while someone types, and a fresh node is the only way to
+  // be sure what's on screen is exactly what was saved.
+  const [rev, setRev] = useState(0);
+  const shown: React.CSSProperties | undefined = lines ? { whiteSpace: "pre-line", ...style } : style;
+
   if (!editable) {
     // Read-only and blank: draw nothing. A client reading the plan
     // should never meet an empty box where an answer would go.
     if (!value || !value.trim()) return null;
     return (
-      <Tag className={className} style={style}>
+      <Tag className={className} style={shown}>
         {value}
       </Tag>
     );
@@ -126,17 +156,30 @@ function Editable({
 
   return (
     <Tag
+      key={rev}
       className={[className, showPrompt ? "is-ph" : null].filter(Boolean).join(" ") || undefined}
       style={
         showPrompt
-          ? ({ ...style, "--placeholder": cssQuote(placeholder!) } as React.CSSProperties)
-          : style
+          ? ({ ...shown, "--placeholder": cssQuote(placeholder!) } as React.CSSProperties)
+          : shown
       }
       contentEditable
       suppressContentEditableWarning
-      onBlur={(e: React.FocusEvent<HTMLElement>) => {
-        const text = e.currentTarget.textContent ?? "";
+      onKeyDown={(e: React.KeyboardEvent<Element>) => {
+        if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        if (!lines) {
+          (e.currentTarget as HTMLElement).blur();
+          return;
+        }
+        // One plain line break, not the <div> the browser would add.
+        if (!document.execCommand("insertLineBreak")) document.execCommand("insertText", false, "\n");
+      }}
+      onBlur={(e: React.FocusEvent<Element>) => {
+        const el = e.currentTarget as HTMLElement;
+        const text = cleanTyped(el.innerText ?? el.textContent ?? "", lines);
         if (text !== value) onCommit(text);
+        setRev((r) => r + 1);
       }}
     >
       {value}
@@ -522,7 +565,7 @@ export function PlannerDocument({
       <div className="thesis">
         <p>
           <span className="lead-mark">&ldquo;</span>
-          <Editable editable={editable} value={content.thesis.quote} onCommit={(v) => update(["thesis", "quote"], v)} placeholder={PLANNER_PH.thesis.quote} />
+          <Editable multiline editable={editable} value={content.thesis.quote} onCommit={(v) => update(["thesis", "quote"], v)} placeholder={PLANNER_PH.thesis.quote} />
           <span className="lead-mark">&rdquo;</span>
         </p>
         <Editable as="small" editable={editable} value={content.thesis.caption} onCommit={(v) => update(["thesis", "caption"], v)} placeholder={PLANNER_PH.thesis.caption} />
@@ -569,7 +612,7 @@ export function PlannerDocument({
           {content.branding.rows.map((row, i) => !editable && !has(row.value) ? null : (
             <div className="brand-row" key={row.id}>
               <Editable as="span" className="brand-label" editable={editable} value={row.label} onCommit={(v) => update(["branding", "rows", i, "label"], v)} />
-              <Editable as="span" className="brand-value" editable={editable} value={row.value} onCommit={(v) => update(["branding", "rows", i, "value"], v)} placeholder={row.ph} />
+              <Editable as="span" multiline className="brand-value" editable={editable} value={row.value} onCommit={(v) => update(["branding", "rows", i, "value"], v)} placeholder={row.ph} />
               {editable && (
                 <RemoveBtn
                   className="brand-remove"
@@ -985,7 +1028,7 @@ export function PlannerDocument({
             {content.guarantee.terms.map((term, i) => !editable && !has(term.text) ? null : (
               <div className="guarantee-term" key={term.id}>
                 <span className="term-num">{String(i + 1).padStart(2, "0")}</span>
-                <Editable as="span" className="term-text" editable={editable} value={term.text} onCommit={(v) => update(["guarantee", "terms", i, "text"], v)} placeholder={PLANNER_PH.guarantee.term} />
+                <Editable as="span" multiline className="term-text" editable={editable} value={term.text} onCommit={(v) => update(["guarantee", "terms", i, "text"], v)} placeholder={PLANNER_PH.guarantee.term} />
                 {editable && (
                   <RemoveBtn
                     className="gp-remove"
@@ -1319,7 +1362,7 @@ function SlotPlannerSection({
                   </button>
                 ))}
               <Editable as="div" className="slot-title" editable={editable} value={slot.title} onCommit={(v) => onSlotChange(i, "title", v)} placeholder={PLANNER_PH.slots.title} />
-              <Editable as="div" className="slot-desc" editable={editable} value={slot.description} onCommit={(v) => onSlotChange(i, "description", v)} placeholder={PLANNER_PH.slots.description} />
+              <Editable as="div" multiline className="slot-desc" editable={editable} value={slot.description} onCommit={(v) => onSlotChange(i, "description", v)} placeholder={PLANNER_PH.slots.description} />
               {editable ? (
                 <select className="slot-pillar-select" value={slot.pillar} onChange={(e) => onSlotChange(i, "pillar", e.target.value)}>
                   <option value="">Select content pillar…</option>
@@ -1450,6 +1493,7 @@ function SlotField({
       {editable ? (
         <Editable
           as="div"
+          multiline={multiline}
           className={"slot-field-value" + (filled ? "" : " is-empty")}
           editable
           value={value ?? ""}
@@ -1457,7 +1501,9 @@ function SlotField({
           style={placeholder && !filled ? ({ "--placeholder": `"${placeholder}"` } as React.CSSProperties) : undefined}
         />
       ) : (
-        <span className={"slot-field-value" + (filled ? "" : " is-empty")}>{filled ? value : "—"}</span>
+        <span className={"slot-field-value" + (filled ? "" : " is-empty")} style={multiline ? { whiteSpace: "pre-line" } : undefined}>
+          {filled ? value : "—"}
+        </span>
       )}
     </div>
   );
