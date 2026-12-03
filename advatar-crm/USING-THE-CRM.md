@@ -60,6 +60,23 @@ coming up in the next four weeks, and every video with its deadline.
   when a video has missed its target, red within 3 days of going out.
   Every client's meter is also on the front dashboard, worst first.
 
+### New uploads, feedback for the videographer, and changes to make
+- **Watch it** on a "New upload" or "New cut" notification (and on
+  feedback, a corrected link or a client's verdict) opens that video's own
+  page: the player, the changes to make and the script. Videographers land
+  on the same video on their client page, and clients on their Videos page.
+  Needs database update 0065; notifications sent before it still open
+  Uploads.
+- **Feedback for the team** (on the video, under Revisions): write what you
+  want changed, one point per line, with an optional time (0:12). It goes to
+  whoever made the video (everyone who added a version), each line becomes
+  a tick-box on **Changes to make**, and the client never sees it. The
+  videographer can answer in the same box; you're told, and their answer
+  isn't added as a change.
+- **Changes to make:** the CEO, operations and staff can press **Edit** on
+  any item to change its wording, or remove it. Videographers can only
+  tick them off.
+
 ### The day a video was posted
 Ticking **Posted** on a video stamps it with the day it was scheduled
 for, if that day has already passed (handy when going back over older

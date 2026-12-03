@@ -25,6 +25,9 @@ export interface UploadVersion {
   url: string | null;
   notes: string | null;
   created_at: string;
+  /** Who added this version, and their name (for "feedback for …"). */
+  submitted_by?: string | null;
+  submittedByName?: string | null;
 }
 
 export interface UploadNote {
@@ -135,7 +138,7 @@ export async function loadUploads(
     settle(
       supabase
         .from("submission_versions")
-        .select("id, submission_id, version, url, notes, created_at")
+        .select("id, submission_id, version, url, notes, created_at, submitted_by")
         .in("submission_id", ids)
         .order("version", { ascending: false })
     ),
@@ -170,7 +173,10 @@ export async function loadUploads(
   const clientNameById = new Map(((clients ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
 
   const versionsBySubmission = groupBy(
-    (versions ?? []) as (UploadVersion & { submission_id: string })[],
+    ((versions ?? []) as (UploadVersion & { submission_id: string })[]).map((v) => ({
+      ...v,
+      submittedByName: v.submitted_by ? nameById.get(v.submitted_by) ?? null : null,
+    })),
     (v) => v.submission_id
   );
 

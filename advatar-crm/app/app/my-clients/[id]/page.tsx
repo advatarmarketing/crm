@@ -85,7 +85,7 @@ async function settle<T>(query: PromiseLike<{ data: T | null; error: { message: 
   }
 }
 
-export default async function MyClientDetailPage({ params }: { params: { id: string } }) {
+export default async function MyClientDetailPage({ params, searchParams }: { params: { id: string }; searchParams?: { video?: string } }) {
   const supabase = createClient();
 
   const {
@@ -248,6 +248,8 @@ export default async function MyClientDetailPage({ params }: { params: { id: str
             clientId={clientRow.id}
             editable={false}
             emptyMessage="No plan has been started for this client yet."
+            // A notification's "Watch it" (?video=) opens on the video.
+            initialSection={searchParams?.video ? "videos" : undefined}
             videos={<VideoSchedule clientId={clientRow.id} editable={false} linkMode={headers().get(VIEW_AS_HEADER) !== null ? "preview" : "add"} />}
           />
         </Panel>
