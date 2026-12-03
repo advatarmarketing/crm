@@ -11,6 +11,7 @@ import { compact, type VideoPost } from "@/lib/performance";
 import { AddPost, PostRow, type MetricsSetup } from "@/components/performance/PostRow";
 import { EmailClientButton } from "@/components/videos/EmailClientButton";
 import { TeamFeedback } from "@/components/videos/TeamFeedback";
+import { VideoThumbnail } from "@/components/videos/VideoThumbnail";
 import { approveVideoAction, fixVideoLinkAction, sendVideoToClientAction, setVideoLinkAction, type VideoTextField } from "@/app/app/videos/actions";
 import type { Delivery, VideoPatch } from "./VideoSchedule";
 
@@ -530,6 +531,8 @@ export function VideoDetail({
               </>
             )}
           </section>
+
+          {(linkable || linkMode === "preview") && <VideoThumbnail videoId={video.id} clientId={video.client_id} canUpload={linkable} />}
 
           <section className="card card-pad vd-card vd-posted">
             <h3 className="vm-sub">Posted</h3>
