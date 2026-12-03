@@ -13,11 +13,12 @@ import { PastePlanDialog } from "@/components/planner/PastePlanDialog";
 import { PLANNER_CSS } from "@/lib/planner/css";
 import { OverviewBoard } from "@/components/planner/OverviewBoard";
 
-// Videos first: the video is what the client is paying for, so it is
-// the tab the plan opens on and the one drawn to stand out.
+// The plan opens on the Overview, for the team and the client alike.
+// Videos comes straight after, drawn to stand out: it is what the
+// client is paying for.
 const NAV_SECTIONS: { id: string; label: string }[] = [
-  { id: "videos", label: "Videos" },
   { id: "overview", label: "Overview" },
+  { id: "videos", label: "Videos" },
   { id: "branding", label: "Branding" },
   { id: "pillars", label: "Pillars" },
   { id: "format", label: "Format" },
@@ -201,7 +202,7 @@ export function PlannerDocument({
   requirePublished = false,
   emptyMessage = "Your content plan isn't published yet — check back soon.",
   videos,
-  initialSection = "videos",
+  initialSection = "overview",
 }: {
   clientId: string;
   editable: boolean;
