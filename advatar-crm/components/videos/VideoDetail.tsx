@@ -53,6 +53,7 @@ export function VideoDetail({
   onNext,
   onSave,
   onTogglePosted,
+  onPostedDay,
   onRemove,
   onReload,
   onError,
@@ -90,6 +91,8 @@ export function VideoDetail({
   onNext: (() => void) | null;
   onSave: (patch: VideoPatch) => void;
   onTogglePosted: () => void;
+  /** Changing the day it was posted, for going back over older videos. */
+  onPostedDay?: (day: string) => Promise<void> | void;
   onRemove: () => void;
   onReload: () => Promise<void>;
   onError: (message: string | null) => void;
@@ -501,7 +504,20 @@ export function VideoDetail({
             ) : (
               <p className="vm-hint">{posted ? "Posted." : "Not posted yet."}</p>
             )}
-            {posted && linkable && <p className="vm-hint">Click again to untick.</p>}
+            {posted && linkable && video.posted_at && onPostedDay && (
+              <label className="vd-posted-day">
+                <span className="vm-label">Posted on</span>
+                <input
+                  type="date"
+                  value={video.posted_at.slice(0, 10)}
+                  max={new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" })}
+                  onChange={(e) => {
+                    if (e.target.value) void onPostedDay(e.target.value);
+                  }}
+                />
+              </label>
+            )}
+            {posted && linkable && <p className="vm-hint">Wrong day? Change it above. Click the tick again to untick.</p>}
             {editable && posted && <EmailClientButton key={`posted-${video.id}`} videoId={video.id} kind="posted" />}
           </section>
 

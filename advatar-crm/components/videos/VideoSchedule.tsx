@@ -25,6 +25,7 @@ import {
   deleteCycleAction,
   deleteVideoAction,
   setPostedAction,
+  setPostedDayAction,
   updateCycleAction,
   updateVideoAction,
 } from "@/app/app/videos/actions";
@@ -256,7 +257,16 @@ export function VideoSchedule({
     if (res.error) {
       setError(res.error);
       patchLocal(v.id, { posted_at: v.posted_at });
+    } else if (res.postedAt !== undefined) {
+      patchLocal(v.id, { posted_at: res.postedAt });
     }
+  }
+
+  async function setPostedDay(v: ContentVideo, day: string) {
+    setError(null);
+    const res = await setPostedDayAction(v.id, day);
+    if (res.error) setError(res.error);
+    else if (res.postedAt !== undefined) patchLocal(v.id, { posted_at: res.postedAt });
   }
 
   async function add(cycle: VideoCycle | null) {
@@ -333,6 +343,7 @@ export function VideoSchedule({
           onNext={index < siblings.length - 1 ? () => open(siblings[index + 1].id) : null}
           onSave={(patch) => save(opened.id, patch)}
           onTogglePosted={() => togglePosted(opened)}
+          onPostedDay={(day) => setPostedDay(opened, day)}
           onRemove={() => remove(opened.id)}
           onReload={load}
           onError={setError}
