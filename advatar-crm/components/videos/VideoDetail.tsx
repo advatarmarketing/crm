@@ -10,6 +10,7 @@ import { ASPECTS, BOX_LABEL, aspectCss, prettyDay, type BoxState, type ContentVi
 import { compact, type VideoPost } from "@/lib/performance";
 import { AddPost, PostRow, type MetricsSetup } from "@/components/performance/PostRow";
 import { EmailClientButton } from "@/components/videos/EmailClientButton";
+import { TeamFeedback } from "@/components/videos/TeamFeedback";
 import { approveVideoAction, fixVideoLinkAction, sendVideoToClientAction, setVideoLinkAction, type VideoTextField } from "@/app/app/videos/actions";
 import type { Delivery, VideoPatch } from "./VideoSchedule";
 
@@ -219,6 +220,43 @@ export function VideoDetail({
     onReload();
   }
 
+  // Changing the wording of a change to make, or removing it: the CEO,
+  // operations and staff (submission_checklist's management rule; a
+  // videographer can only tick, 0028).
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState("");
+
+  async function saveItem(item: UploadChecklistItem) {
+    const text = editText.trim().slice(0, 500);
+    if (!text) return;
+    if (text === item.text) return setEditingId(null);
+    setBusy(true);
+    const before = items;
+    setItems((rows) => rows.map((r) => (r.id === item.id ? { ...r, text } : r)));
+    const { data, error } = await supabase.from("submission_checklist").update({ text } as never).eq("id", item.id).select("id");
+    setBusy(false);
+    if (error || !data?.length) {
+      setItems(before);
+      return onError(error?.message ?? "You can’t change that one.");
+    }
+    setEditingId(null);
+    onReload();
+  }
+
+  async function removeItem(item: UploadChecklistItem) {
+    setBusy(true);
+    const before = items;
+    setItems((rows) => rows.filter((r) => r.id !== item.id));
+    const { data, error } = await supabase.from("submission_checklist").delete().eq("id", item.id).select("id");
+    setBusy(false);
+    if (error || !data?.length) {
+      setItems(before);
+      return onError(error?.message ?? "You can’t remove that one.");
+    }
+    setEditingId(null);
+    onReload();
+  }
+
   async function addTask() {
     const text = task.trim();
     if (!text || !upload) return;
@@ -243,7 +281,8 @@ export function VideoDetail({
   const blurSave = (key: VideoTextField, value: string) => value.trim() !== field(key).trim() && onSave({ [key]: value });
 
   const roundsLimit = pkg?.revisions === "full" ? pkg.revision_rounds : null;
-  const notes = upload?.notes ?? [];
+  // The client's notes; the team's own are in "Feedback for the team".
+  const notes = (upload?.notes ?? []).filter((n) => n.audience === "client");
 
   return (
     <article className={`vd vbox--${state} fade-in`}>
@@ -607,14 +646,69 @@ export function VideoDetail({
                     <ul className="vd-checks">
                       {[...open, ...items.filter((i) => i.done)].map((item) => (
                         <li key={item.id} className={item.done ? "is-done" : ""}>
-                          <label>
-                            <input type="checkbox" checked={item.done} onChange={() => tick(item)} disabled={!linkable} />
-                            <span>{item.text}</span>
-                          </label>
-                          <span className={item.source === "client" ? "pill pill-violet" : "pill"}>
-                            {item.source === "client" ? "Client" : "Team"}
-                            {item.version ? ` · v${item.version}` : ""}
-                          </span>
+                          {editingId === item.id ? (
+                            <form
+                              className="vd-check-edit"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                saveItem(item);
+                              }}
+                            >
+                              <textarea
+                                rows={2}
+                                autoFocus
+                                value={editText}
+                                onChange={(e) => setEditText(e.target.value)}
+                                maxLength={500}
+                                aria-label="Change the wording"
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" && !e.shiftKey) {
+                                    e.preventDefault();
+                                    saveItem(item);
+                                  }
+                                  if (e.key === "Escape") setEditingId(null);
+                                }}
+                              />
+                              <div className="vd-check-edit-row">
+                                <button type="submit" className="btn btn-primary" disabled={busy || !editText.trim()}>
+                                  Save
+                                </button>
+                                <button type="button" className="btn" onClick={() => setEditingId(null)} disabled={busy}>
+                                  Cancel
+                                </button>
+                                <span style={{ flex: 1 }} />
+                                <button type="button" className="vm-link vd-check-remove" onClick={() => removeItem(item)} disabled={busy}>
+                                  Remove this change
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
+                            <>
+                              <label>
+                                <input type="checkbox" checked={item.done} onChange={() => tick(item)} disabled={!linkable} />
+                                <span>{item.text}</span>
+                              </label>
+                              <span className="vd-check-side">
+                                <span className={item.source === "client" ? "pill pill-violet" : "pill"}>
+                                  {item.source === "client" ? "Client" : "Team"}
+                                  {item.version ? ` · v${item.version}` : ""}
+                                </span>
+                                {editable && (
+                                  <button
+                                    type="button"
+                                    className="vm-link vd-check-editbtn"
+                                    onClick={() => {
+                                      setEditingId(item.id);
+                                      setEditText(item.text);
+                                    }}
+                                    aria-label={`Edit “${item.text}”`}
+                                  >
+                                    Edit
+                                  </button>
+                                )}
+                              </span>
+                            </>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -639,7 +733,7 @@ export function VideoDetail({
 
                 {notes.length > 0 && (
                   <details className="vd-notes" open={decision === "changes_requested"}>
-                    <summary>Notes in full ({notes.length})</summary>
+                    <summary>The client’s notes in full ({notes.length})</summary>
                     <ul>
                       {notes.map((n) => (
                         <li key={n.id}>
@@ -673,6 +767,21 @@ export function VideoDetail({
               </>
             )}
           </section>
+
+          {hasVideo && upload && (
+            <TeamFeedback
+              upload={upload}
+              side={editable ? "team" : linkMode === "add" ? "maker" : "view"}
+              onPlayAt={
+                source?.kind === "native"
+                  ? (t) => {
+                      if (player.current) player.current.currentTime = t;
+                    }
+                  : undefined
+              }
+              onReload={onReload}
+            />
+          )}
 
           <section className="card card-pad vd-card">
             <h3 className="vm-sub">Script</h3>

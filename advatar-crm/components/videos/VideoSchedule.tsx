@@ -124,6 +124,18 @@ export function VideoSchedule({
 
   const [monthId, setMonthId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
+  // "?video=<id>" in the address (a notification's "Watch it", 0065)
+  // opens that video, once.
+  useEffect(() => {
+    if (initialOpenId) return;
+    try {
+      const want = new URLSearchParams(window.location.search).get("video");
+      if (want) setOpenId(want);
+    } catch {
+      /* no address to read */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [posts, setPosts] = useState<VideoPost[]>([]);
   const [postsOn, setPostsOn] = useState(false);
   const [setup, setSetup] = useState<MetricsSetup>({ youtube: false });

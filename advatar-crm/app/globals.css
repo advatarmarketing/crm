@@ -2549,6 +2549,24 @@ input.vd-title { background: color-mix(in srgb, var(--surface) 70%, transparent)
 .vd-link { display: grid; gap: 8px; }
 .vd-link textarea { width: 100%; }
 .vd-link input { width: 100%; }
+/* Editing a change to make. */
+.vd-check-side { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.vd-check-editbtn { font-size: 12.5px; }
+.vd-check-edit { display: grid; gap: 8px; width: 100%; }
+.vd-check-edit textarea { width: 100%; line-height: 1.45; }
+.vd-check-edit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vd-check-remove { color: var(--danger-fg); font-size: 12.5px; }
+/* "Feedback for the team" on a video. */
+.vd-feedback { display: grid; gap: 10px; border-color: var(--accent-soft); }
+.vd-fb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.vd-fb-list li { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); }
+.vd-fb-list li.is-mine { border-color: var(--accent-soft); }
+.vd-fb-list p { margin: 0 0 4px; white-space: pre-wrap; line-height: 1.5; }
+.vd-fb-form { display: grid; gap: 8px; }
+.vd-fb-form label { display: grid; gap: 6px; }
+.vd-fb-form textarea { width: 100%; line-height: 1.5; }
+.vd-fb-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; justify-content: space-between; }
+.vd-fb-at input { width: 90px; }
 /* "Email the client" on a video (ready to watch / posted). */
 .vd-email { display: grid; gap: 8px; margin-top: 12px; }
 .vd-email-btn { justify-self: start; display: inline-flex; align-items: center; gap: 8px; }

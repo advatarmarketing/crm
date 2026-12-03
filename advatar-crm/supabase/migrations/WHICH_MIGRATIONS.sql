@@ -171,6 +171,10 @@ from (
     (
       '0064', 'Sending performance reports to the client',
       case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'performance_reports' and column_name = 'sent_at') then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0065', 'Upload notifications open the video; feedback to the videographer',
+      case when exists (select 1 from pg_policies where tablename = 'submission_feedback' and policyname = 'submission_feedback: videographer answers the team') then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;
