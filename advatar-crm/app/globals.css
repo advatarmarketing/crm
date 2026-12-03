@@ -2699,7 +2699,10 @@ button.vd-time { cursor: pointer; }
 .perf-fol-rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .perf-fol-rows strong { color: var(--text-1); }
 .perf-growth-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.perf-growth-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.perf-growth-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.perf-growth-win select { min-height: 34px; padding: 4px 30px 4px 10px; font-size: 13px; max-width: 100%; }
+.perf-growth-dates { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--text-3); }
+.perf-growth-dates input { min-height: 34px; padding: 4px 8px; font-size: 13px; width: auto; }
 .perf-mtabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
 .perf-mtabs button { display: grid; gap: 2px; justify-items: start; padding: 10px 14px; border: 0; border-right: 1px solid var(--border); background: transparent; color: var(--text-2); cursor: pointer; font-family: var(--font-body); text-align: left; box-shadow: inset 0 -3px 0 transparent; }
 .perf-mtabs button:last-child { border-right: 0; }
@@ -2730,6 +2733,27 @@ button.vd-time { cursor: pointer; }
 .report-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
 .report-bar .back-link { margin: 0; }
 .report-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Above a report: whether the client has it, changing it, sending it. */
+.report-tools { margin-bottom: 16px; display: grid; gap: 12px; }
+.report-tools-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.report-status { margin: 0; font-size: 14px; color: var(--text-2); flex: 1 1 260px; }
+.report-status strong { color: var(--text-1); }
+.report-status.is-sent strong { color: var(--ok-fg); }
+.report-edited { color: var(--text-3); }
+.report-tools-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.report-form { display: grid; gap: 10px; padding: 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); }
+.report-form label { display: grid; gap: 6px; }
+.report-form input, .report-form textarea { width: 100%; }
+.report-form textarea { line-height: 1.5; }
+.report-confirm { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); font-size: 13.5px; line-height: 1.5; color: var(--text-1); }
+.report-done { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ok-fg); }
+.report .report-overview { white-space: pre-line; }
+.portal-reports { margin-bottom: 22px; }
+.portal-reports ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.portal-reports li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); }
+.portal-reports li a { font-weight: 600; color: var(--text-1); }
+.portal-reports li span { font-size: 13px; color: var(--text-3); }
+@media (max-width: 640px) { .report-tools-buttons .btn { flex: 1 1 auto; justify-content: center; } }
 .report { background: #fff; color: #111; border-radius: var(--radius-md); border: 1px solid var(--border); box-shadow: var(--shadow-md); padding: clamp(20px, 5vw, 56px); font-size: 14.5px; line-height: 1.6; }
 .report header { border-bottom: 2px solid #111; padding-bottom: 14px; margin-bottom: 8px; }
 .report h1 { font-family: var(--font-display); font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 2px 0 4px; color: #111; }

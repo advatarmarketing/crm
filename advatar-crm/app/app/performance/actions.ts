@@ -7,7 +7,7 @@ import { METRICS, POST_COLUMNS, detectPlatform, loadPerformance, summarise, PLAT
 import { youtubeId, youtubeNumbers, youtubeOn } from "@/lib/performance/youtube";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { applyToVideoPosts } from "@/lib/social/sync";
-import { readScreenshot, readerOn, writeAnalysis, type ReportContent } from "@/lib/performance/read";
+import { writeAnalysis, type ReportContent } from "@/lib/performance/read";
 import { linkFromPaste } from "@/lib/video-links";
 import { filterPlatform, followerSpan, loadGrowth, platformName, type PlatformFilter } from "@/lib/performance/growth";
 
@@ -42,7 +42,7 @@ async function signedIn() {
 const wrote = (data: unknown) => (Array.isArray(data) ? data.length > 0 : Boolean(data));
 
 /** What is switched on, so the screen only offers what will work. */
-export async function metricsSetupAction(clientId?: string): Promise<{ screenshots: boolean; youtube: boolean; connected: string[] }> {
+export async function metricsSetupAction(clientId?: string): Promise<{ youtube: boolean; connected: string[] }> {
   // Platforms the scraper has read for this client: a post link there
   // gets its numbers by itself (scraper/ reads linked posts too).
   let connected: string[] = [];
@@ -51,7 +51,7 @@ export async function metricsSetupAction(clientId?: string): Promise<{ screensho
     const { data, error } = await supabase.from("social_connections").select("platform, last_synced_at").eq("client_id", clientId);
     if (!error) connected = ((data ?? []) as { platform: string; last_synced_at: string | null }[]).filter((c) => c.last_synced_at).map((c) => c.platform);
   }
-  return { screenshots: readerOn(), youtube: youtubeOn(), connected };
+  return { youtube: youtubeOn(), connected };
 }
 
 export async function addPostAction(videoId: string, pasted: string, platform: PlatformId | null): Promise<PerfResult> {
@@ -141,36 +141,6 @@ export async function savePostNumbersAction(postId: string, numbers: Partial<Num
   return saveNumbers(supabase, user.id, postId, numbers, "typed");
 }
 
-/**
- * Reads a screenshot of the post's numbers and saves what it shows.
- * Numbers that are not on the screenshot are left as they were.
- * `image` is base64 without a data: prefix; the browser shrinks it
- * first, so it is well under the request limit.
- */
-export async function readPostScreenshotAction(
-  postId: string,
-  image: string,
-  mediaType: string
-): Promise<PerfResult & { post?: VideoPost; read?: Numbers; note?: string | null }> {
-  const { supabase, user } = await signedIn();
-  if (!user) return { error: "Not signed in." };
-  if (!image || image.length > 3_500_000) return { error: "That image is too large. Crop it to the post’s numbers and try again." };
-
-  // Read as the caller first: nobody gets a screenshot read against a
-  // post they cannot see.
-  const { data: post } = await supabase.from("video_posts").select("id, platform, client_id").eq("id", postId).maybeSingle();
-  if (!post) return { error: "That post isn’t there any more." };
-
-  const result = await readScreenshot(image, mediaType, (post as { platform: string }).platform, (post as { client_id?: string }).client_id ?? null);
-  if (!result.ok) return { error: result.error };
-
-  const found: Partial<Numbers> = {};
-  for (const m of METRICS) if (result.numbers[m] !== null) found[m] = result.numbers[m];
-  const saved = await saveNumbers(supabase, user.id, postId, found, "screenshot");
-  if (saved.error) return { error: saved.error };
-  return { error: null, post: saved.post, read: result.numbers, note: result.note };
-}
-
 async function refreshYoutube(supabase: ReturnType<typeof createClient>, userId: string, posts: { id: string; url: string }[]) {
   const withId = posts.map((p) => ({ ...p, yt: youtubeId(p.url) })).filter((p): p is { id: string; url: string; yt: string } => Boolean(p.yt));
   if (withId.length === 0) return { updated: 0, notFound: 0, error: null as string | null };
@@ -221,7 +191,7 @@ export interface GatherResult extends PerfResult {
  * "Gather all metrics": refreshes everything that can be fetched
  * (YouTube). What cannot be fetched is listed on the screen from the
  * saved data, so the team sees exactly which videos still need a link
- * or a screenshot.
+ * or numbers.
  */
 export async function gatherMetricsAction(clientId: string): Promise<GatherResult> {
   const { supabase, user } = await signedIn();

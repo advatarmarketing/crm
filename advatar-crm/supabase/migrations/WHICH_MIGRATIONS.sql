@@ -167,6 +167,10 @@ from (
     (
       '0063', 'Choosing the day a video was posted (for videographers)',
       case when to_regprocedure('public.set_video_posted_on(uuid, date)') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0064', 'Sending performance reports to the client',
+      case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'performance_reports' and column_name = 'sent_at') then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

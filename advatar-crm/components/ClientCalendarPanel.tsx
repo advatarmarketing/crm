@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { MonthCalendar } from "@/components/MonthCalendar";
+import { MonthCalendar, type CalendarMarker } from "@/components/MonthCalendar";
+import { loadVideos, todayKey } from "@/lib/videos";
+import { clientCategories, clientEvents, clientVideoMarkers } from "@/lib/client-calendar";
 import { SchedulePanel, type EventCategory, type ScheduleEntry } from "@/components/SchedulePanel";
 
 /**
@@ -40,6 +42,7 @@ export function ClientCalendarPanel({
 }) {
   const [events, setEvents] = useState<ScheduleEntry[] | null>(null);
   const [categories, setCategories] = useState<EventCategory[]>([]);
+  const [markers, setMarkers] = useState<CalendarMarker[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,7 +54,7 @@ export function ClientCalendarPanel({
       const from = new Date(now.getFullYear(), now.getMonth() - 3, 1);
       const to = new Date(now.getFullYear(), now.getMonth() + 9, 1);
 
-      const [{ data: rows, error: eventsError }, { data: cats }] = await Promise.all([
+      const [{ data: rows, error: eventsError }, { data: cats }, vids] = await Promise.all([
         supabase
           .from("schedule_events")
           .select("id, title, starts_at, ends_at, all_day, location, category_id, client_id, assigned_to")
@@ -60,6 +63,7 @@ export function ClientCalendarPanel({
           .lt("starts_at", to.toISOString())
           .order("starts_at"),
         supabase.from("event_categories").select("id, name, colour").order("position"),
+        loadVideos(supabase, { clientId, from: todayKey(from), to: todayKey(to) }),
       ]);
 
       if (cancelled) return;
@@ -70,8 +74,11 @@ export function ClientCalendarPanel({
         return;
       }
 
-      setEvents((rows ?? []) as unknown as ScheduleEntry[]);
-      setCategories((cats ?? []) as unknown as EventCategory[]);
+      const list = (rows ?? []) as unknown as ScheduleEntry[];
+      const allCats = (cats ?? []) as unknown as EventCategory[];
+      setEvents(list);
+      setCategories(allCats);
+      setMarkers(clientVideoMarkers(vids.videos, vids.uploads, { events: clientEvents(list, allCats), categories: allCats }));
     }
 
     load();
@@ -103,9 +110,11 @@ export function ClientCalendarPanel({
           maxWidth: "62ch",
         }}
       >
-        Shoot days, sessions and deadlines for this client. This is the same
-        calendar they see in their portal, so anything booked here is visible to
-        them straight away.{" "}
+        Posting days (▶), shoot days (●) and bookings for this client. The
+        calendar below is exactly what they see in their portal. Shoot days come
+        from each video&rsquo;s filming date unless you book one. Edits, working
+        time and team sessions stay in the list underneath for the team, and
+        are never shown to the client.{" "}
         {editable
           ? "Anything added here is attached to this client. To put it on a particular videographer's schedule as well, add it from the Calendar tab instead."
           : ""}
@@ -117,7 +126,7 @@ export function ClientCalendarPanel({
         </p>
       )}
 
-      <MonthCalendar events={events} categories={categories} />
+      <MonthCalendar events={clientEvents(events, categories)} categories={clientCategories(categories)} markers={markers} />
 
       <section style={{ marginTop: 36 }}>
         <h2 style={{ fontFamily: "var(--font-display)", fontSize: 20, margin: "0 0 14px" }}>

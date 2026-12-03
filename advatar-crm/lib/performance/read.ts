@@ -3,58 +3,17 @@ import { logAiCall } from "@/lib/ai-usage";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { MEETING_KEY_ENV, MEETING_MODEL } from "@/lib/onboarding/meeting";
-import { METRICS, compact, monthName, percent, platformLabel, type Numbers, type Summary } from "./index";
+import { compact, monthName, percent, platformLabel, type Summary } from "./index";
 
 /**
- * The two places the Performance tab asks Claude for help:
- *
- *   reading a screenshot of a post's numbers, so nobody has to retype
- *   them (Instagram and TikTok only show full numbers to the account
- *   owner, and a screenshot of that screen is the one source that
- *   needs nobody's approval);
- *
- *   writing up what the numbers say, for the report.
- *
- * Both work to the same rule as reading a meeting: only what is
- * actually there. A number that is not on the screenshot comes back
- * empty, and the report may only use the figures it is handed.
+ * Where the Performance tab asks Claude for help: writing up what the
+ * numbers say, for the report. It works to the same rule as reading a
+ * meeting: only what is actually there. The report may only use the
+ * figures it is handed. (Post numbers are no longer read off uploaded
+ * screenshots: Instagram and TikTok come from the daily read.)
  */
 
 export const readerOn = () => Boolean(process.env[MEETING_KEY_ENV]);
-
-/**
- * Screenshots go to Claude Haiku 5.5: reading five numbers off an
- * image is simple work done hundreds of times a month, and it costs a
- * fraction of a penny each. Reports stay on the meeting model.
- */
-export const SCREENSHOT_MODEL = "claude-haiku-5-5";
-
-const count = z.number().nullable();
-
-const ScreenshotSchema = z.object({
-  is_post_stats: z.boolean(),
-  views: count,
-  likes: count,
-  comments: count,
-  shares: count,
-  saves: count,
-  note: z.string().nullable(),
-});
-
-const SCREENSHOT_SYSTEM = `You read the numbers off a screenshot of one social media post (Instagram, TikTok, YouTube, Facebook, LinkedIn or X): either the post itself or its insights/analytics screen.
-
-Return each number exactly as shown, as a whole number. Expand short forms: "12.4K" is 12400, "1.2M" is 1200000, "3,481" is 3481.
-
-- views: plays or views of the video. On Instagram this is "Views" (or "Plays" on older screens). Do not use reach, impressions or accounts reached for it.
-- likes, comments, shares: as labelled, or the heart, speech bubble and arrow/paper plane icons.
-- saves: saves or bookmarks (TikTok calls them favourites).
-
-If a number is not visible, return null for it. Never estimate, and never copy one number into another field. If the image is not a post or its stats, set is_post_stats to false and every number to null. Use note only for something the team must know, such as the image showing several posts at once; otherwise null.`;
-
-export type ScreenshotResult = { ok: true; numbers: Numbers; note: string | null } | { ok: false; error: string };
-
-const MEDIA = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
-type Media = (typeof MEDIA)[number];
 
 function explain(error: unknown, what: string): string {
   if (error instanceof Anthropic.AuthenticationError) return "The ANTHROPIC_API_KEY in Vercel was refused. Check it is copied in full and still active.";
@@ -65,52 +24,6 @@ function explain(error: unknown, what: string): string {
   throw error;
 }
 
-/** `data` is base64 without a data: prefix. */
-export async function readScreenshot(data: string, mediaType: string, platform: string, clientId?: string | null): Promise<ScreenshotResult> {
-  if (!readerOn()) return { ok: false, error: "Reading screenshots needs an ANTHROPIC_API_KEY in Vercel’s settings. You can type the numbers in instead." };
-  if (!MEDIA.includes(mediaType as Media)) return { ok: false, error: "Use a PNG or JPEG screenshot." };
-
-  const client = new Anthropic();
-  try {
-    // No `fallbacks` here: Claude Haiku 5.5 has no server-side
-    // fallback, and a refusal is handled below like any other model's.
-    // Thinking counts towards max_tokens, so it has room beyond the
-    // short answer.
-    const response = await client.beta.messages.parse({
-      model: SCREENSHOT_MODEL,
-      max_tokens: 4000,
-      output_config: { effort: "low", format: betaZodOutputFormat(ScreenshotSchema) },
-      system: SCREENSHOT_SYSTEM,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "image", source: { type: "base64", media_type: mediaType as Media, data } },
-            { type: "text", text: `This post is on ${platformLabel(platform)}. Read its numbers.` },
-          ],
-        },
-      ],
-    });
-    const out = response.parsed_output;
-    const readOk = !(response.stop_reason === "refusal" || response.stop_reason === "max_tokens" || !out);
-    await logAiCall({ feature: "screenshot", model: response.model, usage: response.usage, ok: readOk, clientId, platform, error: readOk ? null : String(response.stop_reason) });
-    if (!readOk || !out) {
-      return { ok: false, error: "That screenshot couldn’t be read. Type the numbers in instead." };
-    }
-    const numbers = {} as Numbers;
-    for (const m of METRICS) {
-      const v = out[m];
-      numbers[m] = typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e12 ? Math.round(v) : null;
-    }
-    if (!out.is_post_stats || METRICS.every((m) => numbers[m] === null)) {
-      return { ok: false, error: "No numbers could be found on that screenshot. Use one of the post or its insights screen, or type them in." };
-    }
-    return { ok: true, numbers, note: out.note?.trim() || null };
-  } catch (error) {
-    await logAiCall({ feature: "screenshot", model: SCREENSHOT_MODEL, usage: null, ok: false, clientId, platform, error: error instanceof Error ? error.message : "failed" });
-    return { ok: false, error: explain(error, "screenshot") };
-  }
-}
 
 /** The written half of a report. */
 export interface Analysis {

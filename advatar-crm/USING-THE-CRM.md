@@ -232,6 +232,33 @@ On a client's **Performance** tab:
   them all.
 - Posts read from the profile that aren't one of the planned videos are
   counted too, marked "TikTok post" (or Instagram etc.) with a link to them.
+- **Growth over time** has its own time picker: *Same as the page*, the last
+  7, 30 or 90 days, 6 or 12 months, all time, or *Between two dates*. The
+  totals above the graph follow it.
+- **Where the numbers come from:** Instagram and TikTok come from Apify
+  every day at 5pm (views, likes, comments and shares for every post since
+  you started). Facebook, YouTube, LinkedIn and X are read automatically
+  too. There's no screenshot uploading; a platform that isn't read
+  automatically has its numbers typed in. A platform that doesn't share view
+  counts (often Facebook) shows **n/a** for views, not 0, and is left out of
+  the engagement rate. Setup: `SOCIAL_SETUP.md`.
+- **Monthly reports:** **Create report**, then open it. **Edit the text**
+  changes the headline, summary and the four lists (the numbers can't be
+  changed). **Send to the client** shows the email first (address, subject,
+  message) and only sends when you press **Yes, send it to the client**. It
+  then appears in their portal under **Content Hub → Your reports**, and the
+  email has a **Read your report** button. Nothing is visible to the client
+  until it's sent; **Take it out of their portal** undoes that. Needs
+  database update 0064.
+
+## Client calendars
+
+The **Calendar** tab on a client shows exactly what the client sees in
+their portal: every **posting day** (▶), every **shoot day** (●, from each
+video's filming date, or the "Shoot day" you booked), and bookings such as
+calls, meetings and deadlines. Edits, dedicated working time and joint
+sessions/classes are team-only: they stay in the list under the calendar
+for the team but never show to the client.
 
 ## Professional Replier (Messages)
 

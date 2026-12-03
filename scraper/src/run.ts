@@ -7,6 +7,7 @@ import { LABEL, PLATFORMS, POSTS_READY, PROFILE_READY, countsFromSummary, embedP
 import { parseCount } from "./numbers.js";
 import { clean, pick, readScreenshot, type Clean } from "./read.js";
 import { cost, db, londonMarks, money, monthSpend, settings, type Settings } from "./store.js";
+import { apifyOn, instagramAccount, tiktokAccount, type ApifyAccount, type ApifyPost } from "./apify.js";
 
 /**
  * The social stats scraper. Run by GitHub Actions (.github/workflows/
@@ -16,9 +17,13 @@ import { cost, db, londonMarks, money, monthSpend, settings, type Settings } fro
  *     both summer and winter time;
  *   - when someone presses Refresh now on a client (CLIENT_ID, RUN_ID).
  *
- * For each linked profile: open it logged out, screenshot it, Claude
- * reads the numbers, save a dated reading. Then the latest few posts the
- * same way. Every failure is recorded and the run moves on.
+ * Instagram and TikTok (when APIFY_TOKEN is set): Apify returns the
+ * profile's followers and every post since we started, with exact
+ * views, likes, comments and shares (src/apify.ts).
+ *
+ * The other platforms: open the profile logged out, screenshot it,
+ * Claude reads the numbers, save a dated reading. Then the latest few
+ * posts the same way. Every failure is recorded and the run moves on.
  */
 
 const DAY = 86_400_000;
@@ -43,7 +48,11 @@ interface ClientRow {
   name: string;
   social_urls: Partial<Record<Platform, string>> | null;
   social_platforms: string[] | null;
+  posting_started_on?: string | null;
 }
+
+/** Read through Apify rather than a screenshot. */
+const viaApify = (p: Platform): p is "instagram" | "tiktok" => apifyOn() && (p === "instagram" || p === "tiktok");
 
 const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -52,7 +61,8 @@ async function main() {
   const onlyClient = process.env.CLIENT_ID?.trim() || null;
   const givenRun = process.env.RUN_ID?.trim() || null;
   const sb = db();
-  if (!process.env.ANTHROPIC_API_KEY?.trim()) throw new Error("ANTHROPIC_API_KEY must be set (GitHub → Settings → Secrets and variables → Actions).");
+  if (!process.env.ANTHROPIC_API_KEY?.trim() && !apifyOn()) throw new Error("ANTHROPIC_API_KEY (and APIFY_TOKEN for Instagram and TikTok) must be set (GitHub → Settings → Secrets and variables → Actions).");
+  log(apifyOn() ? "Instagram and TikTok: read through Apify." : "Instagram and TikTok: no APIFY_TOKEN, so read from screenshots.");
 
   if (instagramLoggedIn()) log("Instagram: using the saved login.");
   const k = londonMarks();
@@ -83,7 +93,7 @@ async function main() {
     runId = data.id as string;
   }
 
-  const ctx: Ctx = { sb, ai: new Anthropic(), s: await settings(sb), runId: runId!, reads: 0, failures: 0, stopped: null };
+  const ctx: Ctx = { sb, ai: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY?.trim() || "unset" }), s: await settings(sb), runId: runId!, reads: 0, failures: 0, stopped: null };
   const finish = async (status: "done" | "failed" | "skipped", note: string | null) => {
     await sb.from("scrape_runs").update({ status, finished_at: new Date().toISOString(), reads: ctx.reads, failures: ctx.failures, note }).eq("id", ctx.runId);
     log(`Run ${status}: ${ctx.reads} reads, ${ctx.failures} failed.${note ? " " + note : ""}`);
@@ -96,11 +106,15 @@ async function main() {
 
   if (await overBudget(ctx)) return finish("skipped", ctx.stopped);
 
-  let q = sb.from("clients").select("id, name, social_urls, social_platforms");
-  if (onlyClient) q = q.eq("id", onlyClient);
-  const { data: rows, error } = await q;
+  const pickClients = (cols: string) => {
+    let q = sb.from("clients").select(cols);
+    if (onlyClient) q = q.eq("id", onlyClient);
+    return q;
+  };
+  let { data: rows, error } = await pickClients("id, name, social_urls, social_platforms, posting_started_on");
+  if (error) ({ data: rows, error } = await pickClients("id, name, social_urls, social_platforms"));
   if (error) return finish("failed", `Couldn't load clients: ${error.message}`);
-  const clients = ((rows ?? []) as ClientRow[]).filter((c) => targets(c).length > 0);
+  const clients = ((rows ?? []) as unknown as ClientRow[]).filter((c) => targets(c).length > 0);
   log(`${clients.length} client(s) with profile links.`);
 
   const browser = await openBrowser();
@@ -153,7 +167,12 @@ async function doClient(ctx: Ctx, context: BrowserContext, c: ClientRow) {
   try {
     for (const t of targets(c)) {
       if (ctx.stopped) break;
-      await doPlatform(ctx, context, page, c, t.platform, t.url).catch(async (e) => {
+      const read = viaApify(t.platform)
+        ? doApify(ctx, context, c, t.platform as "instagram" | "tiktok", t.url)
+        : process.env.ANTHROPIC_API_KEY?.trim()
+          ? doPlatform(ctx, context, page, c, t.platform, t.url)
+          : Promise.reject(new Error("Reading this platform needs ANTHROPIC_API_KEY."));
+      await read.catch(async (e) => {
         ctx.failures++;
         const problem = e instanceof Error ? e.message.slice(0, 300) : "Something went wrong.";
         log(`  ! ${LABEL[t.platform]}: ${problem}`);
@@ -678,6 +697,181 @@ async function applyToVideos(ctx: Ctx, clientId: string, platform: Platform, key
     if (n.views?.value != null) numbers.views = n.views.value;
     if (n.shares?.value != null) numbers.shares = n.shares.value;
     await ctx.sb.from("video_posts").update({ ...numbers, metrics_at: new Date().toISOString(), metrics_source: "platform" }).eq("id", row.id);
+  }
+}
+
+// ------------------------------------------------------------------ Apify
+
+const APIFY_RECENT_DAYS = 45;
+const APIFY_RECENT_LIMIT = 60;
+const APIFY_BACKFILL_LIMIT = 200;
+const THUMBS_PER_RUN = 30;
+
+function dayOffset(days: number): string {
+  return new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+}
+
+/** The day we started posting for them on this platform, if the team entered it. */
+async function startedOn(ctx: Ctx, c: ClientRow, platform: Platform): Promise<string | null> {
+  const { data } = await ctx.sb.from("social_baselines").select("started_on").eq("client_id", c.id).eq("platform", platform).maybeSingle();
+  return (data?.started_on as string | undefined) ?? c.posting_started_on ?? null;
+}
+
+/**
+ * Instagram or TikTok through Apify: the follower count, then every
+ * post since we started (the first time) or from the last 45 days
+ * (every day after; older posts' numbers barely move), plus any older
+ * video links due a refresh.
+ */
+async function doApify(ctx: Ctx, cx: BrowserContext, c: ClientRow, platform: "instagram" | "tiktok", url: string) {
+  const start = await startedOn(ctx, c, platform);
+  const { count } = await ctx.sb.from("social_posts").select("id", { count: "exact", head: true }).eq("client_id", c.id).eq("platform", platform);
+  const backfill = (count ?? 0) < 5;
+  const recent = dayOffset(-APIFY_RECENT_DAYS);
+  const since = backfill ? start ?? dayOffset(-180) : start && start > recent ? start : recent;
+  const linked = await linkedDue(ctx, c.id, platform, new Set());
+  log(`  ${LABEL[platform]}: asking Apify for posts since ${since}${linked.length ? ` and ${linked.length} older video link(s)` : ""}`);
+
+  const opts = { since, limit: backfill ? APIFY_BACKFILL_LIMIT : APIFY_RECENT_LIMIT, extraPostUrls: linked.map((l) => l.url) };
+  const acc: ApifyAccount = platform === "instagram" ? await instagramAccount(url, opts) : await tiktokAccount(url, opts);
+  ctx.reads++;
+
+  // ---------------------------------------------------------- the profile
+  let status: "ok" | "flagged" | "failed" = acc.followers === null ? "failed" : "ok";
+  let problem: string | null = acc.followers === null ? "Apify didn't return a follower count." : null;
+  if (acc.followers !== null) {
+    const { data: prev } = await ctx.sb
+      .from("social_readings")
+      .select("followers")
+      .eq("client_id", c.id)
+      .eq("platform", platform)
+      .eq("kind", "profile")
+      .eq("status", "ok")
+      .not("followers", "is", null)
+      .order("taken_at", { ascending: false })
+      .limit(1);
+    const before = Number(prev?.[0]?.followers ?? 0);
+    if (before > 0 && Math.abs(acc.followers - before) / before > BIG_JUMP) {
+      status = "flagged";
+      problem = `Followers went from ${before.toLocaleString("en-GB")} to ${acc.followers.toLocaleString("en-GB")} (${Math.round(((acc.followers - before) / before) * 100)}%) since the last good reading. Check the profile.`;
+    }
+  }
+  const stat = (name: Clean["name"], label: string, value: number | null): Clean[] =>
+    value === null ? [] : [{ name, label: `${label} (Apify)`, text: value.toLocaleString("en-GB"), value, abbreviated: false, confidence: 1 }];
+  await ctx.sb.from("social_readings").insert({
+    run_id: ctx.runId,
+    client_id: c.id,
+    platform,
+    kind: "profile",
+    url,
+    status,
+    followers: status === "failed" ? null : acc.followers,
+    following: acc.following,
+    posts_count: acc.postsCount,
+    stats: [...stat("followers", "Followers", acc.followers), ...stat("following", "Following", acc.following), ...stat("posts", "Posts", acc.postsCount)],
+    problem,
+    screenshot_path: null,
+  });
+  await ctx.sb.from("social_connections").upsert(
+    {
+      client_id: c.id,
+      platform,
+      status: "lookup",
+      account_handle: handleOf(platform, url),
+      ...(status !== "failed" ? { last_synced_at: new Date().toISOString(), last_error: null } : { last_error: problem }),
+    },
+    { onConflict: "client_id,platform" }
+  );
+  if (status === "failed") ctx.failures++;
+  log(`  ${LABEL[platform]}: ${status} · followers ${acc.followers ?? "?"} · ${acc.posts.length} post(s)${problem ? ` · ${problem}` : ""}`);
+
+  // ---------------------------------------------------------- the posts
+  const links = await videoLinks(ctx, c.id, platform);
+  const linkedKeys = new Set(linked.map((l) => l.key));
+  let thumbs = 0;
+  for (const p of acc.posts) {
+    // Older than when we started, and not one of our videos: not ours to count.
+    if (start && p.postedAt && p.postedAt.slice(0, 10) < start && !links.has(p.key) && !linkedKeys.has(p.key)) continue;
+    const externalId = p.key.slice(p.key.indexOf(":") + 1);
+    const { data: known } = await ctx.sb
+      .from("social_posts")
+      .select("posted_at, first_seen_at, thumbnail_path, caption, likes, comments, views, shares")
+      .eq("client_id", c.id)
+      .eq("platform", platform)
+      .eq("external_id", externalId)
+      .maybeSingle();
+    const now = new Date().toISOString();
+    let thumb: string | null = known?.thumbnail_path ?? null;
+    if (!thumb && p.thumbnail && thumbs < THUMBS_PER_RUN) {
+      thumbs++;
+      thumb = await keepThumbFromUrl(ctx, cx, c.id, platform, externalId, p.thumbnail);
+    }
+    await ctx.sb.from("social_posts").upsert(
+      {
+        client_id: c.id,
+        platform,
+        external_id: externalId,
+        posted_at: p.postedAt ?? known?.posted_at ?? now,
+        first_seen_at: known?.first_seen_at ?? now,
+        caption: (p.caption ?? known?.caption ?? null)?.slice(0, 600) ?? null,
+        thumbnail_path: thumb,
+        thumbnail_url: null,
+        permalink: p.url,
+        is_video: p.isVideo,
+        likes: p.likes ?? known?.likes ?? null,
+        comments: p.comments ?? known?.comments ?? null,
+        views: p.views ?? known?.views ?? null,
+        shares: p.shares ?? known?.shares ?? null,
+        updated_at: now,
+      },
+      { onConflict: "client_id,platform,external_id" }
+    );
+    await ctx.sb.from("social_readings").insert({
+      run_id: ctx.runId,
+      client_id: c.id,
+      platform,
+      kind: "post",
+      url: p.url,
+      post_key: p.key,
+      status: "ok",
+      likes: p.likes,
+      comments: p.comments,
+      views: p.views,
+      stats: [...stat("views", "Views", p.views), ...stat("likes", "Likes", p.likes), ...stat("comments", "Comments", p.comments), ...stat("shares", "Shares", p.shares)],
+      problem: null,
+      screenshot_path: null,
+    });
+    const ids = links.get(p.key);
+    if (ids?.length) await writeVideoNumbers(ctx, ids, p);
+  }
+}
+
+/** This client's "Where it's posted" links on one platform, by post key. */
+async function videoLinks(ctx: Ctx, clientId: string, platform: Platform): Promise<Map<string, string[]>> {
+  const { data } = await ctx.sb.from("video_posts").select("id, url").eq("client_id", clientId).eq("platform", platform);
+  const out = new Map<string, string[]>();
+  for (const row of (data ?? []) as { id: string; url: string }[]) {
+    const p = postFromLink(platform, await resolveShort(row.url), row.url);
+    if (p) out.set(p.key, [...(out.get(p.key) ?? []), row.id]);
+  }
+  return out;
+}
+
+/** A video's numbers, from the post its link points to. Only numbers Apify gave are written. */
+async function writeVideoNumbers(ctx: Ctx, ids: string[], p: ApifyPost) {
+  const numbers: Record<string, number> = {};
+  for (const k of ["views", "likes", "comments", "shares", "saves"] as const) if (p[k] !== null) numbers[k] = p[k] as number;
+  if (!Object.keys(numbers).length) return;
+  await ctx.sb.from("video_posts").update({ ...numbers, metrics_at: new Date().toISOString(), metrics_source: "platform" }).in("id", ids);
+}
+
+/** The post's picture, kept in storage: Apify's own links to it expire within days. */
+async function keepThumbFromUrl(ctx: Ctx, cx: BrowserContext, clientId: string, platform: Platform, id: string, image: string): Promise<string | null> {
+  const page = await cx.newPage();
+  try {
+    return await keepThumb(ctx, page, clientId, platform, id, image);
+  } finally {
+    await page.close().catch(() => {});
   }
 }
 

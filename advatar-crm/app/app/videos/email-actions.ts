@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { clientEmails, parseRecipients } from "@/lib/client-emails";
 import { logActivity } from "@/lib/activity";
 import { emailIsConfigured, sendEmail } from "@/lib/email";
 import { requestOrigin } from "@/lib/proposals/origin";
@@ -40,7 +40,6 @@ export interface VideoEmailResult {
   sentTo?: string;
 }
 
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const KIND_LOG = "video_emailed";
 
 const PLATFORM: Record<string, string> = {
@@ -121,29 +120,7 @@ async function facts(supabase: ReturnType<typeof createClient>, videoId: string)
     videoUrl = (ver as { url: string | null } | null)?.url ?? null;
   }
 
-  const to: string[] = [];
-  const add = (e: string | null | undefined) => {
-    const clean = e?.trim().toLowerCase();
-    if (clean && EMAIL.test(clean) && !to.includes(clean)) to.push(clean);
-  };
-  add(c.contact_email);
-
-  let hasLogin = false;
-  try {
-    const admin = createAdminClient();
-    const { data: logins } = await admin.from("profiles").select("id, notify_email").eq("role", "client").eq("client_id", v.client_id);
-    const rows = (logins ?? []) as { id: string; notify_email: string | null }[];
-    hasLogin = rows.length > 0;
-    for (const r of rows) {
-      if (r.notify_email?.trim()) add(r.notify_email);
-      else {
-        const { data } = await admin.auth.admin.getUserById(r.id);
-        add(data.user?.email);
-      }
-    }
-  } catch {
-    // No service key here: the contact email on the client is enough.
-  }
+  const { to, hasLogin } = await clientEmails(v.client_id, c.contact_email);
 
   return {
     clientId: v.client_id,
@@ -241,18 +218,8 @@ export async function sendVideoEmailAction(
   if (!who.user) return { error: who.error };
   if (!emailIsConfigured()) return { error: "Email isn’t set up in the CRM yet. Use “Open in my email” instead." };
 
-  const to = [
-    ...new Set(
-      input.to
-        .split(/[,;\s]+/)
-        .map((e) => e.trim().toLowerCase())
-        .filter(Boolean)
-    ),
-  ];
-  if (to.length === 0) return { error: "Add the client’s email address." };
-  if (to.length > 5) return { error: "That’s more than 5 addresses. Send it to 5 or fewer." };
-  const bad = to.find((e) => !EMAIL.test(e) || e.length > 200);
-  if (bad) return { error: `“${bad}” doesn’t look like an email address.` };
+  const to = parseRecipients(input.to);
+  if (typeof to === "string") return { error: to };
   const subject = input.subject.trim().slice(0, 200);
   const message = input.message.trim().slice(0, 5000);
   if (!subject) return { error: "Add a subject." };
