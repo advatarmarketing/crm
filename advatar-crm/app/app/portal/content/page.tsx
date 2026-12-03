@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { loadDashboard } from "@/lib/social/dashboard";
@@ -30,6 +31,15 @@ export default async function PortalContentHubPage({
 
   const range = parseRange(searchParams.range);
   const data = await loadDashboard(supabase, profile.client_id, range);
+  // Reports the team has sent them (0064). Before that update, or with
+  // none sent, nothing shows.
+  const { data: sentReports } = await supabase
+    .from("performance_reports")
+    .select("id, title, sent_at, content->>range")
+    .not("sent_at", "is", null)
+    .order("sent_at", { ascending: false })
+    .limit(12);
+  const reports = (sentReports ?? []) as unknown as { id: string; title: string; sent_at: string; range: string | null }[];
 
   return (
     <main className="page">
@@ -37,6 +47,19 @@ export default async function PortalContentHubPage({
       <p style={{ fontFamily: "var(--font-body)", fontSize: 14, color: "var(--text-2)", margin: "0 0 22px", maxWidth: "60ch", lineHeight: 1.6 }}>
         How your social media is performing, updated every day.
       </p>
+      {reports.length > 0 && (
+        <section id="reports" className="card card-pad portal-reports">
+          <h2 className="vm-sub">Your reports</h2>
+          <ul>
+            {reports.map((r) => (
+              <li key={r.id}>
+                <Link href={`/app/portal/reports/${r.id}`}>{r.range ? `Performance report: ${r.range}` : r.title}</Link>
+                <span>{new Date(r.sent_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <SocialDashboard
         data={data}
         clientId={profile.client_id}

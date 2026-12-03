@@ -126,7 +126,7 @@ export function VideoSchedule({
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const [posts, setPosts] = useState<VideoPost[]>([]);
   const [postsOn, setPostsOn] = useState(false);
-  const [setup, setSetup] = useState<MetricsSetup>({ screenshots: false, youtube: false });
+  const [setup, setSetup] = useState<MetricsSetup>({ youtube: false });
   const [filter, setFilter] = useState<BoxState | null>(null);
   const [starting, setStarting] = useState(false);
   const [editingDates, setEditingDates] = useState(false);

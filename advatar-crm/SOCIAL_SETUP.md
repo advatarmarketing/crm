@@ -1,10 +1,19 @@
 # Content Hub numbers: the social stats scraper
 
-Every day at **5pm UK time** a scraper opens each client's public profile
-(Instagram, TikTok, YouTube, Facebook, LinkedIn, X), logged out, and takes
-a screenshot. Claude Haiku reads the numbers off it. It then does the same
-for the latest few posts. Every reading is saved with its date, so the
-Content Hub can show 7 days, 30 days, 90 days and "Since we started".
+Every day at **5pm UK time** a scraper reads each client's public profiles:
+
+- **Instagram and TikTok: through Apify** (apify.com). Apify returns the
+  follower count and every post since you started posting for the client
+  (the first time), then every post from the last 45 days each day, with
+  exact **views, likes, comments and shares**. Older video links are
+  refreshed weekly. Nobody uploads screenshots.
+- **YouTube, Facebook, LinkedIn and X:** the scraper opens the profile
+  logged out and takes a screenshot, and Claude Haiku reads the numbers off
+  it, then does the same for the latest few posts.
+
+Every reading is saved with its date, so the Content Hub can show 7 days,
+30 days, 90 days and "Since we started", and each video's "Where it's
+posted" numbers fill themselves in.
 
 It runs on **GitHub Actions** (the `scraper/` folder and
 `.github/workflows/social-scraper.yml`), not on Vercel, and writes into the
@@ -29,9 +38,29 @@ same Supabase database.
    - Copy it, then in Vercel → Settings → Environment Variables add
      `GITHUB_ACTIONS_TOKEN` with it, for Production, and redeploy.
 
+4. **Apify (Instagram and TikTok numbers):** make an account at apify.com
+   (a paid plan is needed for daily use). Go to **Settings → API &
+   Integrations**, copy your **Personal API token**, and add it in GitHub
+   (step 2) as a secret named `APIFY_TOKEN`. Don't paste it into any chat.
+   Without it, Instagram and TikTok are read from screenshots as before.
+
 You no longer need `SCRAPECREATORS_API_KEY` or any Meta/TikTok codes.
 
-### How Instagram is read without logging in
+### Apify costs
+
+Apify charges per result (each post or profile it returns). The scrapers
+used are `apify/instagram-scraper` and `clockworks/tiktok-scraper`; check
+their current price per 1,000 results on apify.com. As a guide, a client
+posting every other day is about 15 posts a month per platform, read
+daily for 45 days: roughly 700 to 1,000 results a month per platform, plus
+a one-off read of everything since you started. Set a monthly spending
+limit in Apify (Settings → Usage & billing) so it can never run away.
+
+To use different Apify scrapers, add GitHub *variables* (not secrets)
+named `APIFY_INSTAGRAM_ACTOR` and `APIFY_TIKTOK_ACTOR`, e.g.
+`apify~instagram-scraper`.
+
+### How Instagram is read without Apify (no APIFY_TOKEN)
 
 Like a visitor would: on the profile it closes the "See photos and videos
 from …" box with its ✕ and reads the numbers. It never clicks a post
@@ -43,7 +72,7 @@ extra AI cost), or shown as "Not available from this platform". If the
 profile is sent to the login page, it tries once more in a fresh browser,
 then the embed page.
 
-### How TikTok views are read
+### How TikTok views are read without Apify
 
 TikTok's video page doesn't show the play count on screen, so the
 scraper takes each video's plays, likes, comments and shares from the
@@ -53,7 +82,8 @@ profile grid ("26K"), as TikTok rounds it.
 
 ### Optional: an Instagram login
 
-Only needed if Instagram keeps sending the scraper to its login page.
+Not needed with Apify. Only needed without it, if Instagram keeps sending
+the scraper to its login page.
 The scraper can browse Instagram logged in instead. **Use a spare
 Instagram account, not the business one**: Instagram doesn't allow
 automated use, and if it objects it may log that account out or ask for a

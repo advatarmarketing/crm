@@ -3,6 +3,7 @@ import { parseCount } from "../src/numbers.js";
 import { countsFromSummary, tiktokStats, postFromLink, postedFromKey, plausible } from "../src/platforms.js";
 import { londonMarks, cost, money } from "../src/store.js";
 import { clean } from "../src/read.js";
+import { instagramAccount, instagramPost, instagramUsername, tiktokAccount, tiktokPost, tiktokUsername } from "../src/apify.js";
 
 let fails = 0;
 const eq = (n: string, a: unknown, b: unknown) => {
@@ -70,6 +71,56 @@ eq("no counts in a plain description", countsFromSummary("Welcome to our page"),
   const v2 = { ItemModule: { "7450000000000000004": { id: "7450000000000000004", statsV2: { playCount: "3542", diggCount: "210", shareCount: "3", commentCount: "9", collectCount: "1" } } } };
   eq("TikTok page data: text counts (statsV2)", tiktokStats(`<script id="SIGI_STATE" type="application/json">${JSON.stringify(v2)}</script>`, "7450000000000000004").views, 3542);
   eq("TikTok page data: no data", tiktokStats("<html></html>", "1"), {});
+}
+
+// ---------------------------------------------------------------- Apify
+eq("IG username from profile link", instagramUsername("https://www.instagram.com/hayaat_welfare_trust/?hl=en"), "hayaat_welfare_trust");
+eq("IG username: a post link isn't a profile", instagramUsername("https://www.instagram.com/p/ABCdef123/"), null);
+eq("TikTok username", tiktokUsername("https://www.tiktok.com/@hayaat_welfare_trust?lang=en"), "hayaat_welfare_trust");
+eq("IG reel: plays are its views", instagramPost({ shortCode: "DAbc123xyz", type: "Video", timestamp: "2026-11-20T18:00:00.000Z", likesCount: 120, commentsCount: 7, videoViewCount: 900, videoPlayCount: 2500, caption: "Hi" }), {
+  key: "ig:DAbc123xyz", url: "https://www.instagram.com/p/DAbc123xyz/", postedAt: "2026-11-20T18:00:00.000Z", caption: "Hi", views: 2500, likes: 120, comments: 7, shares: null, saves: null, isVideo: true, thumbnail: null,
+});
+eq("IG photo: no views, hidden likes (-1) are unknown", (({ views, likes }) => ({ views, likes }))(instagramPost({ shortCode: "DPhoto1234", type: "Image", likesCount: -1, commentsCount: 2 })!), { views: null, likes: null });
+eq("IG item without a code is skipped", instagramPost({ type: "Video" }), null);
+eq("TikTok item", tiktokPost({ id: "7707374027005775126", webVideoUrl: "https://www.tiktok.com/@hayaat_welfare_trust/video/7707374027005775126", createTimeISO: "2026-11-28T12:00:00.000Z", playCount: 2698, diggCount: 304, commentCount: 6, shareCount: 10, collectCount: 3, text: "Story", authorMeta: { name: "hayaat_welfare_trust", fans: 5487 } }), {
+  key: "tt:7707374027005775126", url: "https://www.tiktok.com/@hayaat_welfare_trust/video/7707374027005775126", postedAt: "2026-11-28T12:00:00.000Z", caption: "Story", views: 2698, likes: 304, comments: 6, shares: 10, saves: 3, isVideo: true, thumbnail: null,
+});
+eq("TikTok item: unix time and stats object", (({ postedAt, views }) => ({ postedAt, views }))(tiktokPost({ id: "7450000000000000009", createTime: 1764331200, stats: { playCount: 77 } })!), { postedAt: "2025-11-28T12:00:00.000Z", views: 77 });
+
+{
+  // A fake Apify: answers by which run it is.
+  const calls: { actor: string; body: Record<string, unknown>; auth: string | null }[] = [];
+  const fake = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    calls.push({ actor: url.split("/acts/")[1].split("/")[0], body, auth: new Headers(init?.headers).get("authorization") });
+    let items: unknown[] = [];
+    if (body.resultsType === "details") items = [{ username: "hayaat", followersCount: 5487, followsCount: 10, postsCount: 40, latestPosts: [{ shortCode: "DLatest0001", type: "Video", videoPlayCount: 50, ownerUsername: "hayaat" }] }];
+    if (body.resultsType === "posts")
+      items = [
+        { shortCode: "DPost000001", type: "Video", videoPlayCount: 1000, likesCount: 20, commentsCount: 1, ownerUsername: "hayaat", timestamp: "2026-11-25T10:00:00Z" },
+        { shortCode: "DOther00001", type: "Video", videoPlayCount: 99999, ownerUsername: "someone_else" },
+        { shortCode: "DPost000001", type: "Video", videoPlayCount: 1000, ownerUsername: "hayaat" },
+      ];
+    if (body.profiles) items = [{ id: "7450000000000000011", playCount: 300, diggCount: 9, authorMeta: { name: "hayaat", fans: 120 } }];
+    if (body.postURLs) items = [{ id: "7450000000000000012", playCount: 40, authorMeta: { name: "hayaat", fans: 121 } }];
+    return new Response(JSON.stringify(items), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  process.env.APIFY_TOKEN = "test-token";
+  const ig = await instagramAccount("instagram.com/hayaat", { since: "2026-11-01", limit: 60, extraPostUrls: [] }, fake);
+  eq("IG account: followers", ig.followers, 5487);
+  eq("IG account: own posts, once each, not someone else's", ig.posts.map((p) => p.key).sort(), ["ig:DLatest0001", "ig:DPost000001"]);
+  eq("IG account: asks for posts since the start", calls.find((c) => c.body.resultsType === "posts")?.body.onlyPostsNewerThan, "2026-11-01");
+  eq("IG account: token sent as a header", calls[0].auth, "Bearer test-token");
+  eq("IG account: the Instagram scraper", calls[0].actor, "apify~instagram-scraper");
+  const tt = await tiktokAccount("https://www.tiktok.com/@hayaat", { since: "2026-11-01", limit: 60, extraPostUrls: ["https://www.tiktok.com/@hayaat/video/7450000000000000012"] }, fake);
+  eq("TikTok account: followers from the author", tt.followers, 120);
+  eq("TikTok account: profile and linked posts", tt.posts.map((p) => `${p.key}=${p.views}`), ["tt:7450000000000000011=300", "tt:7450000000000000012=40"]);
+  eq("TikTok account: the TikTok scraper", calls.filter((c) => c.actor === "clockworks~tiktok-scraper").length, 2);
+  const refused = (async () => new Response("no", { status: 401 })) as typeof fetch;
+  let msg = "";
+  await instagramAccount("instagram.com/hayaat", { since: "2026-11-01", limit: 5, extraPostUrls: [] }, refused).catch((e) => (msg = e.message));
+  eq("Apify refusing the token says so", /refused the APIFY_TOKEN/.test(msg), true);
 }
 
 console.log(fails ? `\n${fails} FAILED` : "\nALL PASS");

@@ -100,6 +100,14 @@ export interface Totals {
   engagements: number;
   /** Engagements for every view. Null with no views to divide by. */
   rate: number | null;
+  /**
+   * Posts that came with a view count, and their engagements. Some
+   * platforms (Facebook, and Instagram to logged-out visitors) don't
+   * share views: those posts' likes still count, but they are left out
+   * of the engagement rate rather than dividing by a view count of 0.
+   */
+  viewPosts?: number;
+  viewEngagements?: number;
 }
 
 export interface Group extends Totals {
@@ -135,17 +143,27 @@ export interface Summary {
   inRange: number;
 }
 
-function add(into: Totals, n: Numbers) {
+function add(into: Totals, n: Numbers | Totals) {
   for (const m of METRICS) into[m] += n[m] ?? 0;
+  if ("videos" in n) {
+    into.viewPosts = (into.viewPosts ?? 0) + (n.viewPosts ?? 0);
+    into.viewEngagements = (into.viewEngagements ?? 0) + (n.viewEngagements ?? 0);
+  } else if (n.views !== null && n.views !== undefined) {
+    into.viewPosts = (into.viewPosts ?? 0) + 1;
+    into.viewEngagements = (into.viewEngagements ?? 0) + (n.likes ?? 0) + (n.comments ?? 0) + (n.shares ?? 0) + (n.saves ?? 0);
+  }
 }
 
 function finish<T extends Totals>(t: T): T {
   t.engagements = t.likes + t.comments + t.shares + t.saves;
-  t.rate = t.views > 0 ? t.engagements / t.views : null;
+  t.rate = t.views > 0 ? (t.viewEngagements ?? t.engagements) / t.views : null;
   return t;
 }
 
-const blank = (): Totals => ({ videos: 0, views: 0, likes: 0, comments: 0, shares: 0, saves: 0, engagements: 0, rate: null });
+const blank = (): Totals => ({ videos: 0, views: 0, likes: 0, comments: 0, shares: 0, saves: 0, engagements: 0, rate: null, viewPosts: 0, viewEngagements: 0 });
+
+/** No post here came with a view count: show "not available", not 0. */
+export const viewsUnknown = (t: Totals) => t.viewPosts === 0 && t.views === 0;
 
 export function videoInRange(v: PerfVideo, from: string | null, to: string | null): boolean {
   if (!from && !to) return true;
@@ -216,7 +234,8 @@ export function summarise(all: PerfVideo[], from: string | null = null, to: stri
   const done = (map: Map<string, Group>) =>
     Array.from(map.values()).map((g) => {
       finish(g);
-      g.avgViews = g.videos ? Math.round(g.views / g.videos) : 0;
+      const withViews = g.viewPosts ?? g.videos;
+      g.avgViews = withViews ? Math.round(g.views / withViews) : 0;
       return g;
     });
 

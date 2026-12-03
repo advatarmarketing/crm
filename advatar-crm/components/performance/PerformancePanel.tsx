@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { StatTile } from "@/components/StatTile";
 import { BarChart } from "@/components/BarChart";
 import { todayKey, type VideoCycle } from "@/lib/videos";
-import { compact, loadPerformance, percent, platformLabel, summarise, PLATFORMS, type Group, type PerfVideo } from "@/lib/performance";
+import { compact, loadPerformance, percent, platformLabel, summarise, viewsUnknown, PLATFORMS, type Group, type PerfVideo } from "@/lib/performance";
 import { createReportAction, deleteReportAction, gatherMetricsAction, metricsSetupAction, type GatherResult } from "@/app/app/performance/actions";
 import { PostRow, type MetricsSetup } from "./PostRow";
 import { LineChart } from "./LineChart";
@@ -45,6 +45,24 @@ function monthsAgo(n: number): string {
   return todayKey(d);
 }
 
+type ChartWindow = "page" | "7" | "30" | "90" | "180" | "365" | "all" | "custom";
+const CHART_WINDOWS: { id: ChartWindow; label: string }[] = [
+  { id: "page", label: "Same as the page" },
+  { id: "7", label: "Last 7 days" },
+  { id: "30", label: "Last 30 days" },
+  { id: "90", label: "Last 90 days" },
+  { id: "180", label: "Last 6 months" },
+  { id: "365", label: "Last 12 months" },
+  { id: "all", label: "All time" },
+  { id: "custom", label: "Between two dates…" },
+];
+
+function daysAgo(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return todayKey(d);
+}
+
 const day = (key: string) => new Date(`${key}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 const followerDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -68,7 +86,7 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
   const [reports, setReports] = useState<SavedReport[]>([]);
   const [available, setAvailable] = useState(true);
   const [loading, setLoading] = useState(true);
-  const [setup, setSetup] = useState<MetricsSetup>({ screenshots: false, youtube: false });
+  const [setup, setSetup] = useState<MetricsSetup>({ youtube: false });
 
   const [mode, setMode] = useState<Mode>("all");
   const [fromMonth, setFromMonth] = useState("");
@@ -88,6 +106,10 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
   const [metric, setMetric] = useState<GrowthMetric>("views");
   const [unitPick, setUnitPick] = useState<Unit | null>(null);
   const [running, setRunning] = useState(true);
+  // The chart's own time window: "page" follows the Time picker above.
+  const [chartWin, setChartWin] = useState<ChartWindow>("page");
+  const [chartFrom, setChartFrom] = useState("");
+  const [chartTo, setChartTo] = useState("");
 
   const load = useCallback(async () => {
     const [perf, reps] = await Promise.all([
@@ -137,7 +159,19 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
   const shown = useMemo(() => filterPlatform(videos, platform), [videos, platform]);
   const s = useMemo(() => summarise(shown, range.from, range.to), [shown, range.from, range.to]);
   const followers = useMemo(() => followerSpan(growth.points, range.from, range.to, platform), [growth.points, range.from, range.to, platform]);
-  const span = useMemo(() => growthWindow(shown, growth.points.filter((p) => platform === "all" || p.platform === platform), range.from, range.to), [shown, growth.points, platform, range.from, range.to]);
+  // The chart's window: its own, or the page's.
+  const chartRange = useMemo(() => {
+    if (chartWin === "page") return { from: range.from, to: range.to };
+    if (chartWin === "all") return { from: null as string | null, to: null as string | null };
+    if (chartWin === "custom") return { from: chartFrom || null, to: chartTo || null };
+    return { from: daysAgo(Number(chartWin)), to: todayKey() };
+  }, [chartWin, chartFrom, chartTo, range.from, range.to]);
+  const chartS = useMemo(() => summarise(shown, chartRange.from, chartRange.to), [shown, chartRange.from, chartRange.to]);
+  const chartFollowers = useMemo(() => followerSpan(growth.points, chartRange.from, chartRange.to, platform), [growth.points, chartRange.from, chartRange.to, platform]);
+  const span = useMemo(
+    () => growthWindow(shown, growth.points.filter((p) => platform === "all" || p.platform === platform), chartRange.from, chartRange.to),
+    [shown, growth.points, platform, chartRange.from, chartRange.to]
+  );
   const unit: Unit = unitPick ?? (span ? autoUnit(span.from, span.to) : "day");
   const lines = useMemo(
     () =>
@@ -204,8 +238,8 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
             <tr key={g.name}>
               <th scope="row">{name(g)}</th>
               <td>{g.videos}</td>
-              <td className="is-main">{compact(g.views)}</td>
-              <td>{compact(g.avgViews)}</td>
+              <td className="is-main">{viewsUnknown(g) ? <span title="This platform doesn’t share view counts">n/a</span> : compact(g.views)}</td>
+              <td>{viewsUnknown(g) ? "n/a" : compact(g.avgViews)}</td>
               <td>{compact(g.likes)}</td>
               <td>{compact(g.comments)}</td>
               <td>{compact(g.shares)}</td>
@@ -352,7 +386,7 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
       {madeReport && (
         <div className="perf-note is-ok" role="status">
           <strong>The report is ready.</strong>{" "}
-          <Link href={`/app/clients/${clientId}/reports/${madeReport.id}`}>Open it to save as PDF or Word</Link>
+          <Link href={`/app/clients/${clientId}/reports/${madeReport.id}`}>Open it to check it, change the wording and send it to the client</Link>
           {madeReport.problem && <span> {madeReport.problem}</span>}
         </div>
       )}
@@ -426,6 +460,23 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
             Growth over time
           </h3>
           <div className="perf-growth-controls">
+            <label className="perf-growth-win">
+              <span className="sr-only">Time shown on the chart</span>
+              <select value={chartWin} onChange={(e) => setChartWin(e.target.value as ChartWindow)} aria-label="Time shown on the chart">
+                {CHART_WINDOWS.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.id === "page" ? `Same as the page (${range.label})` : w.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {chartWin === "custom" && (
+              <span className="perf-growth-dates">
+                <input type="date" aria-label="Chart from" value={chartFrom} max={chartTo || todayKey()} onChange={(e) => setChartFrom(e.target.value)} />
+                <span aria-hidden>to</span>
+                <input type="date" aria-label="Chart to" value={chartTo} min={chartFrom || undefined} max={todayKey()} onChange={(e) => setChartTo(e.target.value)} />
+              </span>
+            )}
             <div className="seg" role="group" aria-label="Show by">
               {(["day", "month"] as Unit[]).map((u) => (
                 <button key={u} type="button" className={unit === u ? "on" : ""} aria-pressed={unit === u} onClick={() => setUnitPick(u)}>
@@ -449,7 +500,7 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
           {GROWTH_METRICS.map((m) => (
             <button key={m.id} type="button" role="tab" aria-selected={metric === m.id} className={metric === m.id ? "on" : ""} onClick={() => setMetric(m.id)}>
               <span>{m.label}</span>
-              <strong>{m.id === "followers" ? (followers.total ? compact(followers.total.end) : "–") : compact(t[m.id])}</strong>
+              <strong>{m.id === "followers" ? (chartFollowers.total ? compact(chartFollowers.total.end) : "–") : compact(chartS.totals[m.id])}</strong>
             </button>
           ))}
         </div>
@@ -499,7 +550,7 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
             <>
               <p className="vm-hint">
                 Linked, but no numbers yet.{" "}
-                {setup.screenshots ? "Open the post, screenshot its numbers, and paste or choose the screenshot here. Or type them in." : "Open the post and type its numbers in."}
+                Instagram and TikTok fill in by themselves at the next 5pm read, or a few minutes after you press Refresh now above. For other platforms, type the numbers in.
               </p>
               <div className="perf-posts">
                 {s.missingNumbers.map((m) => (
@@ -530,10 +581,22 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
               {s.byPlatform.map((g) => (
                 <div key={g.name} className="perf-platform" style={{ ["--pc" as string]: PLATFORMS.find((p) => p.id === g.name)?.rgb }}>
                   <span className="post-platform">{platformLabel(g.name)}</span>
-                  <strong>{compact(g.views)}</strong>
-                  <span className="vm-hint">
-                    views from {g.videos} post{g.videos === 1 ? "" : "s"} · {percent(g.rate)} engagement
-                  </span>
+                  {viewsUnknown(g) ? (
+                    <>
+                      <strong>{compact(g.likes)}</strong>
+                      <span className="vm-hint">
+                        likes from {g.videos} post{g.videos === 1 ? "" : "s"} · {platformLabel(g.name)} didn’t share view counts
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <strong>{compact(g.views)}</strong>
+                      <span className="vm-hint">
+                        views from {g.videos} post{g.videos === 1 ? "" : "s"}
+                        {(g.viewPosts ?? g.videos) < g.videos ? ` (${g.viewPosts} with views)` : ""} · {percent(g.rate)} engagement
+                      </span>
+                    </>
+                  )}
                 </div>
               ))}
             </div>

@@ -5,9 +5,11 @@
 # winter) and only once a day. "Refresh now" on a client in the CRM
 # starts it straight away for that client.
 #
-# Needs three repository secrets (Settings → Secrets and variables →
-# Actions): ANTHROPIC_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
-# Optional fourth: INSTAGRAM_SESSIONID (see advatar-crm/SOCIAL_SETUP.md).
+# Needs repository secrets (Settings → Secrets and variables → Actions):
+# SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, APIFY_TOKEN (Instagram and
+# TikTok numbers) and ANTHROPIC_API_KEY (the other platforms).
+# Optional: INSTAGRAM_SESSIONID, only used without APIFY_TOKEN (see
+# advatar-crm/SOCIAL_SETUP.md).
 name: Social stats scraper
 
 on:
@@ -52,6 +54,11 @@ jobs:
         run: npm run scrape
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Instagram and TikTok numbers through Apify (apify.com).
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          # Optional: other Apify scrapers than the defaults.
+          APIFY_INSTAGRAM_ACTOR: ${{ vars.APIFY_INSTAGRAM_ACTOR }}
+          APIFY_TIKTOK_ACTOR: ${{ vars.APIFY_TIKTOK_ACTOR }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           # Optional: an Instagram login (the browser's "sessionid" cookie).

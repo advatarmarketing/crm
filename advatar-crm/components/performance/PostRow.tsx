@@ -1,27 +1,19 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { METRICS, METRIC_LABEL, PLATFORMS, detectPlatform, hasNumbers, platformLabel, type Metric, type PlatformId, type VideoPost } from "@/lib/performance";
-import {
-  addPostAction,
-  fetchYoutubePostAction,
-  readPostScreenshotAction,
-  removePostAction,
-  savePostNumbersAction,
-} from "@/app/app/performance/actions";
+import { useState } from "react";
+import { METRICS, METRIC_LABEL, PLATFORMS, detectPlatform, platformLabel, type Metric, type PlatformId, type VideoPost } from "@/lib/performance";
+import { addPostAction, fetchYoutubePostAction, removePostAction, savePostNumbersAction } from "@/app/app/performance/actions";
 
 /**
  * One place a video was posted: its link and the numbers it reached.
  *
- * Numbers come in by themselves wherever they can: from the client's
- * connected Instagram, TikTok or Facebook account (refreshed every
- * day, lib/social/sync.ts), and from YouTube's public numbers. Only for
- * a platform that isn't connected are they typed, or read off a
- * screenshot as a fallback.
+ * Numbers come in by themselves wherever they can: Instagram and TikTok
+ * from the daily read of the client's profiles (Apify), Facebook from
+ * the same daily read, and YouTube from its public numbers. Only a
+ * platform that isn't read automatically has them typed in.
  */
 
 export interface MetricsSetup {
-  screenshots: boolean;
   youtube: boolean;
   /** Platforms the scraper reads for this client, so their post links fill in by themselves, e.g. ["instagram"]. */
   connected?: string[];
@@ -34,22 +26,10 @@ export function isAutomatic(platform: string, setup: MetricsSetup): boolean {
   return (CONNECTABLE.includes(platform) && (setup.connected ?? []).includes(platform)) || (platform === "youtube" && setup.youtube);
 }
 
-/** Shrinks a screenshot in the browser so it travels quickly and stays readable. */
-async function shrink(file: Blob): Promise<{ data: string; type: string }> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1568 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const url = canvas.toDataURL("image/jpeg", 0.88);
-  return { data: url.slice(url.indexOf(",") + 1), type: "image/jpeg" };
-}
-
 function when(iso: string | null, source: VideoPost["metrics_source"]): string {
   if (!iso) return "No numbers yet";
   const day = new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-  return `Updated ${day}${source === "screenshot" ? " from a screenshot" : source === "youtube" ? " from YouTube" : source === "platform" ? " automatically" : ""}`;
+  return `Updated ${day}${source === "youtube" ? " from YouTube" : source === "platform" ? " automatically" : source === "screenshot" ? " (read from a screenshot)" : ""}`;
 }
 
 export function PostRow({
@@ -72,10 +52,8 @@ export function PostRow({
   heading?: string;
   onChanged: () => void;
 }) {
-  const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   // Remounts the inputs when saved numbers change underneath them.
   const stamp = METRICS.map((m) => post[m] ?? "").join("|");
@@ -89,27 +67,6 @@ export function PostRow({
     const res = await savePostNumbersAction(post.id, { [metric]: value });
     if (res.error) return setError(res.error);
     onChanged();
-  }
-
-  async function screenshot(blob: Blob | null | undefined) {
-    if (!blob || !blob.type.startsWith("image/")) return;
-    setBusy("Reading the screenshot…");
-    setError(null);
-    setNote(null);
-    try {
-      const img = await shrink(blob);
-      const res = await readPostScreenshotAction(post.id, img.data, img.type);
-      if (res.error) setError(res.error);
-      else {
-        const got = METRICS.filter((m) => res.read?.[m] !== null && res.read?.[m] !== undefined).map((m) => METRIC_LABEL[m].toLowerCase());
-        setNote(`Read ${got.join(", ")}.${res.note ? ` ${res.note}` : ""} Check them against the post.`);
-        onChanged();
-      }
-    } catch {
-      setError("That image couldn’t be opened. Try a PNG or JPEG.");
-    }
-    setBusy(null);
-    if (file.current) file.current.value = "";
   }
 
   async function youtube() {
@@ -130,26 +87,14 @@ export function PostRow({
   const rgb = PLATFORMS.find((p) => p.id === post.platform)?.rgb ?? "139, 92, 246";
   const auto = isAutomatic(post.platform, setup);
   // A connectable platform that isn't connected yet: say how to make it
-  // automatic, and keep the screenshot reader only as the fallback.
+  // automatic.
   const couldBeAuto = !auto && CONNECTABLE.includes(post.platform);
-  const manual = !auto && setup.screenshots;
 
   return (
     <div
       className="post-row"
       style={{ ["--pc" as string]: rgb }}
       data-post-id={post.id}
-      onPaste={
-        editable && manual
-          ? (e) => {
-              const item = Array.from(e.clipboardData.items).find((i) => i.type.startsWith("image/"));
-              if (item) {
-                e.preventDefault();
-                screenshot(item.getAsFile());
-              }
-            }
-          : undefined
-      }
     >
       {heading && <p className="post-heading">{heading}</p>}
       <div className="post-top">
@@ -182,14 +127,6 @@ export function PostRow({
 
       {(editable || canRemove) && (
         <div className="post-actions">
-          {editable && manual && (
-            <>
-              <button type="button" className="btn" onClick={() => file.current?.click()} disabled={Boolean(busy)}>
-                Read from a screenshot
-              </button>
-              <input ref={file} type="file" accept="image/*" hidden onChange={(e) => screenshot(e.target.files?.[0])} />
-            </>
-          )}
           {editable && post.platform === "youtube" && setup.youtube && (
             <button type="button" className="btn" onClick={youtube} disabled={Boolean(busy)}>
               Refresh now
@@ -203,8 +140,6 @@ export function PostRow({
             <span className="vm-hint">
               Add this client&rsquo;s {platformLabel(post.platform)} profile link above (Accounts we manage) and these fill in by themselves after the next daily read.
             </span>
-          ) : manual && !hasNumbers(post) ? (
-            <span className="vm-hint">or click here and paste one (Ctrl/⌘ + V)</span>
           ) : null}
           <span style={{ flex: 1 }} />
           {confirm ? (
@@ -226,11 +161,6 @@ export function PostRow({
       {error && (
         <p role="alert" className="vm-error" style={{ margin: 0 }}>
           {error}
-        </p>
-      )}
-      {note && !error && (
-        <p role="status" className="vm-hint">
-          {note}
         </p>
       )}
     </div>

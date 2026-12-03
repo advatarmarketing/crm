@@ -13,7 +13,7 @@ export interface CalendarMarker {
   id: string;
   /** YYYY-MM-DD. */
   date: string;
-  kind: "video" | "payment";
+  kind: "video" | "payment" | "shoot";
   title: string;
   /** Second line in the day list — client, stage. */
   detail?: string | null;
@@ -28,8 +28,12 @@ const MARKER_COLOUR: Record<CalendarMarker["kind"], string> = {
   // Video work is violet and money is green everywhere in the app.
   video: "#8b5cf6",
   payment: "#16a34a",
+  // The "Shoot day" booking colour, so a filming day reads the same
+  // whether it was booked or worked out from the video's dates.
+  shoot: "#c77b58",
 };
-const MARKER_ICON: Record<CalendarMarker["kind"], string> = { video: "▶", payment: "£" };
+const MARKER_ICON: Record<CalendarMarker["kind"], string> = { video: "▶", payment: "£", shoot: "●" };
+const MARKER_KEY: Record<CalendarMarker["kind"], string> = { video: "Posting day", payment: "Payment due", shoot: "Shoot day (filming)" };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // A literal, not a token: this value gets an alpha suffix appended
@@ -215,9 +219,22 @@ export function MonthCalendar({
 
       {/* Key. Without it the colours are decoration rather than
           information. */}
-      {categories.length > 0 && (
-        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: 16 }}>
-          {categories.map((c) => (
+      {(categories.length > 0 || localMarkers.length > 0) && (
+        <div className="cal-key" style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: 16 }}>
+          {(["video", "shoot", "payment"] as const)
+            .filter((k) => localMarkers.some((m) => m.kind === k))
+            .map((k) => (
+              <span key={`m-${k}`} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <span aria-hidden="true" style={{ color: MARKER_COLOUR[k], fontSize: 11, lineHeight: 1 }}>
+                  {MARKER_ICON[k]}
+                </span>
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--text-2)" }}>{MARKER_KEY[k]}</span>
+              </span>
+            ))}
+          {categories
+            // A worked-out shoot day and a booked one read as one thing.
+            .filter((c) => !(localMarkers.some((m) => m.kind === "shoot") && /shoot/i.test(c.name)))
+            .map((c) => (
             <span key={c.id} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               <span
                 aria-hidden="true"
@@ -414,7 +431,7 @@ export function MonthCalendar({
                 }}
               >
                 <span aria-hidden style={{ color: MARKER_COLOUR[m.kind], minWidth: 46, flexShrink: 0, fontFamily: "var(--font-mono)", fontSize: 11 }}>
-                  {MARKER_ICON[m.kind]} {m.kind === "video" ? "video" : "due"}
+                  {MARKER_ICON[m.kind]} {m.kind === "video" ? "post" : m.kind === "shoot" ? "film" : "due"}
                 </span>
                 <span style={{ minWidth: 0 }}>
                   {m.href ? (
