@@ -2549,6 +2549,19 @@ input.vd-title { background: color-mix(in srgb, var(--surface) 70%, transparent)
 .vd-link { display: grid; gap: 8px; }
 .vd-link textarea { width: 100%; }
 .vd-link input { width: 100%; }
+/* A video's thumbnail (0066). */
+.vd-thumb { display: grid; gap: 10px; }
+.vd-thumb-has { display: grid; gap: 10px; }
+.vd-thumb-img { width: 100%; max-height: 360px; object-fit: contain; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); }
+.vd-thumb-missing { display: grid; place-items: center; min-height: 120px; font-size: 13px; color: var(--text-3); }
+.vd-thumb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vd-thumb-name { overflow-wrap: anywhere; }
+.vd-thumb-drop { display: grid; gap: 4px; width: 100%; padding: 22px 16px; border-radius: var(--radius-sm); border: 1.5px dashed var(--border-2); background: transparent; color: var(--text-1); font: inherit; text-align: center; cursor: pointer; transition: border-color 0.18s ease, background 0.18s ease; }
+.vd-thumb-drop span { font-size: 12.5px; color: var(--text-3); }
+.vd-thumb-drop:hover, .vd-thumb-drop.is-over { border-color: var(--accent); background: var(--accent-soft); }
+.vd-thumb-inline { margin-top: 10px; }
+.vd-thumb-inline .vd-thumb-img { max-height: 220px; width: auto; max-width: 100%; justify-self: start; }
+.portal-video { display: grid; }
 /* Editing a change to make. */
 .vd-check-side { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .vd-check-editbtn { font-size: 12.5px; }

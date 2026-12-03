@@ -77,6 +77,15 @@ coming up in the next four weeks, and every video with its deadline.
   any item to change its wording, or remove it. Videographers can only
   tick them off.
 
+### Thumbnails
+Each video has a **Thumbnail** box under the player. Click **+ Upload a
+thumbnail** (or drop an image on it): PNG, JPEG, WebP, GIF or HEIC, up to
+15 MB. Once it's there: **Download** saves it, **Replace** swaps it, and
+**Remove** takes it off. The CEO, operations, staff and the videographer on
+the client can upload. The client sees it under the video on their Videos
+page, with **Download thumbnail**, once the video is shown to them. Needs
+database update 0066.
+
 ### The day a video was posted
 Ticking **Posted** on a video stamps it with the day it was scheduled
 for, if that day has already passed (handy when going back over older

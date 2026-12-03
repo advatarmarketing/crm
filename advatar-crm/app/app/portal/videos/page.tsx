@@ -5,6 +5,7 @@ import { loadUploads } from "@/lib/uploads";
 import { STAGE_LABEL, loadVideos, prettyDay, todayKey, videoLabel, videoStage, type ContentVideo } from "@/lib/videos";
 import { ClientVideoReview, type ReviewMode, type ReviewNote } from "@/components/videos/ClientVideoReview";
 import { MarkSectionSeen } from "@/components/NavBadge";
+import { VideoThumbnail } from "@/components/videos/VideoThumbnail";
 
 export const dynamic = "force-dynamic";
 
@@ -145,8 +146,8 @@ export default async function PortalVideosPage() {
         : "Watch each video, then approve it or tell us what to change — pause at the exact moment and leave a note.";
 
   const card = (d: (typeof delivered)[number]) => (
+    <div key={d.u.id} className="portal-video">
     <ClientVideoReview
-      key={d.u.id}
       anchorId={d.scheduled ? `video-${d.scheduled.id}` : `upload-${d.u.id}`}
       title={d.title}
       kind={d.kind}
@@ -161,6 +162,9 @@ export default async function PortalVideosPage() {
       roundsLeft={d.roundsLeft}
       notes={d.notes}
     />
+    {/* Its thumbnail, to download (0066). Nothing shows without one. */}
+    {d.scheduled && <VideoThumbnail videoId={d.scheduled.id} clientId={d.scheduled.client_id} canUpload={false} variant="inline" />}
+    </div>
   );
 
   const h2: CSSProperties = { fontFamily: "var(--font-display)", fontSize: 24, margin: "0 0 14px" };

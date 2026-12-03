@@ -175,6 +175,10 @@ from (
     (
       '0065', 'Upload notifications open the video; feedback to the videographer',
       case when exists (select 1 from pg_policies where tablename = 'submission_feedback' and policyname = 'submission_feedback: videographer answers the team') then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0066', 'A thumbnail on each video',
+      case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'content_videos' and column_name = 'thumbnail_path') then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;
