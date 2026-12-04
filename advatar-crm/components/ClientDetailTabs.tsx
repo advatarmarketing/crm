@@ -66,6 +66,7 @@ type TabId = (typeof TABS)[number]["id"];
 export function ClientDetailTabs({
   client,
   socialPanel,
+  servicePanel = null,
   dashboardPanel,
   scriptsPanel,
   documents,
@@ -165,6 +166,8 @@ export function ClientDetailTabs({
   notSaved?: string[];
   /** The client's social results dashboard (Content Hub), server-rendered. */
   socialPanel?: ReactNode;
+  /** What they signed up for, from the proposal they paid (Package tab). */
+  servicePanel?: ReactNode;
   /** 0053: the client's work dashboard, server-rendered. */
   dashboardPanel?: ReactNode;
   /** 0053: the script library. */
@@ -410,6 +413,7 @@ export function ClientDetailTabs({
           queries are only worth making when somebody looks. */}
       {tab === "calendar" && <ClientCalendarPanel clientId={client.id} />}
 
+      {tab === "package" && servicePanel}
       {tab === "package" && (
         <PackagePanel
           clientId={client.id}

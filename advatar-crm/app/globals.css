@@ -5895,3 +5895,42 @@ textarea.vsl-input {
     font-size: 20px;
   }
 }
+
+/* "Your service": what a client signed up for, from their proposal. */
+.svc { display: grid; gap: 14px; }
+.svc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.svc-top .page-title { margin-bottom: 6px; }
+.svc-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.svc-kicker { margin: 0; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.svc-name { margin: 2px 0 4px; font-family: var(--font-display); font-size: 30px; line-height: 1.1; }
+.svc-tagline { margin: 0 0 6px; color: var(--text-2); }
+.svc-since { margin: 0; font-size: 13px; color: var(--text-3); }
+.svc-price { display: grid; text-align: right; }
+.svc-price strong { font-family: var(--font-display); font-size: 30px; line-height: 1; }
+.svc-price span { font-size: 13px; color: var(--text-3); }
+.svc-group { display: grid; gap: 12px; }
+.svc-group-head, .svc-slide-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; }
+.svc-group-head h3 { margin: 0; font-size: 17px; }
+.svc-group-head span { font-weight: 600; }
+.svc-slide { padding-top: 10px; border-top: 1px solid var(--border); }
+.svc-slide-head h4 { margin: 0; font-size: 15px; }
+.svc-slide-head span { font-size: 14px; color: var(--text-2); }
+.svc-lines { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.svc-lines li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 4px 12px; font-size: 14px; align-items: baseline; }
+.svc-line-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.svc-line-sum { color: var(--text-3); font-size: 13px; }
+.svc-line-price { font-variant-numeric: tabular-nums; text-align: right; }
+.svc-extra { font-size: 10.5px; padding: 1px 6px; }
+.svc-note { margin: 8px 0 0; }
+.svc-pay h3 { margin: 0 0 6px; font-size: 17px; }
+.svc-pay p { margin: 0 0 4px; }
+.svc-agreement summary { cursor: pointer; font-weight: 600; }
+.svc-contract { white-space: pre-wrap; font-family: var(--font-body); font-size: 13.5px; line-height: 1.6; margin: 12px 0 0; color: var(--text-2); }
+@media (max-width: 640px) {
+  .svc-lines li { grid-template-columns: minmax(0, 1fr) auto; }
+  .svc-line-sum { grid-column: 1 / -1; grid-row: 2; }
+  .svc-price { text-align: left; }
+}
+@media print {
+  .svc, .svc * { visibility: visible; }
+}

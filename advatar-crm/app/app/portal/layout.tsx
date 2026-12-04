@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { PortalNav } from "@/components/PortalNav";
+import { loadClientService } from "@/lib/proposals/service";
 import { RealtimeRefresh } from "@/components/RealtimeRefresh";
 import { ClientTour } from "@/components/portal/ClientTour";
 
@@ -87,6 +88,8 @@ export default async function PortalLayout({ children }: { children: ReactNode }
   const hidden: string[] = [];
   if (logins.error || !logins.count) hidden.push("/app/portal/logins");
   if ((invoices.error || !invoices.count) && (account.error || !account.count)) hidden.push("/app/portal/account");
+  // "Your service" only once they've gone ahead with a proposal.
+  if (!(await loadClientService(clientId))) hidden.push("/app/portal/service");
 
   return (
     <div>
