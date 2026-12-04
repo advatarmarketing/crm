@@ -248,6 +248,24 @@ The CRM is only as good as what goes into it. Three things matter most:
 3. **Mark invoices sent and paid as it happens.** Otherwise the money
    figures — and the overdue list — are fiction.
 
+### After they go ahead: their login and "Your service"
+- **Editing the contract:** open the proposal (**Edit**) and choose
+  **Contract** in the left-hand list. Change any wording; the
+  `{{business}}`, `{{contact}}`, `{{package}}`, `{{monthly}}` and other
+  placeholders fill in for each client. The client reads it from the
+  **View the contract** link and accepts exactly that text.
+- **When they pay** (card, or you press **Cash received**), the CRM makes
+  the client record (name, contact, email, package), a paid invoice, their
+  billing and **their login**, and emails them the login if email is set
+  up (otherwise use **Get login details** on the deal).
+- **"Your service"** appears in their portal menu: their package, every
+  item with its quantity and price, extras, the monthly price, how they
+  pay, and the agreement they accepted, with *Print or save as PDF*. It
+  never says "proposal". Clients who didn't come through a proposal don't
+  get the tab.
+- The same breakdown is at the top of the client's **Package** tab in the
+  CRM, under *What they signed up for*, with a link to the deal.
+
 ## Performance: followers, platforms and growth
 
 On a client's **Performance** tab:

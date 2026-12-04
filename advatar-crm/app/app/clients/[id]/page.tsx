@@ -4,6 +4,8 @@ import { clientGaps, planGaps, type Gap } from "@/lib/onboarding/gaps";
 import type { PlannerContent } from "@/lib/planner/content";
 import { createClient } from "@/lib/supabase/server";
 import { ClientDetailTabs } from "@/components/ClientDetailTabs";
+import { loadClientService } from "@/lib/proposals/service";
+import { ServiceBreakdown } from "@/components/proposals/ServiceBreakdown";
 import { credentialsKeyProblem, currentKeyId, suggestKey } from "@/lib/credentials";
 import type { CredentialSummary } from "./credential-actions";
 import { packageFromRow, type ClientPackage, type PackagePreset } from "@/lib/packages";
@@ -310,6 +312,17 @@ export default async function ClientDetailPage({
   // loaded for the people who can open that tab.
   const showsPerformance = callerRole === "ceo" || callerRole === "operations_manager" || callerRole === "staff";
   const socialRange = parseRange(searchParams?.range);
+  // What they signed up for, if they came through a proposal. The
+  // client was loaded under the viewer's own rules above, so the
+  // service-key read only ever shows a client they can already see.
+  const service = await loadClientService(client.id);
+  const servicePanel = service ? (
+    <section style={{ marginBottom: 28 }}>
+      <h2 className="vm-title" style={{ marginBottom: 12 }}>What they signed up for</h2>
+      <ServiceBreakdown service={service} audience="team" />
+    </section>
+  ) : null;
+
   const socialPanel =
     showsPerformance && client ? (
       <SocialDashboard
@@ -342,6 +355,7 @@ export default async function ClientDetailPage({
     <main className="page">
       {(client as { internal_kind?: string | null }).internal_kind && <YouBanner kind={(client as { internal_kind: string }).internal_kind} />}
       <ClientDetailTabs
+        servicePanel={servicePanel}
         socialPanel={socialPanel}
         dashboardPanel={dashboardPanel}
         scriptsPanel={scriptsPanel}
