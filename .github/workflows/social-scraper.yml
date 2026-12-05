@@ -1,9 +1,9 @@
 # The Content Hub's social stats scraper (scraper/).
 #
-# Runs every day at 16:00 and 17:00 UTC; the scraper itself only goes
-# ahead when it's 5pm in London (whichever of the two that is, summer or
-# winter) and only once a day. "Refresh now" on a client in the CRM
-# starts it straight away for that client.
+# Tries every hour from 16:00 to 22:00 UTC; the scraper itself only goes
+# ahead from 5pm to midnight London time (summer or winter), once a day.
+# "Refresh now" on a client in the CRM starts it straight away for that
+# client.
 #
 # Needs repository secrets (Settings → Secrets and variables → Actions):
 # SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, APIFY_TOKEN (Instagram and
@@ -14,8 +14,11 @@ name: Social stats scraper
 
 on:
   schedule:
-    - cron: "0 16 * * *"
-    - cron: "0 17 * * *"
+    # Every hour from 16:00 to 22:00 UTC. GitHub often starts scheduled
+    # jobs hours late, or skips one; the scraper itself only reads once
+    # a day, between 5pm and midnight London time, so the extra tries cost a
+    # few seconds each and mean a late start doesn't lose the day.
+    - cron: "0 16-22 * * *"
   workflow_dispatch:
     inputs:
       client_id:
