@@ -100,6 +100,13 @@ videos), or with today if it hasn't. Underneath, **Posted on** shows the
 day; change it if it's wrong. It can't be a day in the future.
 Videographers can change it too once database update 0063 is run.
 
+**The month keeps itself in posting order.** Whenever a video is ticked as
+posted, unticked, or its posted day changes, the month's videos are
+renumbered: everything posted comes first, in the order it went out, then
+the videos not posted yet in the order they already had. So a video added
+late but posted on 12 Nov moves ahead of ones posted later, and takes their
+earlier number.
+
 ### Emailing the client about a video
 Open a video on the client's **Videos** tab. Two buttons appear when
 they're useful:

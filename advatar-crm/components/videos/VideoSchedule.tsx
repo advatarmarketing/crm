@@ -274,6 +274,8 @@ export function VideoSchedule({
       patchLocal(v.id, { posted_at: v.posted_at });
     } else if (res.postedAt !== undefined) {
       patchLocal(v.id, { posted_at: res.postedAt });
+      // Posted videos are kept in the order they went out.
+      if (res.reordered) load();
     }
   }
 
@@ -281,7 +283,10 @@ export function VideoSchedule({
     setError(null);
     const res = await setPostedDayAction(v.id, day);
     if (res.error) setError(res.error);
-    else if (res.postedAt !== undefined) patchLocal(v.id, { posted_at: res.postedAt });
+    else if (res.postedAt !== undefined) {
+      patchLocal(v.id, { posted_at: res.postedAt });
+      if (res.reordered) load();
+    }
   }
 
   async function add(cycle: VideoCycle | null) {
