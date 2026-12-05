@@ -26,6 +26,7 @@ import {
   deleteVideoAction,
   setPostedAction,
   setPostedDayAction,
+  reorderMonthAction,
   updateCycleAction,
   updateVideoAction,
 } from "@/app/app/videos/actions";
@@ -279,6 +280,23 @@ export function VideoSchedule({
     }
   }
 
+  // "Sort by posting date": posted videos first, in the order they
+  // went out, then the rest as they were.
+  const [sorting, setSorting] = useState(false);
+  const [sortNote, setSortNote] = useState<string | null>(null);
+  async function sortByPosting(cycleId: string) {
+    setSorting(true);
+    setError(null);
+    setSortNote(null);
+    const res = await reorderMonthAction(cycleId).catch(() => ({ error: "That didn’t work. Try again.", reordered: false }));
+    setSorting(false);
+    if (res.error) return setError(res.error);
+    if (res.reordered) {
+      await load();
+      setSortNote("✓ Sorted by posting date.");
+    } else setSortNote("Already in posting order.");
+  }
+
   async function setPostedDay(v: ContentVideo, day: string) {
     setError(null);
     const res = await setPostedDayAction(v.id, day);
@@ -513,6 +531,16 @@ export function VideoSchedule({
                       <button type="button" className="vm-link" onClick={() => setEditingDates(true)}>
                         Change dates
                       </button>
+                    )}
+                    {editable && (
+                      <button type="button" className="vm-link" onClick={() => sortByPosting(month.id)} disabled={sorting}>
+                        {sorting ? "Sorting…" : "Sort by posting date"}
+                      </button>
+                    )}
+                    {sortNote && (
+                      <span className="vm-dates-note" role="status">
+                        {sortNote}
+                      </span>
                     )}
                   </p>
                 ))}
