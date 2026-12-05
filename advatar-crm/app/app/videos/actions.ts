@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { logActivity } from "@/lib/activity";
 import { packageFromRow } from "@/lib/packages";
 import { ASPECTS, cycleDates, daysBetween, pillarSequence, type ContentVideo, type VideoCycle } from "@/lib/videos";
@@ -278,6 +279,50 @@ function dayStamp(day: string): string {
 export interface PostedResult extends VideoResult {
   /** When it now says it was posted, or null if unticked. */
   postedAt?: string | null;
+  /** The month's videos were renumbered, so the list should be reloaded. */
+  reordered?: boolean;
+}
+
+/**
+ * Puts a month's videos back in the order they actually went out:
+ * every posted video first, by the day it was posted, then the ones
+ * not posted yet in the order they already had. So a video added late
+ * but posted before others moves up and takes the earlier number.
+ *
+ * Called only after the person's own change to that video has been
+ * saved (so they're allowed to change it), and it only renumbers the
+ * videos of that video's month. Done with the service key because a
+ * videographer can tick a video posted but can't otherwise reorder
+ * the schedule (0061).
+ */
+async function reorderByPosted(videoId: string): Promise<boolean> {
+  try {
+    const admin = createAdminClient();
+    const { data: v } = await admin.from("content_videos").select("cycle_id").eq("id", videoId).maybeSingle();
+    const cycleId = (v as { cycle_id: string | null } | null)?.cycle_id;
+    if (!cycleId) return false;
+    const { data } = await admin.from("content_videos").select("id, position, posted_at, publish_on, day_order").eq("cycle_id", cycleId);
+    const rows = (data ?? []) as { id: string; position: number | null; posted_at: string | null; publish_on: string | null; day_order: number }[];
+    const before = [...rows].sort(
+      (a, b) => (a.position ?? 99999) - (b.position ?? 99999) || (a.publish_on ?? "9").localeCompare(b.publish_on ?? "9") || a.day_order - b.day_order
+    );
+    const was = new Map(before.map((r, i) => [r.id, i]));
+    const after = [...before].sort((a, b) => {
+      if (a.posted_at && b.posted_at) return a.posted_at.localeCompare(b.posted_at) || was.get(a.id)! - was.get(b.id)!;
+      if (a.posted_at) return -1;
+      if (b.posted_at) return 1;
+      return was.get(a.id)! - was.get(b.id)!;
+    });
+    let changed = false;
+    for (let i = 0; i < after.length; i++) {
+      if (after[i].position === i + 1) continue;
+      changed = true;
+      await admin.from("content_videos").update({ position: i + 1 }).eq("id", after[i].id);
+    }
+    return changed;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -313,9 +358,10 @@ export async function setPostedAction(id: string, posted: boolean): Promise<Post
       stamp = (data as unknown as string | null) ?? null;
     }
     const { data: v } = await supabase.from("content_videos").select("client_id").eq("id", id).maybeSingle();
+    const reordered = await reorderByPosted(id);
     refresh((v as { client_id: string } | null)?.client_id);
     revalidatePath("/app/my-clients");
-    return { error: null, postedAt: posted ? stamp : null };
+    return { error: null, postedAt: posted ? stamp : null, reordered };
   }
 
   const postedAt = posted ? (day ? dayStamp(day) : new Date().toISOString()) : null;
@@ -326,8 +372,9 @@ export async function setPostedAction(id: string, posted: boolean): Promise<Post
     .select("client_id");
   if (error) return { error: friendly(error.message, error.code) };
   if (!wrote(data)) return { error: friendly("violates row-level security") };
+  const reordered = await reorderByPosted(id);
   refresh((data as { client_id: string }[])[0]?.client_id);
-  return { error: null, postedAt };
+  return { error: null, postedAt, reordered };
 }
 
 /** Changing the day a video was posted. */
@@ -341,9 +388,10 @@ export async function setPostedDayAction(id: string, day: string): Promise<Poste
     const { data, error } = await supabase.rpc("set_video_posted_on" as never, { target_video: id, posted_on: day } as never);
     if (error) return { error: missingFn(error, "set_video_posted_on") ? NEEDS_0063 : error.message };
     const { data: v } = await supabase.from("content_videos").select("client_id").eq("id", id).maybeSingle();
+    const reordered = await reorderByPosted(id);
     refresh((v as { client_id: string } | null)?.client_id);
     revalidatePath("/app/my-clients");
-    return { error: null, postedAt: data as unknown as string };
+    return { error: null, postedAt: data as unknown as string, reordered };
   }
 
   const postedAt = dayStamp(day);
@@ -354,8 +402,9 @@ export async function setPostedDayAction(id: string, day: string): Promise<Poste
     .select("client_id");
   if (error) return { error: friendly(error.message, error.code) };
   if (!wrote(data)) return { error: friendly("violates row-level security") };
+  const reordered = await reorderByPosted(id);
   refresh((data as { client_id: string }[])[0]?.client_id);
-  return { error: null, postedAt };
+  return { error: null, postedAt, reordered };
 }
 
 export async function deleteVideoAction(id: string): Promise<VideoResult> {
