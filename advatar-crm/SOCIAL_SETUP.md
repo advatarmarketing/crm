@@ -38,13 +38,54 @@ same Supabase database.
    - Copy it, then in Vercel → Settings → Environment Variables add
      `GITHUB_ACTIONS_TOKEN` with it, for Production, and redeploy.
 
-4. **Apify (Instagram and TikTok numbers):** make an account at apify.com
-   (a paid plan is needed for daily use). Go to **Settings → API &
-   Integrations**, copy your **Personal API token**, and add it in GitHub
-   (step 2) as a secret named `APIFY_TOKEN`. Don't paste it into any chat.
-   Without it, Instagram and TikTok are read from screenshots as before.
-
 You no longer need `SCRAPECREATORS_API_KEY` or any Meta/TikTok codes.
+
+## Setting up Apify (Instagram and TikTok numbers), step by step
+
+Apify reads every Instagram and TikTok post with its exact views, likes,
+comments and shares, so nobody types or screenshots numbers.
+
+**1. Make an Apify account.** Go to apify.com → **Sign up** (Google sign-in
+is fine). Apify gives a little free credit each month; with several clients
+you'll most likely need a paid plan (Billing → Plans). If Apify asks you to
+start a trial or confirm a scraper before using it, accept.
+
+**2. Set a spending limit** so it can never run away: Apify → **Settings →
+Billing** (or *Usage & billing*) → set a monthly limit, e.g. $30.
+
+**3. Copy your API token.** Apify → **Settings → API & Integrations** →
+under *Personal API tokens*, copy the token (the copy icon). Don't paste it
+into any chat or email.
+
+**4. Give it to GitHub.** github.com → the **advatarmarketing/crm**
+repository → **Settings** → **Secrets and variables** → **Actions** →
+**New repository secret**:
+- Name: `APIFY_TOKEN`
+- Secret: paste the token → **Add secret**.
+
+**5. Check each client's profile links.** In the CRM: the client →
+**Performance** → *Accounts we manage*. Paste their Instagram link (e.g.
+instagram.com/hayaat_welfare_trust) and TikTok link (e.g.
+tiktok.com/@hayaat_welfare_trust), and the date you started → **Save**.
+
+**6. Run it once now.** Same place → **Refresh now**. After about 5 to 10
+minutes (Apify reads every post since you started the first time) the
+labels next to *Refresh now* say **Instagram: ✓ read by Apify** and
+**TikTok: ✓ read by Apify**. Before the token is added they say "read from
+screenshots".
+
+**7. Link each video to its post.** On each video → *Where it's posted* →
+paste the Instagram or TikTok link. Its views, likes, comments and shares
+then fill in by themselves at each daily read (or after **Refresh now**).
+
+From then on it runs by itself every evening (5pm, or as soon after as
+GitHub starts it).
+
+If it doesn't work: the label still says "read from screenshots" means the
+secret isn't named exactly `APIFY_TOKEN`. A reading under **Needs
+checking** saying "Apify refused the APIFY_TOKEN" means it was copied
+wrongly (repeat steps 3 and 4); "out of credit" means top up or raise the
+limit in Apify.
 
 ### Apify costs
 

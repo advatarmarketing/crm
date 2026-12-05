@@ -46,6 +46,12 @@ export interface TeamSide {
   refreshReady: boolean;
   /** Share of this month's AI budget used (0.82 = 82%), or null. */
   budget: number | null;
+  /**
+   * How Instagram and TikTok were last read for this client: through
+   * Apify (APIFY_TOKEN set in GitHub), or from screenshots. Null: not
+   * read yet, or no profile link.
+   */
+  readBy: { instagram: "apify" | "screenshot" | null; tiktok: "apify" | "screenshot" | null; lastAt: { instagram: string | null; tiktok: string | null } };
 }
 
 export async function loadTeamSide(supabase: Db, clientId: string): Promise<TeamSide> {
@@ -95,6 +101,16 @@ export async function loadTeamSide(supabase: Db, clientId: string): Promise<Team
     }
   }
 
+  // The latest good profile reading per platform says how it was read.
+  const how = (platform: "instagram" | "tiktok") => {
+    const r = rows.find((x) => x.kind === "profile" && x.platform === platform && x.status !== "failed");
+    if (!r) return { by: null, at: null };
+    const apify = Array.isArray(r.stats) && r.stats.some((st) => /\(Apify\)/.test(String((st as { label?: string }).label ?? "")));
+    return { by: apify ? ("apify" as const) : ("screenshot" as const), at: r.taken_at };
+  };
+  const ig = how("instagram");
+  const tt = how("tiktok");
+
   const run = (runs ?? [])[0] as { id: string; trigger: RunInfo["trigger"]; status: RunInfo["status"]; created_at: string; finished_at: string | null; reads: number; failures: number; note: string | null } | undefined;
   return {
     review: held
@@ -117,5 +133,6 @@ export async function loadTeamSide(supabase: Db, clientId: string): Promise<Team
       : null,
     refreshReady: !!process.env.GITHUB_ACTIONS_TOKEN?.trim(),
     budget,
+    readBy: { instagram: ig.by, tiktok: tt.by, lastAt: { instagram: ig.at, tiktok: tt.at } },
   };
 }

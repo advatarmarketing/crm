@@ -69,7 +69,8 @@ async function main() {
   if (trigger === "schedule") {
     // Two daily triggers, one of which lands at 5pm London depending on
     // summer time; GitHub can start them a little late.
-    if (k.hour < 17 || k.hour >= 23) return log(`It's ${k.hour}:00 in London, not 5pm. Nothing to do.`);
+    // From 5pm to midnight London time: GitHub can start a 5pm job hours late.
+    if (k.hour < 17) return log(`It's ${k.hour}:00 in London, before 5pm. Nothing to do.`);
     const { data: today } = await sb
       .from("scrape_runs")
       .select("id")

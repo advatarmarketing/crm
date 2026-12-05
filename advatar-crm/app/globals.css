@@ -5934,3 +5934,8 @@ textarea.vsl-input {
 @media print {
   .svc, .svc * { visibility: visible; }
 }
+
+/* How Instagram and TikTok were last read (Apify or screenshots). */
+.sh-readby { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.sh-readby-item { font-size: 13px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--warn-border); background: var(--warn-bg); color: var(--warn-fg); }
+.sh-readby-item.is-apify { border-color: var(--ok-border); background: var(--ok-bg); color: var(--ok-fg); }
