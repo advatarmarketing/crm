@@ -301,6 +301,15 @@ async function reorderByPosted(videoId: string): Promise<boolean> {
     const { data: v } = await admin.from("content_videos").select("cycle_id").eq("id", videoId).maybeSingle();
     const cycleId = (v as { cycle_id: string | null } | null)?.cycle_id;
     if (!cycleId) return false;
+    return await reorderCycle(cycleId);
+  } catch {
+    return false;
+  }
+}
+
+async function reorderCycle(cycleId: string): Promise<boolean> {
+  try {
+    const admin = createAdminClient();
     const { data } = await admin.from("content_videos").select("id, position, posted_at, publish_on, day_order").eq("cycle_id", cycleId);
     const rows = (data ?? []) as { id: string; position: number | null; posted_at: string | null; publish_on: string | null; day_order: number }[];
     const before = [...rows].sort(
@@ -375,6 +384,25 @@ export async function setPostedAction(id: string, posted: boolean): Promise<Post
   const reordered = await reorderByPosted(id);
   refresh((data as { client_id: string }[])[0]?.client_id);
   return { error: null, postedAt, reordered };
+}
+
+/**
+ * The month's "Sort by posting date" button: the same reordering as
+ * after a posting change, on demand. The CEO, operations and staff
+ * who can see the month.
+ */
+export async function reorderMonthAction(cycleId: string): Promise<VideoResult & { reordered?: boolean }> {
+  const { supabase, user } = await signedIn();
+  if (!user) return { error: "Not signed in." };
+  const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (!["ceo", "operations_manager", "staff"].includes((me as { role?: string } | null)?.role ?? "")) {
+    return { error: "Only the team can reorder a month." };
+  }
+  const { data: cycle } = await supabase.from("content_cycles").select("id, client_id").eq("id", cycleId).maybeSingle();
+  if (!cycle) return { error: "That month isn’t there, or you can’t see it." };
+  const reordered = await reorderCycle(cycleId);
+  refresh((cycle as { client_id: string }).client_id);
+  return { error: null, reordered };
 }
 
 /** Changing the day a video was posted. */

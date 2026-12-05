@@ -105,7 +105,9 @@ posted, unticked, or its posted day changes, the month's videos are
 renumbered: everything posted comes first, in the order it went out, then
 the videos not posted yet in the order they already had. So a video added
 late but posted on 12 Nov moves ahead of ones posted later, and takes their
-earlier number.
+earlier number. For a month posted before this, or any time the order
+looks wrong, press **Sort by posting date** next to *Change dates* at the top
+of the month.
 
 ### Emailing the client about a video
 Open a video on the client's **Videos** tab. Two buttons appear when
