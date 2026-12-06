@@ -51,7 +51,7 @@ export interface TeamSide {
    * Apify (APIFY_TOKEN set in GitHub), or from screenshots. Null: not
    * read yet, or no profile link.
    */
-  readBy: { instagram: "apify" | "screenshot" | null; tiktok: "apify" | "screenshot" | null; lastAt: { instagram: string | null; tiktok: string | null } };
+  readBy: Record<"instagram" | "tiktok" | "facebook", "apify" | "screenshot" | null> & { lastAt: Record<"instagram" | "tiktok" | "facebook", string | null> };
 }
 
 export async function loadTeamSide(supabase: Db, clientId: string): Promise<TeamSide> {
@@ -102,7 +102,7 @@ export async function loadTeamSide(supabase: Db, clientId: string): Promise<Team
   }
 
   // The latest good profile reading per platform says how it was read.
-  const how = (platform: "instagram" | "tiktok") => {
+  const how = (platform: "instagram" | "tiktok" | "facebook") => {
     const r = rows.find((x) => x.kind === "profile" && x.platform === platform && x.status !== "failed");
     if (!r) return { by: null, at: null };
     const apify = Array.isArray(r.stats) && r.stats.some((st) => /\(Apify\)/.test(String((st as { label?: string }).label ?? "")));
@@ -110,6 +110,7 @@ export async function loadTeamSide(supabase: Db, clientId: string): Promise<Team
   };
   const ig = how("instagram");
   const tt = how("tiktok");
+  const fb = how("facebook");
 
   const run = (runs ?? [])[0] as { id: string; trigger: RunInfo["trigger"]; status: RunInfo["status"]; created_at: string; finished_at: string | null; reads: number; failures: number; note: string | null } | undefined;
   return {
@@ -133,6 +134,6 @@ export async function loadTeamSide(supabase: Db, clientId: string): Promise<Team
       : null,
     refreshReady: !!process.env.GITHUB_ACTIONS_TOKEN?.trim(),
     budget,
-    readBy: { instagram: ig.by, tiktok: tt.by, lastAt: { instagram: ig.at, tiktok: tt.at } },
+    readBy: { instagram: ig.by, tiktok: tt.by, facebook: fb.by, lastAt: { instagram: ig.at, tiktok: tt.at, facebook: fb.at } },
   };
 }

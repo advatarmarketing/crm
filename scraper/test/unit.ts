@@ -3,7 +3,7 @@ import { parseCount } from "../src/numbers.js";
 import { countsFromSummary, tiktokStats, postFromLink, postedFromKey, plausible } from "../src/platforms.js";
 import { londonMarks, cost, money } from "../src/store.js";
 import { clean } from "../src/read.js";
-import { instagramAccount, instagramPost, instagramUsername, tiktokAccount, tiktokPost, tiktokUsername } from "../src/apify.js";
+import { facebookAccount, facebookPage, facebookPost, instagramAccount, instagramPost, instagramUsername, tiktokAccount, tiktokPost, tiktokUsername } from "../src/apify.js";
 
 let fails = 0;
 const eq = (n: string, a: unknown, b: unknown) => {
@@ -121,6 +121,43 @@ eq("TikTok item: unix time and stats object", (({ postedAt, views }) => ({ poste
   let msg = "";
   await instagramAccount("instagram.com/hayaat", { since: "2026-11-01", limit: 5, extraPostUrls: [] }, refused).catch((e) => (msg = e.message));
   eq("Apify refusing the token says so", /refused the APIFY_TOKEN/.test(msg), true);
+}
+
+// ---------------------------------------------------------------- Apify: Facebook
+eq("FB page from a profile link", facebookPage("https://www.facebook.com/HayaatWelfareTrust/reels/?ref=x"), "https://www.facebook.com/HayaatWelfareTrust");
+eq("FB page from profile.php", facebookPage("facebook.com/profile.php?id=10001234567"), "https://www.facebook.com/profile.php?id=10001234567");
+eq("FB reel: views from playCount", (({ key, views, isVideo }) => ({ key, views, isVideo }))(facebookPost({ url: "https://www.facebook.com/reel/1234567890123", playCount: 623, likesCount: 20 })!), { key: "fb:1234567890123", views: 623, isVideo: true });
+eq("FB post: pfbid link, likes and comments", (({ key, likes, comments, views }) => ({ key, likes, comments, views }))(facebookPost({ url: "https://www.facebook.com/HayaatWelfareTrust/posts/pfbid02abcDEF", likes: 47, comments: 8 })!), { key: "fb:pfbid02abcDEF", likes: 47, comments: 8, views: null });
+eq("FB item with only an id", facebookPost({ id: "9876543210" })?.url, "https://www.facebook.com/reel/9876543210");
+eq("FB item with nothing to key on", facebookPost({ text: "hello" }), null);
+{
+  const fake = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const actor = String(input).split("/acts/")[1].split("/")[0];
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    let items: unknown[] = [];
+    if (actor === "apify~facebook-pages-scraper") items = [{ title: "Hayaat", followers: 2700 }];
+    if (actor === "apify~facebook-posts-scraper" && body.onlyPostsNewerThan) items = [
+      { url: "https://www.facebook.com/HayaatWelfareTrust/posts/pfbid0aaa", likes: 47, comments: 8, time: "2026-11-25T10:00:00Z" },
+      { url: "https://www.facebook.com/reel/1111111111", likes: 12, comments: 2, time: "2026-11-26T10:00:00Z" },
+      { url: "https://www.facebook.com/HayaatWelfareTrust/posts/pfbid0old", likes: 1, time: "2025-01-01T10:00:00Z" },
+    ];
+    if (actor === "apify~facebook-reels-scraper") items = [{ url: "https://www.facebook.com/reel/1111111111", playCount: 623 }, { url: "https://www.facebook.com/reel/2222222222", playCount: 283, likesCount: 9 }];
+    return new Response(JSON.stringify(items), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  process.env.APIFY_TOKEN = "test-token";
+  const fb = await facebookAccount("https://www.facebook.com/HayaatWelfareTrust", { since: "2026-11-01", limit: 60, extraPostUrls: [] }, fake);
+  eq("FB account: followers", fb.followers, 2700);
+  eq("FB account: post + reel merged, old post dropped", fb.posts.map((p) => `${p.key}=${p.views ?? "-"}/${p.likes ?? "-"}`).sort(), ["fb:1111111111=623/12", "fb:2222222222=283/9", "fb:pfbid0aaa=-/47"]);
+  const reelsOnly = (async (input: RequestInfo | URL) => {
+    const actor = String(input).split("/acts/")[1].split("/")[0];
+    if (actor === "apify~facebook-reels-scraper") return new Response(JSON.stringify([{ url: "https://www.facebook.com/reel/3333333333", playCount: 5 }]), { status: 200 });
+    return new Response("not found", { status: 404 });
+  }) as typeof fetch;
+  const part = await facebookAccount("https://www.facebook.com/HayaatWelfareTrust", { since: "2026-11-01", limit: 10, extraPostUrls: [] }, reelsOnly);
+  eq("FB account: one scraper working is enough", part.posts.length === 1 && part.followers === null, true);
+  let msg = "";
+  await facebookAccount("https://www.facebook.com/HayaatWelfareTrust", { since: "2026-11-01", limit: 10, extraPostUrls: [] }, (async () => new Response("no", { status: 404 })) as typeof fetch).catch((e) => (msg = e.message));
+  eq("FB account: all three failing is an error", /Apify answered 404/.test(msg), true);
 }
 
 console.log(fails ? `\n${fails} FAILED` : "\nALL PASS");
