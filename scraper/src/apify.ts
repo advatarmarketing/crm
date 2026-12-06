@@ -1,3 +1,4 @@
+import { postFromLink } from "./platforms.js";
 /**
  * Instagram and TikTok numbers from Apify (apify.com), instead of
  * screenshots read by Claude.
@@ -9,7 +10,8 @@
  * shares, and the profile's follower count, as data.
  *
  * Switched on by the APIFY_TOKEN secret. Which Apify scrapers are used
- * can be changed with APIFY_INSTAGRAM_ACTOR and APIFY_TIKTOK_ACTOR
+ * can be changed with APIFY_INSTAGRAM_ACTOR, APIFY_TIKTOK_ACTOR and, for
+ * Facebook, APIFY_FACEBOOK_PAGE_ACTOR / _POSTS_ACTOR / _REELS_ACTOR
  * (defaults below). Field names are read defensively: Apify's scrapers
  * have renamed fields before, so each number is taken from the first
  * of its known names that is there.
@@ -17,6 +19,9 @@
 
 export const IG_ACTOR = () => process.env.APIFY_INSTAGRAM_ACTOR?.trim() || "apify~instagram-scraper";
 export const TT_ACTOR = () => process.env.APIFY_TIKTOK_ACTOR?.trim() || "clockworks~tiktok-scraper";
+export const FB_PAGE_ACTOR = () => process.env.APIFY_FACEBOOK_PAGE_ACTOR?.trim() || "apify~facebook-pages-scraper";
+export const FB_POSTS_ACTOR = () => process.env.APIFY_FACEBOOK_POSTS_ACTOR?.trim() || "apify~facebook-posts-scraper";
+export const FB_REELS_ACTOR = () => process.env.APIFY_FACEBOOK_REELS_ACTOR?.trim() || "apify~facebook-reels-scraper";
 
 export const apifyOn = () => Boolean(process.env.APIFY_TOKEN?.trim());
 
@@ -268,4 +273,110 @@ export async function tiktokAccount(
     throw new Error(err ? `Apify couldn't read the TikTok profile: ${err}` : "Apify found nothing on that TikTok profile.");
   }
   return { followers, following, postsCount, posts };
+}
+
+// -------------------------------------------------------------- Facebook
+
+/** The page's own link, without /reels, /posts or anything after. */
+export function facebookPage(profileUrl: string): string | null {
+  try {
+    const u = new URL(profileUrl.trim().startsWith("http") ? profileUrl.trim() : `https://${profileUrl.trim()}`);
+    if (!/(^|\.)facebook\.com$/.test(u.hostname)) return null;
+    if (u.pathname.startsWith("/profile.php")) {
+      const id = u.searchParams.get("id");
+      return id ? `https://www.facebook.com/profile.php?id=${id}` : null;
+    }
+    const first = u.pathname.split("/").filter(Boolean)[0];
+    return first && !["reel", "watch", "groups", "events", "share"].includes(first) ? `https://www.facebook.com/${first}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One Facebook post or reel, whichever scraper it came from. */
+export function facebookPost(item: Record<string, unknown>): ApifyPost | null {
+  const id = str(item.postId, item.reelId, item.videoId, item.id) ?? (typeof item.id === "number" ? String(item.id) : null);
+  const links = [item.url, item.reelUrl, item.postUrl, item.topLevelUrl, item.permalink, item.facebookUrl].filter((x): x is string => typeof x === "string");
+  let found: { key: string; url: string } | null = null;
+  for (const l of links) {
+    try {
+      found = postFromLink("facebook", l, l);
+    } catch {
+      found = null;
+    }
+    if (found) break;
+  }
+  if (!found && id && /^\d{6,}$/.test(id)) found = { key: `fb:${id}`, url: `https://www.facebook.com/reel/${id}` };
+  if (!found) return null;
+  const isReel = /\/(reel|videos|watch)\//.test(found.url) || links.some((l) => /\/(reel|videos|watch)\//.test(l)) || item.isVideo === true || "playCount" in item;
+  return {
+    key: found.key,
+    url: found.url,
+    postedAt: iso(item.time ?? item.timestamp ?? item.date ?? item.publishTime ?? item.createdAt ?? item.creation_time),
+    caption: str(item.text, item.caption, item.message, item.description),
+    views: num(item.playCount, item.viewsCount, item.videoViewCount, item.views, item.video_view_count, item.playsCount, item.plays),
+    likes: num(item.likesCount, item.likes, item.reactionsCount, item.reactions, item.reactionCount),
+    comments: num(item.commentsCount, item.comments, item.commentCount),
+    shares: num(item.sharesCount, item.shares, item.shareCount),
+    saves: null,
+    isVideo: isReel,
+    thumbnail: str(item.thumbnail, item.thumbnailUrl, item.image, obj(item.media).thumbnail),
+  };
+}
+
+/**
+ * The page's followers, its posts since `since`, and its reels (which
+ * is where Facebook shows each video's views). Any one of the three can
+ * fail on its own; only all three failing is an error.
+ */
+export async function facebookAccount(
+  profileUrl: string,
+  opts: { since: string; limit: number; extraPostUrls: string[] },
+  fetcher: typeof fetch = fetch
+): Promise<ApifyAccount> {
+  const page = facebookPage(profileUrl);
+  if (!page) throw new Error("That Facebook link isn't a page.");
+  const [details, posts, reels, extra] = await Promise.allSettled([
+    runActor(FB_PAGE_ACTOR(), { startUrls: [{ url: page }] }, fetcher),
+    runActor(FB_POSTS_ACTOR(), { startUrls: [{ url: page }], resultsLimit: opts.limit, onlyPostsNewerThan: opts.since }, fetcher),
+    runActor(FB_REELS_ACTOR(), { startUrls: [{ url: `${page.replace(/\/$/, "")}/reels` }], resultsLimit: opts.limit }, fetcher),
+    opts.extraPostUrls.length
+      ? runActor(FB_POSTS_ACTOR(), { startUrls: opts.extraPostUrls.map((url) => ({ url })), resultsLimit: opts.extraPostUrls.length }, fetcher)
+      : Promise.resolve([] as Record<string, unknown>[]),
+  ]);
+  const ok = (r: PromiseSettledResult<Record<string, unknown>[]>) => (r.status === "fulfilled" ? r.value : []);
+  if ([details, posts, reels].every((r) => r.status === "rejected")) {
+    throw (details as PromiseRejectedResult).reason instanceof Error ? (details as PromiseRejectedResult).reason : new Error("Apify couldn't read the Facebook page.");
+  }
+  const d = ok(details)[0] ?? {};
+  const byKey = new Map<string, ApifyPost>();
+  for (const item of [...ok(posts), ...ok(reels), ...ok(extra)]) {
+    const p = facebookPost(item);
+    if (!p) continue;
+    if (p.postedAt && p.postedAt.slice(0, 10) < opts.since && !opts.extraPostUrls.some((u) => u.includes(p.key.slice(3)))) continue;
+    const had = byKey.get(p.key);
+    // The same video from the posts and the reels scrapers: keep every number either gave.
+    byKey.set(
+      p.key,
+      had
+        ? {
+            ...had,
+            postedAt: had.postedAt ?? p.postedAt,
+            caption: had.caption ?? p.caption,
+            views: had.views ?? p.views,
+            likes: had.likes ?? p.likes,
+            comments: had.comments ?? p.comments,
+            shares: had.shares ?? p.shares,
+            isVideo: had.isVideo || p.isVideo,
+            thumbnail: had.thumbnail ?? p.thumbnail,
+          }
+        : p
+    );
+  }
+  return {
+    followers: num(d.followers, d.followersCount, d.followerCount, obj(d.pageInfo).followers),
+    following: num(d.followings, d.followingCount),
+    postsCount: null,
+    posts: Array.from(byKey.values()),
+  };
 }

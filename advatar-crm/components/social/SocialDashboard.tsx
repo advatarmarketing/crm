@@ -267,13 +267,13 @@ export function SocialDashboard({
         <>
           <AccountsSetup clientId={clientId} chosen={data.chosen} urls={data.urls} baselines={data.baselines} />
           <RefreshNow clientId={clientId} run={side!.lastRun} ready={side!.refreshReady} />
-          {(side!.readBy.instagram || side!.readBy.tiktok) && (
+          {(side!.readBy.instagram || side!.readBy.tiktok || side!.readBy.facebook) && (
             <div className="sh-readby" role="status">
-              {(["instagram", "tiktok"] as const)
+              {(["instagram", "tiktok", "facebook"] as const)
                 .filter((p) => side!.readBy[p])
                 .map((p) => (
                   <span key={p} className={side!.readBy[p] === "apify" ? "sh-readby-item is-apify" : "sh-readby-item"}>
-                    <strong>{p === "instagram" ? "Instagram" : "TikTok"}:</strong>{" "}
+                    <strong>{p === "instagram" ? "Instagram" : p === "tiktok" ? "TikTok" : "Facebook"}:</strong>{" "}
                     {side!.readBy[p] === "apify" ? "✓ read by Apify (exact views)" : "read from screenshots. Apify isn’t set up yet"}
                     {side!.readBy.lastAt[p] ? ` · ${new Date(side!.readBy.lastAt[p]!).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}
                   </span>

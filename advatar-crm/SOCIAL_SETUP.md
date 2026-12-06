@@ -2,14 +2,16 @@
 
 Every day at **5pm UK time** a scraper reads each client's public profiles:
 
-- **Instagram and TikTok: through Apify** (apify.com). Apify returns the
-  follower count and every post since you started posting for the client
-  (the first time), then every post from the last 45 days each day, with
-  exact **views, likes, comments and shares**. Older video links are
-  refreshed weekly. Nobody uploads screenshots.
-- **YouTube, Facebook, LinkedIn and X:** the scraper opens the profile
-  logged out and takes a screenshot, and Claude Haiku reads the numbers off
-  it, then does the same for the latest few posts.
+- **Instagram, TikTok and Facebook: through Apify** (apify.com). Apify
+  returns the follower count and every post since you started posting for
+  the client (the first time), then every post from the last 45 days each
+  day, with **views, likes, comments and shares** (Facebook views from its
+  reels). Older video links are refreshed weekly. Nobody uploads
+  screenshots.
+- **YouTube, LinkedIn and X** (and any of the three above if Apify fails
+  that day): the scraper opens the profile logged out and takes a
+  screenshot, and Claude Haiku reads the numbers off it, then does the same
+  for the latest few posts.
 
 Every reading is saved with its date, so the Content Hub can show 7 days,
 30 days, 90 days and "Since we started", and each video's "Where it's
@@ -40,10 +42,14 @@ same Supabase database.
 
 You no longer need `SCRAPECREATORS_API_KEY` or any Meta/TikTok codes.
 
-## Setting up Apify (Instagram and TikTok numbers), step by step
+## Setting up Apify (Instagram, TikTok and Facebook numbers), step by step
 
-Apify reads every Instagram and TikTok post with its exact views, likes,
-comments and shares, so nobody types or screenshots numbers.
+Apify reads every Instagram and TikTok post, and every Facebook post and
+reel, with its views, likes, comments and shares, so nobody types or
+screenshots numbers. On Facebook, views come from the page's **Reels**
+tab (the numbers you see on each reel there). If Apify fails one day, the
+scraper reads that platform from a screenshot instead, so the day isn't
+lost.
 
 **1. Make an Apify account.** Go to apify.com → **Sign up** (Google sign-in
 is fine). Apify gives a little free credit each month; with several clients
@@ -65,17 +71,19 @@ repository → **Settings** → **Secrets and variables** → **Actions** →
 
 **5. Check each client's profile links.** In the CRM: the client →
 **Performance** → *Accounts we manage*. Paste their Instagram link (e.g.
-instagram.com/hayaat_welfare_trust) and TikTok link (e.g.
-tiktok.com/@hayaat_welfare_trust), and the date you started → **Save**.
+instagram.com/hayaat_welfare_trust), TikTok link (e.g.
+tiktok.com/@hayaat_welfare_trust) and Facebook page link (e.g.
+facebook.com/HayaatWelfareTrust), and the date you started → **Save**.
 
 **6. Run it once now.** Same place → **Refresh now**. After about 5 to 10
 minutes (Apify reads every post since you started the first time) the
-labels next to *Refresh now* say **Instagram: ✓ read by Apify** and
-**TikTok: ✓ read by Apify**. Before the token is added they say "read from
+labels next to *Refresh now* say **Instagram: ✓ read by Apify**,
+**TikTok: ✓ read by Apify** and **Facebook: ✓ read by Apify**. Before the token is added they say "read from
 screenshots".
 
 **7. Link each video to its post.** On each video → *Where it's posted* →
-paste the Instagram or TikTok link. Its views, likes, comments and shares
+paste the Instagram, TikTok or Facebook link (for Facebook, the reel's
+link, e.g. facebook.com/reel/123…). Its views, likes, comments and shares
 then fill in by themselves at each daily read (or after **Refresh now**).
 
 From then on it runs by itself every evening (5pm, or as soon after as
@@ -90,7 +98,9 @@ limit in Apify.
 ### Apify costs
 
 Apify charges per result (each post or profile it returns). The scrapers
-used are `apify/instagram-scraper` and `clockworks/tiktok-scraper`; check
+used are `apify/instagram-scraper`, `clockworks/tiktok-scraper` and, for
+Facebook, `apify/facebook-pages-scraper`, `apify/facebook-posts-scraper`
+and `apify/facebook-reels-scraper`; check
 their current price per 1,000 results on apify.com. As a guide, a client
 posting every other day is about 15 posts a month per platform, read
 daily for 45 days: roughly 700 to 1,000 results a month per platform, plus
@@ -98,8 +108,9 @@ a one-off read of everything since you started. Set a monthly spending
 limit in Apify (Settings → Usage & billing) so it can never run away.
 
 To use different Apify scrapers, add GitHub *variables* (not secrets)
-named `APIFY_INSTAGRAM_ACTOR` and `APIFY_TIKTOK_ACTOR`, e.g.
-`apify~instagram-scraper`.
+named `APIFY_INSTAGRAM_ACTOR`, `APIFY_TIKTOK_ACTOR`,
+`APIFY_FACEBOOK_PAGE_ACTOR`, `APIFY_FACEBOOK_POSTS_ACTOR` or
+`APIFY_FACEBOOK_REELS_ACTOR`, e.g. `apify~instagram-scraper`.
 
 ### How Instagram is read without Apify (no APIFY_TOKEN)
 

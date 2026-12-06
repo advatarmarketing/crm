@@ -7,7 +7,7 @@ import { LABEL, PLATFORMS, POSTS_READY, PROFILE_READY, countsFromSummary, embedP
 import { parseCount } from "./numbers.js";
 import { clean, pick, readScreenshot, type Clean } from "./read.js";
 import { cost, db, londonMarks, money, monthSpend, settings, type Settings } from "./store.js";
-import { apifyOn, instagramAccount, tiktokAccount, type ApifyAccount, type ApifyPost } from "./apify.js";
+import { apifyOn, facebookAccount, instagramAccount, tiktokAccount, type ApifyAccount, type ApifyPost } from "./apify.js";
 
 /**
  * The social stats scraper. Run by GitHub Actions (.github/workflows/
@@ -17,7 +17,7 @@ import { apifyOn, instagramAccount, tiktokAccount, type ApifyAccount, type Apify
  *     both summer and winter time;
  *   - when someone presses Refresh now on a client (CLIENT_ID, RUN_ID).
  *
- * Instagram and TikTok (when APIFY_TOKEN is set): Apify returns the
+ * Instagram, TikTok and Facebook (when APIFY_TOKEN is set): Apify returns the
  * profile's followers and every post since we started, with exact
  * views, likes, comments and shares (src/apify.ts).
  *
@@ -52,7 +52,8 @@ interface ClientRow {
 }
 
 /** Read through Apify rather than a screenshot. */
-const viaApify = (p: Platform): p is "instagram" | "tiktok" => apifyOn() && (p === "instagram" || p === "tiktok");
+type ApifyPlatform = "instagram" | "tiktok" | "facebook";
+const viaApify = (p: Platform): p is ApifyPlatform => apifyOn() && (p === "instagram" || p === "tiktok" || p === "facebook");
 
 const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -62,7 +63,7 @@ async function main() {
   const givenRun = process.env.RUN_ID?.trim() || null;
   const sb = db();
   if (!process.env.ANTHROPIC_API_KEY?.trim() && !apifyOn()) throw new Error("ANTHROPIC_API_KEY (and APIFY_TOKEN for Instagram and TikTok) must be set (GitHub → Settings → Secrets and variables → Actions).");
-  log(apifyOn() ? "Instagram and TikTok: read through Apify." : "Instagram and TikTok: no APIFY_TOKEN, so read from screenshots.");
+  log(apifyOn() ? "Instagram, TikTok and Facebook: read through Apify." : "Instagram, TikTok and Facebook: no APIFY_TOKEN, so read from screenshots.");
 
   if (instagramLoggedIn()) log("Instagram: using the saved login.");
   const k = londonMarks();
@@ -168,11 +169,19 @@ async function doClient(ctx: Ctx, context: BrowserContext, c: ClientRow) {
   try {
     for (const t of targets(c)) {
       if (ctx.stopped) break;
-      const read = viaApify(t.platform)
-        ? doApify(ctx, context, c, t.platform as "instagram" | "tiktok", t.url)
-        : process.env.ANTHROPIC_API_KEY?.trim()
+      const screenshots = () =>
+        process.env.ANTHROPIC_API_KEY?.trim()
           ? doPlatform(ctx, context, page, c, t.platform, t.url)
           : Promise.reject(new Error("Reading this platform needs ANTHROPIC_API_KEY."));
+      const read = viaApify(t.platform)
+        ? doApify(ctx, context, c, t.platform as ApifyPlatform, t.url).catch((e) => {
+            // Apify down, out of credit or a scraper renamed: today's
+            // numbers from a screenshot instead, so the day isn't lost.
+            if (/refused the APIFY_TOKEN/.test(e instanceof Error ? e.message : "") || !process.env.ANTHROPIC_API_KEY?.trim()) throw e;
+            log(`  ${LABEL[t.platform]}: Apify failed (${e instanceof Error ? e.message.slice(0, 160) : e}); reading a screenshot instead`);
+            return screenshots();
+          })
+        : screenshots();
       await read.catch(async (e) => {
         ctx.failures++;
         const problem = e instanceof Error ? e.message.slice(0, 300) : "Something went wrong.";
@@ -724,7 +733,7 @@ async function startedOn(ctx: Ctx, c: ClientRow, platform: Platform): Promise<st
  * (every day after; older posts' numbers barely move), plus any older
  * video links due a refresh.
  */
-async function doApify(ctx: Ctx, cx: BrowserContext, c: ClientRow, platform: "instagram" | "tiktok", url: string) {
+async function doApify(ctx: Ctx, cx: BrowserContext, c: ClientRow, platform: ApifyPlatform, url: string) {
   const start = await startedOn(ctx, c, platform);
   const { count } = await ctx.sb.from("social_posts").select("id", { count: "exact", head: true }).eq("client_id", c.id).eq("platform", platform);
   const backfill = (count ?? 0) < 5;
@@ -734,7 +743,8 @@ async function doApify(ctx: Ctx, cx: BrowserContext, c: ClientRow, platform: "in
   log(`  ${LABEL[platform]}: asking Apify for posts since ${since}${linked.length ? ` and ${linked.length} older video link(s)` : ""}`);
 
   const opts = { since, limit: backfill ? APIFY_BACKFILL_LIMIT : APIFY_RECENT_LIMIT, extraPostUrls: linked.map((l) => l.url) };
-  const acc: ApifyAccount = platform === "instagram" ? await instagramAccount(url, opts) : await tiktokAccount(url, opts);
+  const acc: ApifyAccount =
+    platform === "instagram" ? await instagramAccount(url, opts) : platform === "tiktok" ? await tiktokAccount(url, opts) : await facebookAccount(url, opts);
   ctx.reads++;
 
   // ---------------------------------------------------------- the profile

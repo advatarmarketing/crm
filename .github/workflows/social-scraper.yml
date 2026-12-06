@@ -6,8 +6,9 @@
 # client.
 #
 # Needs repository secrets (Settings → Secrets and variables → Actions):
-# SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, APIFY_TOKEN (Instagram and
-# TikTok numbers) and ANTHROPIC_API_KEY (the other platforms).
+# SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, APIFY_TOKEN (Instagram,
+# TikTok and Facebook numbers) and ANTHROPIC_API_KEY (the other platforms,
+# and a fallback when Apify fails).
 # Optional: INSTAGRAM_SESSIONID, only used without APIFY_TOKEN (see
 # advatar-crm/SOCIAL_SETUP.md).
 name: Social stats scraper
@@ -62,6 +63,9 @@ jobs:
           # Optional: other Apify scrapers than the defaults.
           APIFY_INSTAGRAM_ACTOR: ${{ vars.APIFY_INSTAGRAM_ACTOR }}
           APIFY_TIKTOK_ACTOR: ${{ vars.APIFY_TIKTOK_ACTOR }}
+          APIFY_FACEBOOK_PAGE_ACTOR: ${{ vars.APIFY_FACEBOOK_PAGE_ACTOR }}
+          APIFY_FACEBOOK_POSTS_ACTOR: ${{ vars.APIFY_FACEBOOK_POSTS_ACTOR }}
+          APIFY_FACEBOOK_REELS_ACTOR: ${{ vars.APIFY_FACEBOOK_REELS_ACTOR }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           # Optional: an Instagram login (the browser's "sessionid" cookie).
