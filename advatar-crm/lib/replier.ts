@@ -4,7 +4,7 @@
  */
 
 export type ReplyingAs = "sales" | "videographer" | "operations" | "ceo";
-export type Channel = "whatsapp" | "instagram" | "email" | "text";
+export type Channel = "whatsapp" | "instagram" | "email" | "text" | "app";
 
 export const REPLYING_AS: { id: ReplyingAs; label: string }[] = [
   { id: "sales", label: "Sales" },
@@ -18,6 +18,7 @@ export const CHANNELS: { id: Channel; label: string }[] = [
   { id: "instagram", label: "Instagram DM" },
   { id: "email", label: "Email" },
   { id: "text", label: "Text message" },
+  { id: "app", label: "The app's chat" },
 ];
 
 export interface Reply {
@@ -26,8 +27,16 @@ export interface Reply {
   why: string;
 }
 
+/** Something the client asked for that their package or agreement doesn't include, or that isn't recorded as included. */
+export interface NotIncluded {
+  request: string;
+  why: string;
+}
+
 export interface ReplierResult {
   understanding: string;
+  /** Checked against the client's package, agreement and the team's notes (older runs have none). */
+  not_included?: NotIncluded[];
   needs_ceo: boolean;
   ceo_reason: string | null;
   note_to_ceo: string | null;
@@ -75,3 +84,13 @@ export const RUN_COLUMNS =
 
 export const MAX_MESSAGE = 8000;
 export const MAX_EXTRA = 2000;
+
+/** Who the signed-in person replies as, from their role. */
+export function replyingAsFor(role: string | null | undefined): ReplyingAs {
+  if (role === "ceo") return "ceo";
+  if (role === "operations_manager") return "operations";
+  if (role === "videographer") return "videographer";
+  return "sales";
+}
+
+export const MAX_REPLY_NOTES = 4000;

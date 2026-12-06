@@ -1,5 +1,6 @@
 "use client";
 
+import { NotIncludedBox, ReplyNotes } from "./ReplyChecks";
 import { useMemo, useState, useTransition } from "react";
 import {
   addExampleAction,
@@ -141,6 +142,7 @@ export function ProfessionalReplier({
             </select>
           </label>
         </div>
+        {clientId && <ReplyNotes clientId={clientId} />}
         <label className="pr-msg">
           <span className="vm-label">The client&rsquo;s message</span>
           <textarea
@@ -253,6 +255,8 @@ function Result({ run, isCeo, mine, clientName, onChange }: { run: ReplierRun; i
       <p className="pr-understanding">
         <span>What they&rsquo;re asking</span> {r.understanding}
       </p>
+
+      <NotIncludedBox items={r.not_included} />
 
       {r.needs_ceo && (
         <div className="pr-ceo" role="status">

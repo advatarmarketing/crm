@@ -6,6 +6,7 @@ import { ensureThreadForClient } from "@/lib/messaging/actions";
 import { MessageBubbleList, type ChatMessage } from "@/components/messaging/MessageBubbleList";
 import { MessageComposer } from "@/components/messaging/MessageComposer";
 import { MarkThreadRead } from "@/components/messaging/MarkThreadRead";
+import { ChatReplySuggestions } from "@/components/replier/ChatReplySuggestions";
 
 export interface ChatThreadSeed {
   clientId: string;
@@ -55,11 +56,15 @@ export function ChatShell({
   currentUserId,
   canCreateThreads,
   initialThreads,
+  canSuggest = false,
 }: {
   currentUserId: string;
   canCreateThreads: boolean;
   initialThreads: ChatThreadSeed[];
+  /** Suggested replies beside the chat: whoever can use the Professional Replier. */
+  canSuggest?: boolean;
 }) {
+  const [prefill, setPrefill] = useState<{ text: string; n: number } | null>(null);
   const [threads, setThreads] = useState(initialThreads);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(initialThreads[0]?.clientId ?? null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -355,7 +360,17 @@ export function ChatShell({
               )}
             </div>
             <div style={{ padding: "0 24px 20px" }}>
+              {canSuggest && selected.threadId && (
+                <ChatReplySuggestions
+                  clientId={selected.clientId}
+                  clientName={selected.clientName}
+                  hasNewFromClient={messages.length > 0 && messages[messages.length - 1].sender_role === "client"}
+                  onUse={(text) => setPrefill((p) => ({ text, n: (p?.n ?? 0) + 1 }))}
+                />
+              )}
               <MessageComposer
+                key={selected.clientId}
+                prefill={prefill}
                 threadId={selected.threadId}
                 onBeforeSend={handleBeforeSend}
                 disabled={!selected.threadId && !canCreateThreads}

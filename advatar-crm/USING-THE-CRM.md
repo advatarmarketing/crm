@@ -343,6 +343,35 @@ It knows the client's package, this month, the next videos and when they're plan
 
 The replies follow both from then on. The cost of each use is on **Finance**, under *Professional Replier*.
 
+### It checks what the client pays for
+Before writing anything, the replier checks the request against what the
+client actually pays for:
+- their **package** (Package tab): what is and isn't included, spelled out
+  (e.g. "Approving videos before they're posted: NOT INCLUDED");
+- the **service they signed up for** and the **agreement they accepted**
+  (from their proposal);
+- **Notes for replies**: key facts you write for that client, which override
+  everything else. One per line, e.g. "Not paying for approval before
+  posting: we quality-check and post everything ourselves. Approval is a
+  paid extra and the contract says it isn't included." Add them on the
+  replier (choose the client) or in the chat panel below.
+
+Anything the client asks for that isn't included shows in a red **Check
+before replying: not in their package** box above the replies, and the
+replies don't agree to it: they explain what's included and offer it as an
+extra. If a client has no package set, nothing is assumed to be included,
+so set each client's package on their Package tab.
+
+### Suggested replies in the client chat
+In **Messages → Clients**, open a client's conversation and press
+**✦ Suggested replies** above the message box (a dot means the client has
+written since you last replied). **Suggest replies** answers their latest
+messages as you, in your role, with the same checks. **Use this** puts a
+reply in the message box: edit it, then press **Send**, or ignore them and
+write your own. Nothing is ever sent automatically. Available to the CEO and
+anyone the CEO gives the Professional Replier (Team access). Needs database
+update 0067.
+
 ## Team walkthroughs (sales and videography)
 
 The first time someone on the sales team (a "staff" login) or the videography team signs in, they see:

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sendMessage } from "@/lib/messaging/actions";
 
 /**
@@ -18,7 +18,10 @@ export function MessageComposer({
   onBeforeSend,
   disabled = false,
   disabledMessage,
+  prefill,
 }: {
+  /** Text to put in the box (a suggested reply), replacing what's there. A new `n` puts it in again. */
+  prefill?: { text: string; n: number } | null;
   /** Null when no thread exists yet for this client. */
   threadId: string | null;
   /**
@@ -35,6 +38,16 @@ export function MessageComposer({
   const [value, setValue] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!prefill) return;
+    setValue(prefill.text);
+    // Into view and ready to edit.
+    window.setTimeout(() => {
+      box.current?.focus();
+      box.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
+  }, [prefill]);
 
   if (disabled) {
     return (
@@ -85,6 +98,7 @@ export function MessageComposer({
         style={{ display: "flex", gap: 8, alignItems: "flex-end" }}
       >
         <textarea
+          ref={box}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
@@ -94,7 +108,7 @@ export function MessageComposer({
             }
           }}
           placeholder="Write a message…"
-          rows={2}
+          rows={prefill && value === prefill.text ? Math.min(8, Math.max(3, value.split("\n").length + 1)) : 2}
           style={{
             flex: 1,
             resize: "none",
