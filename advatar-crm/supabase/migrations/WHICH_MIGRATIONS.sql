@@ -179,6 +179,10 @@ from (
     (
       '0066', 'A thumbnail on each video',
       case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'content_videos' and column_name = 'thumbnail_path') then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0067', 'Replies that respect what each client pays for (notes for replies, in-app chat)',
+      case when to_regclass('public.client_reply_notes') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

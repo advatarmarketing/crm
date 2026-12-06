@@ -5,7 +5,8 @@ import { z } from "zod";
 import { aiSettings, costOf, logAiCall } from "@/lib/ai-usage";
 import { MEETING_KEY_ENV } from "@/lib/onboarding/meeting";
 import { loadClientWork } from "@/lib/client-work";
-import { describePackage, packageFromRow } from "@/lib/packages";
+import { REVISION_LABELS, describePackage, describePosting, packageFromRow, type PackageSettings } from "@/lib/packages";
+import { loadClientService } from "@/lib/proposals/service";
 import { addDays, todayKey } from "@/lib/videos";
 import { CHANNELS, REPLYING_AS, type Channel, type Playbook, type ReplierExample, type ReplierResult, type ReplyingAs } from "@/lib/replier";
 
@@ -39,6 +40,14 @@ const Output = z.object({
     )
     .describe("Exactly three replies, the best first."),
   check_first: z.array(z.string()).describe("Things the person should check or fill in before sending, e.g. a date in [square brackets]. Empty if none."),
+  not_included: z
+    .array(
+      z.object({
+        request: z.string().describe("What the client asked for, in a few words, e.g. 'Approving videos before they're posted'."),
+        why: z.string().describe("Why it isn't covered, citing the package, the agreement or the team's notes, e.g. 'Their package is \"We post for them\": no approval step. The agreement says approval isn't included.'"),
+      })
+    )
+    .describe("Everything the client asked for that their package, agreement or the team's notes say isn't included, or that isn't recorded anywhere as included. Empty if everything they asked for is clearly covered."),
 });
 
 const lines = (s: string) =>
@@ -63,6 +72,12 @@ What a great reply does:
 - It moves things forward with one clear next step, and never leaves the client wondering what happens next.
 - It only states facts that are in the CRM information or the playbook below. If a fact the reply needs is not there (a date, a price, a name), the reply either says the team will confirm it, or leaves a short placeholder in [square brackets] that is listed under check_first. Never invent dates, prices, numbers, results or promises.
 - Planned dates in the CRM information are Advatar's internal plan. Use them to give a sensible answer ("we're planning to film the week of 8 December"), but don't present one as confirmed unless it says it is.
+
+Check what they pay for before anything else. The CRM information lists the client's package (what is and isn't included), the service they signed up for, their agreement, and notes from the team about this client. The team's notes override everything else. Before writing, check every request in the message against them:
+- If something they ask for isn't included, or the CRM doesn't record it as included, list it under not_included and never agree to it. "Sure, we'll do that from now on" to something they haven't paid for is the worst possible reply.
+- Instead the replies clarify, politely and without making them feel told off: say what their package does include (for example "we quality-check every video and post it for you"), that the thing they asked for isn't part of their current package, and that it can be added as an extra if they'd like (the team will confirm the details). Don't quote a price unless the CRM gives one.
+- If the package isn't set in the CRM, nothing is known to be included: don't agree to any change to how the work is done; say the team will confirm.
+- Adding paid work is usually on the needs-the-CEO list; follow it.
 
 Processes come first. Many messages can't just be answered with "sure, I'll get that done": they need the CEO to decide first. If the message touches anything on the needs-the-CEO list, or would commit Advatar to anything that isn't already agreed, set needs_ceo to true. Then every reply must be a holding reply: thank them, show the request has been heard and is being taken seriously, and say when they'll hear back (for example "today" or "shortly"), without agreeing to, refusing, pricing or promising anything. Write note_to_ceo so the CEO can decide in seconds. When in doubt, set needs_ceo to true: a short wait is better than a promise the business has to break.
 
@@ -91,7 +106,27 @@ const CHANNEL_NOTE: Record<Channel, string> = {
   instagram: "Instagram DM: short and friendly, like WhatsApp.",
   email: "Email: a greeting, a short body and a sign-off with the sender's first name. Still concise.",
   text: "Text message: very short, no emoji.",
+  app: "The chat in the client's Advatar app: short and conversational like WhatsApp, at most one emoji.",
 };
+
+/** What the package does and doesn't include, spelled out so nothing is assumed. */
+function included(p: PackageSettings): string {
+  const review =
+    p.revisions === "none"
+      ? "Approving videos before they're posted: NOT INCLUDED. Advatar quality-checks every video and posts it for them; the client doesn't approve videos first. Approval before posting is a paid extra."
+      : p.revisions === "approve"
+        ? "Approving videos before they're posted: included (they approve or not), but asking for changes is NOT included."
+        : `Approving videos and asking for changes: included${p.revision_rounds ? `, up to ${p.revision_rounds} round${p.revision_rounds === 1 ? "" : "s"} of changes per video (more is NOT included)` : ""}.`;
+  return [
+    `Package: ${describePackage(p)} (${REVISION_LABELS[p.revisions].title})`,
+    "What's included and what isn't:",
+    `- Posting: ${describePosting(p)}.`,
+    `- ${review}`,
+    `- Thumbnails: ${p.thumbnails ? "included" : "NOT INCLUDED"}.`,
+    `- Graphics and posters: ${p.graphics ? "included" : "NOT INCLUDED"}.`,
+    "- Anything not listed here isn't included unless the agreement or the team's notes say so.",
+  ].join("\n");
+}
 
 /** What the CRM knows that helps answer: who the client is, their package, this month, what's coming up. */
 export async function clientContext(supabase: Db, clientId: string | null): Promise<{ name: string | null; text: string }> {
@@ -108,13 +143,36 @@ export async function clientContext(supabase: Db, clientId: string | null): Prom
   const out: string[] = [`Client: ${c.name ?? "Unnamed"}`];
   if (c.stage) out.push(`Stage: ${c.stage}`);
   if (c.service) out.push(`Service: ${c.service}`);
+  let packageKnown = false;
   if (pkg.data) {
     try {
-      out.push(`Package: ${describePackage(packageFromRow(pkg.data))}`);
+      out.push(included(packageFromRow(pkg.data)));
+      packageKnown = true;
     } catch {
       // A package that doesn't parse is left out rather than guessed.
     }
   }
+  if (!packageKnown) {
+    out.push("Package: NOT SET in the CRM, so nothing is known to be included. Don't agree to any service or change to how the work is done; say the team will confirm.");
+  }
+
+  // What they signed up for, and the agreement they accepted.
+  try {
+    const service = await loadClientService(clientId);
+    if (service) {
+      const items = service.totals.slides.flatMap((sl) => sl.lines.map((l) => `- ${l.label} (${l.sum})${l.extra ? " [extra they chose]" : ""}`));
+      out.push(`Service they signed up for: ${service.packageName}, ${service.monthly} a month. ${service.planText}\nWhat it covers:\n${items.join("\n")}`);
+      const agreement = service.agreement.length > 6000 ? `${service.agreement.slice(0, 6000)}\n[…the rest of the agreement is cut here]` : service.agreement;
+      out.push(`<agreement_they_accepted>\n${agreement}\n</agreement_they_accepted>`);
+    }
+  } catch {
+    // No proposal behind this client: the package above is what's known.
+  }
+
+  // The team's notes: they override everything else.
+  const { data: notes } = await supabase.from("client_reply_notes").select("notes").eq("client_id", clientId).maybeSingle();
+  const teamNotes = (notes as { notes: string } | null)?.notes?.trim();
+  if (teamNotes) out.push(`<team_notes_about_this_client>\nThese override anything else here.\n${teamNotes}\n</team_notes_about_this_client>`);
   if (c.posting_started_on) out.push(`Posting with Advatar since: ${c.posting_started_on}`);
   for (const cy of (cycle.data ?? []) as { number: number; starts_on: string; ends_on: string }[]) out.push(`Month ${cy.number}: ${cy.starts_on} to ${cy.ends_on}`);
 
@@ -202,6 +260,10 @@ Write the three replies to this message.`;
         note_to_ceo: out.needs_ceo ? out.note_to_ceo?.trim() || null : null,
         replies,
         check_first: out.check_first.map((x) => x.trim()).filter(Boolean).slice(0, 6),
+        not_included: out.not_included
+          .map((x) => ({ request: x.request.trim().slice(0, 200), why: x.why.trim().slice(0, 400) }))
+          .filter((x) => x.request)
+          .slice(0, 6),
       },
     };
   } catch (error) {

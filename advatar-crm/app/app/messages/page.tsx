@@ -155,9 +155,13 @@ export default async function MessagesPage({ searchParams }: { searchParams?: { 
   const clientUnread = seeds.reduce((sum, s) => sum + s.unreadCount, 0);
 
   const isVideographer = profile.role === "videographer";
+  // Suggested replies in the client chat: the CEO and anyone the CEO
+  // has given the Professional Replier (0056), with the key set.
+  const { data: replierAllowed } = await supabase.rpc("can_use_replier" as never);
+  const canSuggest = Boolean(replierAllowed) && replierOn();
 
   const clientConversations = (
-    <ChatShell currentUserId={user.id} canCreateThreads={canCreateThreads} initialThreads={seeds} />
+    <ChatShell currentUserId={user.id} canCreateThreads={canCreateThreads} initialThreads={seeds} canSuggest={canSuggest} />
   );
   const internalClientThreads = (
     <ClientThreadPicker clients={pickableClients} currentUserId={user.id} nameById={nameById} />

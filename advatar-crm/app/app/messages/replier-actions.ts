@@ -3,7 +3,20 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { clientContext, writeReplies } from "@/lib/replier-server";
-import { CHANNELS, MAX_EXTRA, MAX_MESSAGE, REPLYING_AS, RUN_COLUMNS, type Channel, type Playbook, type ReplierExample, type ReplierRun, type ReplyingAs } from "@/lib/replier";
+import {
+  CHANNELS,
+  MAX_EXTRA,
+  MAX_MESSAGE,
+  MAX_REPLY_NOTES,
+  REPLYING_AS,
+  RUN_COLUMNS,
+  replyingAsFor,
+  type Channel,
+  type Playbook,
+  type ReplierExample,
+  type ReplierRun,
+  type ReplyingAs,
+} from "@/lib/replier";
 
 /**
  * Professional Replier (0056). Row level security decides everything:
@@ -39,6 +52,17 @@ export async function generateRepliesAction(input: {
   if (extra && extra.length > MAX_EXTRA) return { error: "The note for the replier is too long." };
   if (!REPLYING_AS.some((r) => r.id === input.replyingAs) || !CHANNELS.some((c) => c.id === input.channel)) return { error: "Choose who is replying and where." };
 
+  return runReplier(supabase, user.id, { ...input, message, extra });
+}
+
+/** The shared part: access, playbook, what the CRM knows, the call, the saved run. */
+async function runReplier(
+  supabase: ReturnType<typeof createClient>,
+  userId: string,
+  input: { message: string; clientId: string | null; replyingAs: ReplyingAs; channel: Channel; extra: string | null }
+): Promise<{ error: string | null; run?: ReplierRun }> {
+  const { message, extra } = input;
+  const user = { id: userId };
   const { data: allowed, error: accessError } = await supabase.rpc("can_use_replier");
   if (accessError) return { error: notRun(accessError.message) ? NOT_RUN : accessError.message };
   if (!allowed) return { error: "The CEO hasn’t given you the Professional Replier." };
@@ -147,5 +171,61 @@ export async function deleteExampleAction(id: string): Promise<{ error: string |
   const { data, error } = await supabase.from("replier_examples").delete().eq("id", id).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Only the CEO can remove examples." };
+  return { error: null };
+}
+
+/**
+ * Suggested replies inside the app's chat with a client: the client's
+ * latest messages (everything since the team last wrote), answered as
+ * the signed-in person in their role. Nothing is sent: the person
+ * picks one, edits it in the message box, and sends it themselves.
+ */
+export async function chatRepliesAction(clientId: string, note: string): Promise<{ error: string | null; run?: ReplierRun; answering?: string }> {
+  const { supabase, user } = await signedIn();
+  if (!user) return { error: "Not signed in." };
+  const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  const role = (me as { role?: string } | null)?.role;
+  if (!role || role === "client") return { error: "Only the team can use suggested replies." };
+
+  const { data: thread } = await supabase.from("message_threads").select("id").eq("client_id", clientId).maybeSingle();
+  const threadId = (thread as { id: string } | null)?.id;
+  if (!threadId) return { error: "There’s no conversation with this client yet." };
+  const { data: msgs } = await supabase.from("messages").select("body, sender_role, created_at").eq("thread_id", threadId).order("created_at", { ascending: false }).limit(20);
+  const rows = (msgs ?? []) as { body: string; sender_role: string | null; created_at: string }[];
+  const latest: string[] = [];
+  for (const m of rows) {
+    if (m.sender_role !== "client") break;
+    latest.unshift(m.body.trim());
+  }
+  if (latest.length === 0) return { error: "Nothing new from the client to answer: the last message is the team’s." };
+  const message = latest.slice(-6).join("\n\n").slice(0, MAX_MESSAGE);
+  const extra = note.trim().slice(0, MAX_EXTRA) || null;
+
+  const res = await runReplier(supabase, user.id, { message, clientId, replyingAs: replyingAsFor(role), channel: "app", extra });
+  return { ...res, answering: message };
+}
+
+export async function loadReplyNotesAction(clientId: string): Promise<{ error: string | null; notes: string; updatedAt: string | null }> {
+  const { supabase, user } = await signedIn();
+  if (!user) return { error: "Not signed in.", notes: "", updatedAt: null };
+  const { data, error } = await supabase.from("client_reply_notes").select("notes, updated_at").eq("client_id", clientId).maybeSingle();
+  if (error) return { error: /client_reply_notes/.test(error.message) ? "Notes for replies start once database update 0067 has been run." : error.message, notes: "", updatedAt: null };
+  const row = data as { notes: string; updated_at: string } | null;
+  return { error: null, notes: row?.notes ?? "", updatedAt: row?.updated_at ?? null };
+}
+
+export async function saveReplyNotesAction(clientId: string, notes: string): Promise<{ error: string | null }> {
+  const { supabase, user } = await signedIn();
+  if (!user) return { error: "Not signed in." };
+  const text = notes.replace(/\r/g, "").trim().slice(0, MAX_REPLY_NOTES);
+  const { data, error } = await supabase
+    .from("client_reply_notes")
+    .upsert({ client_id: clientId, notes: text, updated_by: user.id, updated_at: new Date().toISOString() } as never)
+    .select("client_id");
+  if (error) {
+    if (/client_reply_notes/.test(error.message) && !/row-level/i.test(error.message)) return { error: "Notes for replies start once database update 0067 has been run." };
+    return { error: /row-level security/i.test(error.message) ? "Only the CEO, operations and staff on this client can change these notes." : error.message };
+  }
+  if (!data?.length) return { error: "Only the CEO, operations and staff on this client can change these notes." };
   return { error: null };
 }
