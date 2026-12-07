@@ -6045,3 +6045,9 @@ textarea.vsl-input {
 .sh-sched-field > span:first-child { font-weight: 600; color: var(--text-1); }
 .sh-sched-num input { width: 70px; }
 .sh-sched-off { margin: 0; }
+
+/* Professional Replier: reply to a message, or write a new one (0072). */
+.pr-modes { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 16px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); }
+.pr-mode { border: none; background: none; font: inherit; font-size: 13.5px; padding: 8px 16px; border-radius: 999px; color: var(--text-2); cursor: pointer; }
+.pr-mode[aria-selected="true"] { background: var(--surface); color: var(--text-1); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.pr-h-msg .pill { margin-right: 4px; }

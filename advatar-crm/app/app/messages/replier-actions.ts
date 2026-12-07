@@ -14,6 +14,7 @@ import {
   type Channel,
   type Playbook,
   type ReplierExample,
+  type ReplierMode,
   type ReplierRun,
   type ReplyingAs,
 } from "@/lib/replier";
@@ -42,25 +43,29 @@ export async function generateRepliesAction(input: {
   replyingAs: ReplyingAs;
   channel: Channel;
   extra: string;
+  /** 0072: write a new message from scratch rather than reply to one. */
+  mode?: ReplierMode;
 }): Promise<{ error: string | null; run?: ReplierRun }> {
   const { supabase, user } = await signedIn();
   if (!user) return { error: "Not signed in." };
+  const mode: ReplierMode = input.mode === "compose" ? "compose" : "reply";
   const message = input.message.trim();
   const extra = input.extra.trim() || null;
-  if (!message) return { error: "Paste the client’s message first." };
-  if (message.length > MAX_MESSAGE) return { error: "That message is too long. Paste the part that needs a reply." };
+  if (!message) return { error: mode === "compose" ? "Say what the message should say first." : "Paste the client’s message first." };
+  if (message.length > MAX_MESSAGE) return { error: mode === "compose" ? "That’s too long. Keep it to what the message needs to say." : "That message is too long. Paste the part that needs a reply." };
   if (extra && extra.length > MAX_EXTRA) return { error: "The note for the replier is too long." };
   if (!REPLYING_AS.some((r) => r.id === input.replyingAs) || !CHANNELS.some((c) => c.id === input.channel)) return { error: "Choose who is replying and where." };
 
-  return runReplier(supabase, user.id, { ...input, message, extra });
+  return runReplier(supabase, user.id, { ...input, message, extra, mode });
 }
 
 /** The shared part: access, playbook, what the CRM knows, the call, the saved run. */
 async function runReplier(
   supabase: ReturnType<typeof createClient>,
   userId: string,
-  input: { message: string; clientId: string | null; replyingAs: ReplyingAs; channel: Channel; extra: string | null }
+  input: { message: string; clientId: string | null; replyingAs: ReplyingAs; channel: Channel; extra: string | null; mode?: ReplierMode }
 ): Promise<{ error: string | null; run?: ReplierRun }> {
+  const mode: ReplierMode = input.mode ?? "reply";
   const { message, extra } = input;
   const user = { id: userId };
   const { data: allowed, error: accessError } = await supabase.rpc("can_use_replier");
@@ -86,12 +91,11 @@ async function runReplier(
     senderName: (me.data as { full_name: string | null } | null)?.full_name?.trim().split(/\s+/)[0] ?? null,
     channel: input.channel,
     clientId: input.clientId,
+    mode,
   });
   if (!written.ok) return { error: written.error };
 
-  const { data, error } = await supabase
-    .from("replier_runs")
-    .insert({
+  const row = {
       created_by: user.id,
       client_id: input.clientId,
       replying_as: input.replyingAs,
@@ -103,11 +107,13 @@ async function runReplier(
       ceo_reason: written.result.ceo_reason,
       model: written.model,
       cost_usd: Number(written.costUsd.toFixed(6)),
-    })
-    .select(RUN_COLUMNS)
-    .single();
+  };
+  // 0072 records which it was; before that update a new message is
+  // still written and saved, just without the label.
+  let { data, error } = await supabase.from("replier_runs").insert({ ...row, mode }).select(RUN_COLUMNS).single();
+  if (error && /mode/.test(error.message)) ({ data, error } = await supabase.from("replier_runs").insert(row).select(RUN_COLUMNS).single());
   if (error || !data) return { error: error?.message ?? "The replies couldn’t be saved." };
-  const run = data as ReplierRun;
+  const run = { ...(data as ReplierRun), mode };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   if (run.needs_ceo) await (supabase as any).rpc("replier_escalate", { target: run.id });
   revalidatePath("/app/messages");

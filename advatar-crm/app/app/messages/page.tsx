@@ -260,6 +260,15 @@ export default async function MessagesPage({ searchParams }: { searchParams?: { 
       supabase.from("replier_playbook").select("needs_ceo, house_style, never_promise, facts, updated_at").maybeSingle(),
       isCeo ? supabase.from("replier_examples").select("id, client_message, reply, note, created_at").order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
     ]);
+    // 0072: which runs were new messages rather than replies. Read on its
+    // own, so before that update the runs still load (as replies).
+    const runIds = [...((mine.data ?? []) as { id: string }[]), ...((waitingRes.data ?? []) as { id: string }[])].map((r) => r.id);
+    const modes = new Map<string, string>();
+    if (runIds.length) {
+      const { data: m } = await supabase.from("replier_runs").select("id, mode").in("id", runIds);
+      for (const r of (m ?? []) as { id: string; mode: string }[]) modes.set(r.id, r.mode);
+    }
+    const withMode = (rows: unknown[] | null) => ((rows ?? []) as ReplierRun[]).map((r) => ({ ...r, mode: modes.get(r.id) === "compose" ? ("compose" as const) : ("reply" as const) }));
     const names: Record<string, string> = {};
     for (const p of directory) names[p.id] = displayName(p.full_name);
     const defaultRole: ReplyingAs = isCeo ? "ceo" : profile.role === "videographer" ? "videographer" : profile.role === "operations_manager" ? "operations" : "sales";
@@ -275,8 +284,8 @@ export default async function MessagesPage({ searchParams }: { searchParams?: { 
           keyOn={replierOn()}
           clients={pickableClients}
           names={names}
-          initialRuns={(mine.data ?? []) as unknown as ReplierRun[]}
-          waiting={(waitingRes.data ?? []) as unknown as ReplierRun[]}
+          initialRuns={withMode(mine.data as unknown[] | null)}
+          waiting={withMode(waitingRes.data as unknown[] | null)}
           playbook={(pb.data ?? null) as Playbook | null}
           examples={(ex.data ?? []) as unknown as ReplierExample[]}
           focusRun={searchParams?.run ?? null}

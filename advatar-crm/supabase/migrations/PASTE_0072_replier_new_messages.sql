@@ -1,0 +1,1 @@
+alter table public.replier_runs add column if not exists mode text not null default 'reply'; alter table public.replier_runs drop constraint if exists replier_runs_mode_check; alter table public.replier_runs add constraint replier_runs_mode_check check (mode in ('reply', 'compose'));
