@@ -183,6 +183,10 @@ from (
     (
       '0067', 'Replies that respect what each client pays for (notes for replies, in-app chat)',
       case when to_regclass('public.client_reply_notes') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0068', 'A caption on each video (with AI suggestions)',
+      case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'content_videos' and column_name = 'caption') then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

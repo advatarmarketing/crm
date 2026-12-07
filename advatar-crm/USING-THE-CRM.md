@@ -386,6 +386,26 @@ It shows once per person. They can replay the tour, or just the welcome, from th
 
 The wording lives in `lib/team-tour.tsx`. Ask for changes there.
 
+## Captions on videos
+
+Every video has a **Caption** box (under the script): the caption that goes
+out with it. Write it yourself, or press **✦ Write with AI**:
+
+1. **What should it say?** Your brief, e.g. the message, the offer or the
+   event. The AI also reads the video's script and the client's brand voice
+   (Info → Brand kit), and never makes up facts, prices or dates.
+2. Pick the presets: **Platform**, **Length** (short, medium, long),
+   **Hashtags** (none, a few, lots), **Emojis**, **Call to action**, and
+   **Hooky first line** (opens with something that stops the scroll).
+3. **Write 3 captions** gives three different angles. **Use this** puts one
+   in the caption box to edit; **Copy** copies it. Press **Save caption** to
+   keep it.
+
+The presets are remembered for each client on your computer. The CEO,
+operations and staff can write captions; videographers can read them. The
+cost shows in Finance under AI spend as "Caption writer". Needs database
+update 0068.
+
 ## Previewing a client's CRM and walkthrough
 
 On any client's page (CEO only), the top-right corner has:
