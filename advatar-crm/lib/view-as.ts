@@ -25,8 +25,10 @@
  * The honest limit: the token is a real token for that person, and the
  * CEO's browser holds it while the window is open. That grants the CEO
  * nothing they did not already have — the same screen lets them set
- * that person's password outright — but it is the reason this is CEO
- * only, and the reason the token expires quickly.
+ * that person's password outright — but it is the reason this is the
+ * CEO's (for anyone) and operations managers' (for a client they can
+ * see, nothing else; middleware re-checks both on every request), and
+ * the reason the token expires quickly.
  */
 
 import type { ProfileRole } from "@/lib/supabase/types";

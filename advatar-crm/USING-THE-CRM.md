@@ -427,7 +427,9 @@ update 0068.
 
 ## Previewing a client's CRM and walkthrough
 
-On any client's page (CEO only), the top-right corner has:
+On any client's page, the top-right corner has these for the CEO and
+operations managers (operations: for the clients they can see, and only
+clients' CRMs, never a team member's):
 
 - **Preview their CRM**: their portal exactly as they see it, read-only,
   in a window over yours. Close it to come back where you were.

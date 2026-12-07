@@ -403,7 +403,9 @@ export default async function ClientDetailPage({
         // this page has stored anywhere.
         suggestedCredentialsKey={suggestKey()}
         isCeo={callerRole === "ceo"}
-        previewLoginId={((clientLogins ?? []) as { id: string }[])[0]?.id ?? null}
+        previewLoginId={
+          callerRole === "ceo" || callerRole === "operations_manager" ? ((clientLogins ?? []) as { id: string }[])[0]?.id ?? null : undefined
+        }
         clientPackage={clientPackage}
         packagePresets={presets}
         packageAvailable={!packageError}

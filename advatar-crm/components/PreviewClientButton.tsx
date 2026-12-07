@@ -12,8 +12,9 @@ import { ViewAsWindow } from "@/app/app/settings/logins/view-as-window";
  * "Walkthrough" opens it with the client's guided tour playing, the
  * way they'll see it the first time they sign in.
  *
- * CEO only: startViewAs refuses anyone else, and the page only draws
- * this for the CEO.
+ * The CEO and operations managers: startViewAs refuses anyone else
+ * (and operations anything but a client they can see), and the page
+ * only draws this for them.
  */
 export function PreviewClientButton({ clientName, loginId }: { clientName: string; loginId: string | null }) {
   const [href, setHref] = useState<string | null>(null);

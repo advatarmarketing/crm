@@ -313,9 +313,12 @@ export async function setLoginPassword(
  * `?_viewAs=1`, and refuses anything that isn't a read. See
  * lib/view-as.ts for the whole shape of it.
  *
- * CEO only, and never yourself. An operations manager can already set
- * a staff password; being able to silently look through their screen
- * is a different thing, and not one this hands out.
+ * The CEO, for anyone; an operations manager, for a client's login on a
+ * client they can see (the "Preview their CRM" button on a client's
+ * page). Never yourself, and never a team member's screen for
+ * operations: an operations manager can already set a staff password,
+ * but silently looking through their screen is a different thing, and
+ * not one this hands out.
  */
 export async function startViewAs(
   profileId: string
@@ -329,9 +332,10 @@ export async function startViewAs(
   if (!user) return { error: "Not signed in.", href: null };
 
   const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  const myRole = (me as { role?: string } | null)?.role;
 
-  if ((me as { role?: string } | null)?.role !== "ceo") {
-    return { error: "Only the CEO can view someone else's CRM.", href: null };
+  if (myRole !== "ceo" && myRole !== "operations_manager") {
+    return { error: "Only the CEO or operations can view someone else's CRM.", href: null };
   }
 
   if (profileId === user.id) {
@@ -342,12 +346,23 @@ export async function startViewAs(
 
   const { data: target } = await admin
     .from("profiles")
-    .select("role")
+    .select("role, client_id")
     .eq("id", profileId)
     .single();
 
   const targetRole = (target as { role?: string } | null)?.role as ProfileRole | undefined;
   if (!targetRole) return { error: "That login no longer exists.", href: null };
+
+  // Operations: a client's CRM only, and only a client they can see
+  // (checked through their own session, so their client scoping holds).
+  if (myRole === "operations_manager") {
+    const targetClient = (target as { client_id?: string | null } | null)?.client_id ?? null;
+    if (targetRole !== "client" || !targetClient) {
+      return { error: "Operations can preview a client's CRM, not a team member's.", href: null };
+    }
+    const { data: visible } = await supabase.from("clients").select("id").eq("id", targetClient).maybeSingle();
+    if (!visible) return { error: "You can't preview that client.", href: null };
+  }
 
   // The email on the auth record, not on the profile: it is what the
   // token is minted against, and the two can differ.
