@@ -75,7 +75,7 @@ const ALL_STEPS: Step[] = [
     path: "/app/portal/content",
     selector: "[data-tour='hub-dashboard'], main",
     title: "Content Hub",
-    body: "How your social media is performing: followers, views, likes, comments and your most popular videos, refreshed every day.",
+    body: "How your social media is performing: followers, views, likes, comments and your most popular videos, kept up to date by your team.",
     example: <ExHub />,
   },
   {

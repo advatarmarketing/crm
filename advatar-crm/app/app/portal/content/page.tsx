@@ -45,7 +45,7 @@ export default async function PortalContentHubPage({
     <main className="page">
       <h1 style={{ fontFamily: "var(--font-display)", fontSize: 34, margin: "0 0 6px" }}>Content Hub</h1>
       <p style={{ fontFamily: "var(--font-body)", fontSize: 14, color: "var(--text-2)", margin: "0 0 22px", maxWidth: "60ch", lineHeight: 1.6 }}>
-        How your social media is performing, updated every day.
+        How your social media is performing, kept up to date by your team.
       </p>
       {reports.length > 0 && (
         <section id="reports" className="card card-pad portal-reports">

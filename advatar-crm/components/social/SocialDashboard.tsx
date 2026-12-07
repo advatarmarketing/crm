@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Sparkline } from "@/components/Sparkline";
 import type { Dashboard, PlatformResult } from "@/lib/social/dashboard";
 import { RANGES, SOCIAL_PLATFORMS, compactNumber, platformLabel, type Range, type SocialPost } from "@/lib/social";
-import { AccountsSetup, RecentPosts, RefreshNow, ReviewList } from "./SocialControls";
+import { AccountsSetup, RecentPosts, RefreshNow, RefreshSchedule, ReviewList } from "./SocialControls";
 import type { TeamSide } from "@/lib/social/team";
 
 const when = (iso: string) =>
@@ -261,15 +261,18 @@ export function SocialDashboard({
       {manage && side!.budget != null && side!.budget >= 0.8 && (
         <p className="sh-banner sh-banner-bad">
           {side!.budget >= 1
-            ? "This month's AI budget is used up, so the daily update is paused. The CEO can raise it on the Finance tab."
-            : `${Math.round(side!.budget * 100)}% of this month's AI budget is used. At 100% the daily update pauses until the budget is raised or the month ends.`}
+            ? "This month's AI budget is used up, so refreshes are paused. The CEO can raise it on the Finance tab."
+            : `${Math.round(side!.budget * 100)}% of this month's AI budget is used. At 100% refreshes pause until the budget is raised or the month ends.`}
         </p>
       )}
 
       {manage && (
         <>
           <AccountsSetup clientId={clientId} chosen={data.chosen} urls={data.urls} baselines={data.baselines} />
-          <RefreshNow clientId={clientId} run={side!.lastRun} ready={side!.refreshReady} />
+          <div className="sh-refresh-row">
+            <RefreshNow clientId={clientId} run={side!.lastRun} ready={side!.refreshReady} />
+            <RefreshSchedule clientId={clientId} days={side!.refreshDays} lastRead={side!.lastGoodRead} />
+          </div>
           {(side!.readBy.instagram || side!.readBy.tiktok || side!.readBy.facebook) && (
             <div className="sh-readby" role="status">
               {(["instagram", "tiktok", "facebook"] as const)
@@ -296,7 +299,7 @@ export function SocialDashboard({
           body={
             team
               ? manage
-                ? "Paste this client's profile links above. Their numbers are read every day at 5pm."
+                ? "Paste this client's profile links above, then press Refresh now."
                 : "The team adds the profile links that show here."
               : "Followers, likes, comments and your most popular videos will appear here as soon as we’ve linked the platforms we post on for you."
           }
@@ -306,8 +309,8 @@ export function SocialDashboard({
           {data.platforms.some((p) => p.url && !p.read) && (
             <p className="sh-pending-note">
               {team
-                ? "Newly linked accounts get their first numbers at the next 5pm update, or press Refresh now."
-                : "Newly linked accounts show their numbers after the next daily update."}
+                ? "Newly linked accounts get their first numbers when you press Refresh now."
+                : "Newly linked accounts show their numbers after their next update."}
             </p>
           )}
           <section className="sh-accounts">
@@ -322,7 +325,7 @@ export function SocialDashboard({
               title="Numbers on their way"
               body={`Once ${data.chosen.map(platformLabel).join(data.chosen.length > 2 ? ", " : " and ")} ${
                 data.chosen.length > 1 ? "have" : "has"
-              } been read, followers, likes, comments and the best videos will show here. That happens every day at 5pm.`}
+              } been read, followers, likes, comments and the best videos will show here.`}
             />
           ) : (
             <>

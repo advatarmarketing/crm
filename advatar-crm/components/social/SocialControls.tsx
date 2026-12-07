@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { refreshNowAction, reviewReadingAction, saveSocialSetupAction } from "@/lib/social/actions";
+import { refreshNowAction, reviewReadingAction, saveRefreshScheduleAction, saveSocialSetupAction } from "@/lib/social/actions";
 import { SOCIAL_PLATFORMS, compactNumber, platformLabel, type SocialPlatform, type SocialPost } from "@/lib/social";
 import type { ReviewItem, RunInfo } from "@/lib/social/team";
 import type { Baseline } from "@/lib/social/dashboard";
@@ -41,7 +41,7 @@ export function RefreshNow({ clientId, run, ready }: { clientId: string; run: Ru
         ? `Starting… (asked at ${when(run.createdAt)}). Usually 3–5 minutes.`
         : "Reading the profiles now…"
       : run.status === "done"
-        ? `Last ${run.trigger === "manual" ? "refresh" : "daily update"} ${when(run.finishedAt ?? run.createdAt)}: ${run.reads} read${run.reads === 1 ? "" : "s"}${run.failures ? `, ${run.failures} failed` : ""}.`
+        ? `Last ${run.trigger === "manual" ? "refresh" : "automatic refresh"} ${when(run.finishedAt ?? run.createdAt)}: ${run.reads} read${run.reads === 1 ? "" : "s"}${run.failures ? `, ${run.failures} failed` : ""}.`
         : run.status === "skipped"
           ? run.note ?? "The last update was skipped."
           : run.status === "failed"
@@ -66,6 +66,94 @@ export function RefreshNow({ clientId, run, ready }: { clientId: string; run: Ru
         {pending ? "Starting…" : active ? "Refreshing…" : "Refresh now"}
       </button>
       {note && !active ? <span className={note.ok ? "sh-note" : "sh-error"}>{note.text}</span> : status ? <span className="sh-note">{status}</span> : null}
+    </div>
+  );
+}
+
+/**
+ * How often this client's numbers refresh by themselves (0071), beside
+ * Refresh now: only when pressed (the default), every day, every 2 or 3
+ * days, every week, or any number of days typed in. Counted from the
+ * last good reading, so pressing Refresh now resets the count.
+ */
+const PRESETS: { value: string; label: string }[] = [
+  { value: "manual", label: "Only when we press Refresh now" },
+  { value: "1", label: "Every day" },
+  { value: "2", label: "Every 2 days" },
+  { value: "3", label: "Every 3 days" },
+  { value: "7", label: "Every week" },
+  { value: "custom", label: "Every … days (type a number)" },
+];
+
+export function RefreshSchedule({ clientId, days, lastRead }: { clientId: string; days: number | null | undefined; lastRead: string | null }) {
+  const presetOf = (d: number | null | undefined) => (d == null ? "manual" : PRESETS.some((p) => p.value === String(d)) ? String(d) : "custom");
+  const [choice, setChoice] = useState(presetOf(days));
+  const [custom, setCustom] = useState(days != null && presetOf(days) === "custom" ? String(days) : "");
+  const [pending, start] = useTransition();
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const router = useRouter();
+
+  if (days === undefined) {
+    return <p className="sh-note sh-sched-off">Choosing how often numbers refresh needs database update 0071. Until then they refresh every day at 5pm.</p>;
+  }
+
+  const wanted = choice === "manual" ? null : choice === "custom" ? Number(custom) : Number(choice);
+  const valid = wanted === null || (Number.isInteger(wanted) && wanted >= 1 && wanted <= 60);
+  const changed = wanted !== days;
+
+  // When the next automatic refresh is due, from the last good reading.
+  let next: string | null = null;
+  if (days != null) {
+    if (!lastRead) next = "at the next 5pm update";
+    else {
+      const d = new Date(new Date(lastRead).toLocaleDateString("en-CA", { timeZone: "Europe/London" }) + "T12:00:00Z");
+      d.setUTCDate(d.getUTCDate() + days);
+      const today = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" }) + "T12:00:00Z");
+      next = d <= today ? "at the next 5pm update" : `on ${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}, after 5pm`;
+    }
+  }
+
+  function save() {
+    if (!valid) return setNote({ ok: false, text: "Type a number of days between 1 and 60." });
+    setNote(null);
+    start(async () => {
+      const r = await saveRefreshScheduleAction(clientId, wanted);
+      setNote(r.ok ? { ok: true, text: r.message ?? "Saved." } : { ok: false, text: r.error });
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="sh-sched">
+      <label className="sh-sched-field">
+        <span>Automatic refresh</span>
+        <select value={choice} onChange={(e) => { setChoice(e.target.value); setNote(null); }} aria-label="How often the numbers refresh by themselves">
+          {PRESETS.map((p) => (
+            <option key={p.value} value={p.value}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {choice === "custom" && (
+        <label className="sh-sched-field sh-sched-num">
+          <span>Every</span>
+          <input type="number" min={1} max={60} inputMode="numeric" value={custom} onChange={(e) => { setCustom(e.target.value); setNote(null); }} placeholder="5" aria-label="Number of days" />
+          <span>days</span>
+        </label>
+      )}
+      {changed && (
+        <button type="button" className="btn btn-primary" onClick={save} disabled={pending || !valid}>
+          {pending ? "Saving…" : "Save"}
+        </button>
+      )}
+      {note ? (
+        <span className={note.ok ? "sh-note" : "sh-error"}>{note.text}</span>
+      ) : !changed ? (
+        <span className="sh-note">
+          {days == null ? "Numbers only refresh when you press Refresh now." : `Next automatic refresh ${next}.`}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -119,8 +207,8 @@ export function AccountsSetup({
       <div className="sh-setup-head">
         <h3 id="sh-setup-h">Accounts we manage</h3>
         <p>
-          Paste each public profile we post on, and its starting point: the follower count on the day we started. The numbers are read every day
-          at 5pm. &ldquo;Since we started&rdquo; growth is measured from the starting point.
+          Paste each public profile we post on, and its starting point: the follower count on the day we started. The numbers are read when
+          you press Refresh now, or by themselves on the schedule you choose below. &ldquo;Since we started&rdquo; growth is measured from the starting point.
         </p>
       </div>
       <div className="sh-setup-grid" role="table" aria-label="Profiles and starting points">

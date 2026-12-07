@@ -386,6 +386,19 @@ It shows once per person. They can replay the tour, or just the welcome, from th
 
 The wording lives in `lib/team-tour.tsx`. Ask for changes there.
 
+## When social numbers refresh
+
+Each client's numbers (followers, views, likes, comments, and each
+video's numbers) are read when you press **Refresh now** on their
+Performance tab. Next to it, **Automatic refresh** sets whether they're
+also read by themselves: **Only when we press Refresh now** (the
+default), **Every day**, **Every 2 days**, **Every 3 days**, **Every
+week**, or **Every … days** with any number from 1 to 60. Automatic
+refreshes happen at the 5pm update and count from the last reading, so
+pressing Refresh now restarts the count. Fewer refreshes cost less on
+Apify. Needs database update 0071; before it, every client refreshes
+daily as before.
+
 ## Follower growth on the Content Hub
 
 Followers gained over **7 / 30 / 90 days** compare today with the reading

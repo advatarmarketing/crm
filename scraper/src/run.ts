@@ -49,6 +49,8 @@ interface ClientRow {
   social_urls: Partial<Record<Platform, string>> | null;
   social_platforms: string[] | null;
   posting_started_on?: string | null;
+  /** 0071: days between automatic refreshes; null = only Refresh now. Missing before 0071. */
+  social_refresh_days?: number | null;
 }
 
 /** Read through Apify rather than a screenshot. */
@@ -82,6 +84,25 @@ async function main() {
     if (today?.length) return log("Today's 5pm run has already happened.");
   }
 
+  // Which clients to read. Refresh now names one client and always reads
+  // it. The scheduled update reads only the clients whose schedule
+  // (0071) says they're due; with none due, it stops here without
+  // recording a run.
+  const pickClients = (cols: string) => {
+    let q = sb.from("clients").select(cols);
+    if (onlyClient) q = q.eq("id", onlyClient);
+    return q;
+  };
+  let { data: rows, error } = await pickClients("id, name, social_urls, social_platforms, posting_started_on, social_refresh_days");
+  if (error) ({ data: rows, error } = await pickClients("id, name, social_urls, social_platforms, posting_started_on"));
+  if (error) ({ data: rows, error } = await pickClients("id, name, social_urls, social_platforms"));
+  const loadError = error?.message ?? null;
+  let clients = ((rows ?? []) as unknown as ClientRow[]).filter((c) => targets(c).length > 0);
+  if (!loadError && trigger === "schedule" && !onlyClient) {
+    clients = await dueClients(sb, clients);
+    if (!clients.length && !givenRun) return log("No client is due an automatic refresh today. (Each client's schedule is on its Performance tab.)");
+  }
+
   let runId = givenRun;
   if (runId) {
     await sb.from("scrape_runs").update({ status: "running", started_at: new Date().toISOString() }).eq("id", runId);
@@ -108,16 +129,8 @@ async function main() {
 
   if (await overBudget(ctx)) return finish("skipped", ctx.stopped);
 
-  const pickClients = (cols: string) => {
-    let q = sb.from("clients").select(cols);
-    if (onlyClient) q = q.eq("id", onlyClient);
-    return q;
-  };
-  let { data: rows, error } = await pickClients("id, name, social_urls, social_platforms, posting_started_on");
-  if (error) ({ data: rows, error } = await pickClients("id, name, social_urls, social_platforms"));
-  if (error) return finish("failed", `Couldn't load clients: ${error.message}`);
-  const clients = ((rows ?? []) as unknown as ClientRow[]).filter((c) => targets(c).length > 0);
-  log(`${clients.length} client(s) with profile links.`);
+  if (loadError) return finish("failed", `Couldn't load clients: ${loadError}`);
+  log(`${clients.length} client(s) ${trigger === "schedule" ? "due a refresh" : "with profile links"}.`);
 
   const browser = await openBrowser();
   try {
@@ -141,6 +154,39 @@ async function main() {
 
   await cleanupShots(sb).catch((e) => log("! clean-up:", e instanceof Error ? e.message : e));
   await finish(ctx.stopped ? "skipped" : "done", ctx.stopped);
+}
+
+/**
+ * The clients the scheduled update should read today (0071): those with
+ * a schedule, whose last good profile reading (Refresh now included) is
+ * at least that many days ago in London, or who have never been read.
+ * Before 0071 there's no schedule column: everyone, every day, as before.
+ */
+async function dueClients(sb: ReturnType<typeof db>, clients: ClientRow[]): Promise<ClientRow[]> {
+  if (!clients.some((c) => "social_refresh_days" in c)) return clients;
+  const scheduled = clients.filter((c) => c.social_refresh_days != null && c.social_refresh_days >= 1);
+  if (!scheduled.length) return [];
+  const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const { data } = await sb
+    .from("social_readings")
+    .select("client_id, taken_at")
+    .in("client_id", scheduled.map((c) => c.id))
+    .eq("kind", "profile")
+    .eq("status", "ok")
+    .gte("taken_at", new Date(Date.now() - 70 * 86_400_000).toISOString())
+    .order("taken_at", { ascending: false })
+    .limit(5000);
+  const last = new Map<string, string>();
+  for (const r of (data ?? []) as { client_id: string; taken_at: string }[]) if (!last.has(r.client_id)) last.set(r.client_id, day(new Date(r.taken_at)));
+  const today = day(new Date());
+  return scheduled.filter((c) => {
+    const lastDay = last.get(c.id);
+    if (!lastDay) return true;
+    const gap = Math.round((Date.parse(today) - Date.parse(lastDay)) / 86_400_000);
+    const due = gap >= c.social_refresh_days!;
+    if (!due) log(`· ${c.name}: refreshed ${lastDay}, every ${c.social_refresh_days} day(s), not due yet.`);
+    return due;
+  });
 }
 
 /** Pause for the month once the budget is used up (0 means no limit). */
