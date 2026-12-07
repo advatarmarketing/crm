@@ -6001,3 +6001,38 @@ textarea.vsl-input {
 .pcb-error { position: absolute; top: 100%; right: 0; margin: 6px 0 0; white-space: nowrap; }
 .pcb-none { margin-left: auto; font-size: 12.5px; color: var(--text-3); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 640px) { .pcb, .pcb-none { margin-left: 0; width: 100%; justify-content: flex-start; } }
+
+/* Caption box on a video (0068), with AI suggestions. */
+.cap-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.cap-text { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1.55; }
+.cap-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.cap-row .btn { margin-left: auto; }
+.cap-count { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-3); }
+.cap-count.is-over { color: var(--status-closed); font-weight: 600; }
+.cap-ok { margin: 8px 0 0; font-size: 13px; color: var(--status-ok, #2f9e6b); }
+.cap-read { white-space: pre-wrap; margin: 0; line-height: 1.6; }
+.cap-ai { margin-top: 18px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.cap-ai-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border: none; background: none; color: var(--text-1); font: inherit; font-weight: 600; cursor: pointer; }
+.cap-ai-body { padding: 2px 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+.cap-ai-body textarea { width: 100%; box-sizing: border-box; }
+.cap-note { margin: -8px 0 0; }
+.cap-group { display: flex; flex-direction: column; gap: 6px; }
+.cap-group select { max-width: 260px; }
+.cap-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cap-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; transition: border-color .15s ease, color .15s ease, background .15s ease; }
+.cap-chip small { font-size: 11px; color: var(--text-3); }
+.cap-chip:hover { border-color: var(--border-2); color: var(--text-1); }
+.cap-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text-1); font-weight: 600; }
+.cap-hooky { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.cap-hooky input { width: 18px; height: 18px; accent-color: var(--accent); }
+.cap-hooky span { display: flex; flex-direction: column; }
+.cap-hooky small { font-size: 12px; color: var(--text-3); }
+.cap-go { align-self: flex-start; }
+.cap-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.cap-result { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.cap-result.is-used { border-color: var(--accent); }
+.cap-result-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cap-angle { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.cap-result-text { white-space: pre-wrap; margin: 0 0 10px; line-height: 1.55; font-size: 14px; }
+.cap-result-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cap-result-row .cap-count { margin-right: auto; }

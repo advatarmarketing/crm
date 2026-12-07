@@ -1,5 +1,6 @@
 "use client";
 
+import { VideoCaption } from "./VideoCaption";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { formatTimecode, type UploadChecklistItem } from "@/lib/uploads";
@@ -867,6 +868,9 @@ export function VideoDetail({
               </div>
             )}
           </section>
+
+          {/* 0068: the caption that goes out with it, with AI suggestions. */}
+          <VideoCaption videoId={video.id} clientId={video.client_id} canEdit={editable} />
 
           {editable && (
             <p className="vd-remove">
