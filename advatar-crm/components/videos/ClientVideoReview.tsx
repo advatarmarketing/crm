@@ -52,6 +52,7 @@ export function ClientVideoReview({
   version,
   decision,
   mode,
+  posted = false,
   roundsLeft,
   notes,
   aspect = null,
@@ -69,6 +70,8 @@ export function ClientVideoReview({
   version: number;
   decision: "approved" | "changes_requested" | null;
   mode: ReviewMode;
+  /** Already out on their social media: nothing to approve or change. */
+  posted?: boolean;
   /** Null when there is no limit. */
   roundsLeft: number | null;
   notes: ReviewNote[];
@@ -77,8 +80,8 @@ export function ClientVideoReview({
   const videoRef = useRef<HTMLVideoElement>(null);
   const source = playerFor(streamUrl, url);
   const download = downloadHref(url);
-  const canApprove = mode !== "none";
-  const canChange = (mode === "full" || mode === "unset") && (roundsLeft === null || roundsLeft > 0);
+  const canApprove = mode !== "none" && !posted;
+  const canChange = !posted && (mode === "full" || mode === "unset") && (roundsLeft === null || roundsLeft > 0);
   const knowsTime = source?.kind === "native";
 
   const [writing, setWriting] = useState(false);
@@ -192,10 +195,16 @@ export function ClientVideoReview({
             </span>
           )}
 
-          {mode === "none" && (
+          {posted ? (
             <p style={{ fontSize: 14, color: "var(--text-2)", lineHeight: 1.6, margin: 0 }}>
-              Ready to go. Nothing for you to do — we’ll post it for you.
+              It&rsquo;s live on your social media.
             </p>
+          ) : (
+            mode === "none" && (
+              <p style={{ fontSize: 14, color: "var(--text-2)", lineHeight: 1.6, margin: 0 }}>
+                Ready to go. Nothing for you to do — we’ll post it for you.
+              </p>
+            )
           )}
 
           {canApprove && decision !== "approved" && (

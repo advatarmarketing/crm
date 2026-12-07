@@ -1,0 +1,1 @@
+alter table public.submissions disable trigger submissions_shared_notify; update public.submissions s set visibility = 'team_and_client' from public.content_videos v where v.submission_id = s.id and v.posted_at is not null and s.current_version >= 1 and s.visibility is distinct from 'team_and_client'; alter table public.submissions enable trigger submissions_shared_notify;

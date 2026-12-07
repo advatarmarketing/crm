@@ -9,6 +9,9 @@ import { VideoThumbnail } from "@/components/videos/VideoThumbnail";
 
 export const dynamic = "force-dynamic";
 
+/** The London day a posting stamp falls on. */
+const postedDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+
 /**
  * The client's Videos page: the thing they are paying for, front and
  * centre. Three parts, each drawn only when it has something in it:
@@ -99,7 +102,7 @@ export default async function PortalVideosPage() {
         }));
       const meta = [
         scheduled?.posted_at
-          ? "Posted"
+          ? `Posted ${prettyDay(postedDay(scheduled.posted_at))}`
           : scheduled?.publish_on
             ? `${scheduled.publish_on < today ? "Went out" : "Goes out"} ${prettyDay(scheduled.publish_on)}`
             : null,
@@ -124,7 +127,8 @@ export default async function PortalVideosPage() {
 
   const videos = delivered.filter((d) => d.kind === "video");
   const extras = delivered.filter((d) => d.kind !== "video");
-  const waiting = mode === "none" ? [] : videos.filter((d) => !d.decision);
+  // Once it's posted there's nothing left to approve: it's out.
+  const waiting = mode === "none" ? [] : videos.filter((d) => !d.decision && !d.scheduled?.posted_at);
   const rest = videos.filter((d) => !waiting.includes(d));
 
   const comingUp = schedule.videos
@@ -159,6 +163,7 @@ export default async function PortalVideosPage() {
       version={d.u.current_version}
       decision={d.decision}
       mode={mode}
+      posted={Boolean(d.scheduled?.posted_at)}
       roundsLeft={d.roundsLeft}
       notes={d.notes}
     />

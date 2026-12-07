@@ -340,6 +340,35 @@ async function reorderCycle(cycleId: string): Promise<boolean> {
  * already passed, rather than today; the day can be changed after
  * with setPostedDayAction.
  */
+/**
+ * A video that has been posted is public on their social media, so it
+ * belongs on the client's Videos page too: its upload is shared with
+ * them, whether or not anyone pressed "Approve and send to the client"
+ * first. With the service key, because posting can be ticked by staff
+ * or the videographer (0061), and 0060 only lets the CEO and operations
+ * share. Only after the posting itself has been allowed and saved, and
+ * only once there is a cut to watch. Quiet on failure: the posting is
+ * what was asked for.
+ */
+async function shareOncePosted(videoId: string): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const { data: v } = await admin.from("content_videos").select("posted_at, submission_id").eq("id", videoId).maybeSingle();
+    const row = v as { posted_at: string | null; submission_id: string | null } | null;
+    if (!row?.posted_at || !row.submission_id) return;
+    await admin
+      .from("submissions")
+      .update({ visibility: "team_and_client" } as never)
+      .eq("id", row.submission_id)
+      .gte("current_version", 1)
+      .neq("visibility", "team_and_client");
+    revalidatePath("/app/portal/videos");
+    revalidatePath("/app/portal");
+  } catch {
+    // Before the uploads hub, or no service key: nothing more to do.
+  }
+}
+
 export async function setPostedAction(id: string, posted: boolean): Promise<PostedResult> {
   const { supabase, user } = await signedIn();
   if (!user) return { error: "Not signed in." };
@@ -368,6 +397,7 @@ export async function setPostedAction(id: string, posted: boolean): Promise<Post
     }
     const { data: v } = await supabase.from("content_videos").select("client_id").eq("id", id).maybeSingle();
     const reordered = await reorderByPosted(id);
+    if (posted) await shareOncePosted(id);
     refresh((v as { client_id: string } | null)?.client_id);
     revalidatePath("/app/my-clients");
     return { error: null, postedAt: posted ? stamp : null, reordered };
@@ -382,6 +412,7 @@ export async function setPostedAction(id: string, posted: boolean): Promise<Post
   if (error) return { error: friendly(error.message, error.code) };
   if (!wrote(data)) return { error: friendly("violates row-level security") };
   const reordered = await reorderByPosted(id);
+  if (posted) await shareOncePosted(id);
   refresh((data as { client_id: string }[])[0]?.client_id);
   return { error: null, postedAt, reordered };
 }
@@ -417,6 +448,7 @@ export async function setPostedDayAction(id: string, day: string): Promise<Poste
     if (error) return { error: missingFn(error, "set_video_posted_on") ? NEEDS_0063 : error.message };
     const { data: v } = await supabase.from("content_videos").select("client_id").eq("id", id).maybeSingle();
     const reordered = await reorderByPosted(id);
+    await shareOncePosted(id);
     refresh((v as { client_id: string } | null)?.client_id);
     revalidatePath("/app/my-clients");
     return { error: null, postedAt: data as unknown as string, reordered };
@@ -431,6 +463,7 @@ export async function setPostedDayAction(id: string, day: string): Promise<Poste
   if (error) return { error: friendly(error.message, error.code) };
   if (!wrote(data)) return { error: friendly("violates row-level security") };
   const reordered = await reorderByPosted(id);
+  await shareOncePosted(id);
   refresh((data as { client_id: string }[])[0]?.client_id);
   return { error: null, postedAt, reordered };
 }
