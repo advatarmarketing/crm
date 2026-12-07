@@ -34,6 +34,7 @@ export interface PlatformResult {
   growth: number | null;
   /** When growth is measured from a later day than the period start. */
   growthSince: string | null;
+  growthFrom: "start" | "first" | null;
   series: { day: string; followers: number }[];
   /** Null: the platform didn't show it for any post in the period. */
   likes: number | null;
@@ -191,6 +192,10 @@ export async function loadDashboard(supabase: Db, clientId: string, range: Range
 
     let growth: number | null = null;
     let growthSince: string | null = null;
+    // Why the count starts later than the period: "start" = the day we
+    // started work (the starting followers), "first" = the first daily
+    // reading, when there's nothing earlier to go on.
+    let growthFrom: "start" | "first" | null = null;
     let startReading: Reading | null = null;
     if (last) {
       if (range === "since" && baseline?.followers != null) {
@@ -199,10 +204,28 @@ export async function loadDashboard(supabase: Db, clientId: string, range: Range
         // The reading on the start day (or the last one before it); if
         // tracking began inside the period, from the first reading.
         const before = [...withFollowers].reverse().find((r) => dayOf(r.taken_at) <= from);
-        startReading = before ?? withFollowers.find((r) => dayOf(r.taken_at) >= from) ?? null;
-        if (startReading && startReading !== last) {
-          growth = (last.followers ?? 0) - (startReading.followers ?? 0);
-          if (dayOf(startReading.taken_at) > from) growthSince = dayOf(startReading.taken_at);
+        // The period reaches back past when we started work, and there's
+        // no reading from back then: count from the starting followers
+        // the team set (social_baselines), on the day we started. So 30
+        // days for a client who began 11 Nov counts from 11 Nov, not from
+        // whenever the daily readings happened to begin.
+        const fromStart =
+          !before && baseline?.followers != null && baseline.started_on && baseline.started_on >= from && baseline.started_on <= dayOf(last.taken_at);
+        if (fromStart) {
+          growth = (last.followers ?? 0) - baseline!.followers!;
+          if (baseline!.started_on > from) {
+            growthSince = baseline!.started_on;
+            growthFrom = "start";
+          }
+        } else {
+          startReading = before ?? withFollowers.find((r) => dayOf(r.taken_at) >= from) ?? null;
+          if (startReading && startReading !== last) {
+            growth = (last.followers ?? 0) - (startReading.followers ?? 0);
+            if (dayOf(startReading.taken_at) > from) {
+              growthSince = dayOf(startReading.taken_at);
+              growthFrom = "first";
+            }
+          }
         }
       }
     }
@@ -210,7 +233,12 @@ export async function loadDashboard(supabase: Db, clientId: string, range: Range
     // One point a day (the day's last reading) for the little chart.
     const byDay = new Map<string, number>();
     for (const r of withFollowers) if (dayOf(r.taken_at) >= from) byDay.set(dayOf(r.taken_at), r.followers as number);
-    const series = Array.from(byDay, ([day, followers]) => ({ day, followers }));
+    // The starting followers, on the day we started, when that's inside
+    // the period and before the first reading: the line starts there.
+    if (baseline?.followers != null && baseline.started_on && baseline.started_on >= from && !Array.from(byDay.keys()).some((d) => d <= baseline.started_on)) {
+      byDay.set(baseline.started_on, baseline.followers);
+    }
+    const series = Array.from(byDay, ([day, followers]) => ({ day, followers })).sort((a, b) => a.day.localeCompare(b.day));
 
     // Posts published: total now minus total at the start.
     const withCount = mine.filter((r) => r.posts_count != null);
@@ -243,6 +271,7 @@ export async function loadDashboard(supabase: Db, clientId: string, range: Range
       followers: last?.followers ?? null,
       growth,
       growthSince,
+      growthFrom,
       series,
       likes: sum("likes"),
       comments: sum("comments"),

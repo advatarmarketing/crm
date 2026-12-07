@@ -322,7 +322,7 @@ for the team but never show to the client.
 
 ## Professional Replier (Messages)
 
-A tab on **Messages** for the CEO and anyone the CEO switches on (**Team access → Professional Replier**). Clients never see it.
+A tab on **Messages** for the CEO, operations managers (always, since database update 0070) and anyone else the CEO switches on (**Team access → Professional Replier**). Clients never see it.
 
 1. Choose the client (or "Not a client yet"), who's replying (Sales, Videographer, Operations, CEO) and where (WhatsApp by default, Instagram DM, email or text).
 2. Paste the client's message. Add a note for the replier if it helps ("we can only film Tuesdays this month").
@@ -369,7 +369,7 @@ written since you last replied). **Suggest replies** answers their latest
 messages as you, in your role, with the same checks. **Use this** puts a
 reply in the message box: edit it, then press **Send**, or ignore them and
 write your own. Nothing is ever sent automatically. Available to the CEO and
-anyone the CEO gives the Professional Replier (Team access). Needs database
+operations managers, and anyone else the CEO gives the Professional Replier (Team access). Needs database
 update 0067.
 
 ## Team walkthroughs (sales and videography)
@@ -385,6 +385,15 @@ It shows once per person. They can replay the tour, or just the welcome, from th
 **See it yourself:** on **Team access**, press **Preview sales** or **Preview videography**. Watching a preview doesn't use up anyone's walkthrough.
 
 The wording lives in `lib/team-tour.tsx`. Ask for changes there.
+
+## Follower growth on the Content Hub
+
+Followers gained over **7 / 30 / 90 days** compare today with the reading
+at the start of that period. When the period reaches back past when we
+started work for the client, it counts from the starting followers set on
+the client's Performance tab ("+66 since we started, 11 Nov"). When there's
+neither, it counts from the first daily reading and says so ("since 3 Dec,
+the first daily reading").
 
 ## Posted videos go to the client's Videos page
 
