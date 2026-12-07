@@ -386,6 +386,16 @@ It shows once per person. They can replay the tour, or just the welcome, from th
 
 The wording lives in `lib/team-tour.tsx`. Ask for changes there.
 
+## Posted videos go to the client's Videos page
+
+Ticking a video **Posted** also puts it on the client's **Videos** page
+(it's public on their social media anyway), even if nobody pressed
+**Approve and send to the client** first. The client gets one "New video
+ready to watch" notification, and the video says "It's live on your
+social media", with nothing for them to approve. Videos that are done but
+not posted still only reach the client when you approve them. Database
+update 0069 does this, without notifications, for videos posted before.
+
 ## Captions on videos
 
 Every video has a **Caption** box (under the script): the caption that goes
