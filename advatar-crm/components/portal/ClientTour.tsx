@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { markTourSeenAction } from "@/app/app/portal/tour-actions";
+import { withViewAs } from "@/lib/view-as";
 
 /**
  * A first-login welcome, the guided tour of someone's pages, and the ⓘ
@@ -24,7 +25,18 @@ import { markTourSeenAction } from "@/app/app/portal/tour-actions";
  * open a particular tab. `selector` is a comma list: the first is waited
  * for, the rest are fallbacks.
  */
-export type TourStep = { path: string; selector: string; title: string; body: string };
+export type TourStep = {
+  path: string;
+  selector: string;
+  title: string;
+  body: string;
+  /**
+   * Shown in the card when the page has nothing of theirs on it yet
+   * (the page marks its empty state with data-tour-empty), so the step
+   * still shows what will be there instead of an empty screen.
+   */
+  example?: React.ReactNode;
+};
 type Step = TourStep;
 
 export type WelcomeScreen = { lines: React.ReactNode[] };
@@ -34,33 +46,43 @@ export type TourDone = { title: string; body: React.ReactNode; firsts?: string[]
 const ALL_STEPS: Step[] = [
   {
     path: "/app/portal",
-    selector: ".stat-row, main",
+    selector: "[data-tour='home'], .stat-row, main",
     title: "Your dashboard",
     body: "Your home page. What’s happening this month, what needs you, and what’s coming up, all at a glance.",
   },
   {
     path: "/app/portal/videos",
-    selector: "main .section, main",
+    selector: "[data-tour='videos'], main",
     title: "Your videos",
-    body: "Every video we make for you lands here. Watch it, approve it, or tell us exactly what to change.",
+    body: "Every video we make for you lands here, newest first. Press play to watch it, or tell us exactly what to change.",
+    example: <ExVideos />,
   },
   {
     path: "/app/portal/calendar",
-    selector: "main .section, main",
+    selector: "[data-tour='calendar'], main",
     title: "Calendar",
-    body: "Shoot days, posting dates and calls, so you always know what’s next.",
+    body: "Your shoot days (●) and the day each video goes out (▶), plus any calls. Tap a day to see what’s on it.",
+    example: <ExCalendar />,
   },
   {
     path: "/app/portal/plan",
-    selector: ".planner-doc .page-nav, main",
+    selector: ".planner-doc, main",
     title: "Content Plan",
     body: "Your strategy. Start with the Overview for this month’s goals, then flick through the tabs for pillars, formats and your videos.",
+    example: <ExPlan />,
   },
   {
     path: "/app/portal/content",
     selector: "[data-tour='hub-dashboard'], main",
     title: "Content Hub",
-    body: "How your social media is performing: followers, likes, comments and your most popular videos, refreshed every day.",
+    body: "How your social media is performing: followers, views, likes, comments and your most popular videos, refreshed every day.",
+    example: <ExHub />,
+  },
+  {
+    path: "/app/portal/service",
+    selector: ".svc, main",
+    title: "Your service",
+    body: "Everything we provide you, what’s in your package and the agreement you signed, in one place.",
   },
   {
     path: "/app/portal/account",
@@ -70,15 +92,17 @@ const ALL_STEPS: Step[] = [
   },
   {
     path: "/app/portal/messages",
-    selector: "main",
+    selector: "[data-tour='messages'], main",
     title: "Messages",
     body: "Talk to the team directly. We’ll reply right here.",
+    example: <ExMessages />,
   },
   {
     path: "/app/portal/uploads",
     selector: "[data-tour='files-grid'], main",
     title: "Files",
     body: "Assets, raw footage, invoices, proposals and contracts, each in its own section. Tap one to open it.",
+    example: <ExFiles />,
   },
   {
     path: "/app/portal/logins",
@@ -88,17 +112,130 @@ const ALL_STEPS: Step[] = [
   },
   {
     path: "/app/portal/todo",
-    selector: ".stat-row, main",
+    selector: "[data-tour='todo'], .stat-row, main",
     title: "To-do",
     body: "Anything we need from you, so nothing holds your content up.",
+    example: <ExTodo />,
   },
   {
     path: "/app/portal/notes",
-    selector: "main",
+    selector: "[data-tour='notes'], main",
     title: "Notes",
-    body: "Jot down ideas and thoughts for your content whenever they come to you.",
+    body: "Jot down ideas and thoughts for your content whenever they come to you. Only you can read them.",
+    example: <ExNotes />,
   },
 ];
+
+/*
+ * The examples: small, plainly made-up previews of what each page
+ * holds, for when the real page has nothing on it yet.
+ */
+function ExVideos() {
+  return (
+    <div className="ct-ex-list">
+      {[
+        ["Video 3", "Ready to watch", true],
+        ["Video 2", "Posted 2 Dec", false],
+        ["Video 1", "Posted 28 Nov", false],
+      ].map(([t, s, hot]) => (
+        <div key={String(t)} className="ct-ex-row">
+          <span className="ct-ex-thumb" aria-hidden="true">▶</span>
+          <span className="ct-ex-grow">{t}</span>
+          <span className={hot ? "ct-ex-pill is-hot" : "ct-ex-pill"}>{s}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+function ExCalendar() {
+  const days = ["M", "T", "W", "T", "F", "S", "S"];
+  const marks: Record<number, string> = { 1: "●", 3: "▶", 5: "▶", 9: "▶", 12: "●", 13: "▶" };
+  return (
+    <div className="ct-ex-cal">
+      {days.map((d, i) => (
+        <span key={`h${i}`} className="ct-ex-cal-h">
+          {d}
+        </span>
+      ))}
+      {Array.from({ length: 14 }, (_, i) => (
+        <span key={i} className={marks[i] ? (marks[i] === "●" ? "ct-ex-day is-shoot" : "ct-ex-day is-post") : "ct-ex-day"}>
+          {i + 1}
+          {marks[i] && <b>{marks[i]}</b>}
+        </span>
+      ))}
+    </div>
+  );
+}
+function ExPlan() {
+  return (
+    <div className="ct-ex-tabs">
+      {["Overview", "Videos", "Branding", "Pillars", "Format", "Timeline"].map((t, i) => (
+        <span key={t} className={i === 0 ? "is-on" : undefined}>
+          {t}
+        </span>
+      ))}
+    </div>
+  );
+}
+function ExHub() {
+  return (
+    <div className="ct-ex-stats">
+      {[
+        ["Followers", "2,418", "+312"],
+        ["Views", "48.2k", "+21%"],
+        ["Likes", "3,906", "+18%"],
+      ].map(([l, v, d]) => (
+        <span key={l}>
+          <small>{l}</small>
+          <b>{v}</b>
+          <em>{d}</em>
+        </span>
+      ))}
+    </div>
+  );
+}
+function ExMessages() {
+  return (
+    <div className="ct-ex-chat">
+      <span className="is-them">Hi! Video 3 is ready for you to watch 🎬</span>
+      <span className="is-me">Love it, thank you!</span>
+    </div>
+  );
+}
+function ExFiles() {
+  return (
+    <div className="ct-ex-tabs">
+      {["Assets", "Raw Footage", "Invoices", "Proposals", "Contracts"].map((t) => (
+        <span key={t}>{t}</span>
+      ))}
+    </div>
+  );
+}
+function ExTodo() {
+  return (
+    <div className="ct-ex-list">
+      {["Send us your logo files", "Book your next shoot day"].map((t) => (
+        <div key={t} className="ct-ex-row">
+          <span className="ct-ex-box" aria-hidden="true" />
+          <span className="ct-ex-grow">{t}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+function ExNotes() {
+  return (
+    <div className="ct-ex-list">
+      <div className="ct-ex-row">
+        <span className="ct-ex-grow">
+          <b>Ideas for next month</b>
+          <br />
+          <small>Behind the scenes at our Friday event…</small>
+        </span>
+      </div>
+    </div>
+  );
+}
 
 const WELCOME: WelcomeScreen[] = [
   { lines: [<h1 key="a">Welcome to your marketing dashboard</h1>] },
@@ -137,11 +274,21 @@ function Arrow({ back = false }: { back?: boolean }) {
   );
 }
 
-export function ClientTour({ autoStart, hidden = [] }: { autoStart: boolean; hidden?: string[] }) {
+export function ClientTour({ autoStart, hidden = [], preview = false }: { autoStart: boolean; hidden?: string[]; preview?: boolean }) {
   const steps = useMemo(() => ALL_STEPS.filter((s) => !hidden.includes(s.path)), [hidden]);
+  // In a "view their CRM" preview, the walkthrough only starts when it
+  // was asked for ("Preview the walkthrough" adds ?tour=1); otherwise
+  // the ⓘ button is there to play it. It never counts as the client's
+  // own first look.
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (preview && new URLSearchParams(window.location.search).get("tour") === "1") setAsked(true);
+  }, [preview]);
   return (
     <GuidedTour
-      autoStart={autoStart}
+      autoStart={preview ? asked : autoStart}
+      markSeen={!preview}
+      preview={preview}
       steps={steps}
       welcome={WELCOME}
       home="/app/portal"
@@ -160,6 +307,7 @@ export function GuidedTour({
   replayWelcome = false,
   showInfo = true,
   onClosed,
+  preview = false,
 }: {
   autoStart: boolean;
   steps: Step[];
@@ -174,11 +322,19 @@ export function GuidedTour({
   showInfo?: boolean;
   /** Called whenever it closes, finished or not. */
   onClosed?: () => void;
+  /**
+   * Running inside the CEO's "view their CRM" window. Every page the
+   * tour opens has to keep ?_viewAs=1, or it loads as the viewer's own
+   * CRM instead of the person being previewed (empty pages, or worse,
+   * the viewer's own notes).
+   */
+  preview?: boolean;
 }) {
   const [mode, setModeRaw] = useState<Mode>(autoStart ? { kind: "welcome", screen: 0 } : { kind: "idle" });
   const router = useRouter();
   const pathname = usePathname();
   const marked = useRef(false);
+  const go = useCallback((p: string) => router.push(preview ? withViewAs(p) : p), [router, preview]);
   const closedRef = useRef(onClosed);
   closedRef.current = onClosed;
   const setMode = useCallback((m: Mode) => {
@@ -247,7 +403,7 @@ export function GuidedTour({
           index={mode.step}
           total={steps.length}
           pathname={pathname}
-          navigate={(p) => router.push(p)}
+          navigate={go}
           onBack={mode.step > 0 ? () => setMode({ kind: "tour", step: mode.step - 1 }) : null}
           onNext={() => (mode.step < steps.length - 1 ? setMode({ kind: "tour", step: mode.step + 1 }) : setMode({ kind: "done" }))}
           onClose={() => setMode({ kind: "idle" })}
@@ -278,7 +434,7 @@ export function GuidedTour({
               autoFocus
               onClick={() => {
                 setMode({ kind: "idle" });
-                router.push(home);
+                go(home);
               }}
             >
               Let&rsquo;s go
@@ -405,6 +561,8 @@ function Spotlight({
   const target = useRef<Element | null>(null);
   const pop = useRef<HTMLDivElement>(null);
   const [popH, setPopH] = useState(180);
+  // Nothing of theirs on this page yet: show the example instead.
+  const [blank, setBlank] = useState(false);
 
   // Take them to the page first. A path may carry a query that opens a
   // particular tab. Asked once per step: if the page sends them
@@ -435,6 +593,7 @@ function Spotlight({
     let tries = 0;
     target.current = null;
     setBox(null);
+    setBlank(false);
     const wanted = step.selector.split(",").map((x) => x.trim());
     const shown = (sel: string) => {
       const x = document.querySelector(sel) as HTMLElement | null;
@@ -442,10 +601,17 @@ function Spotlight({
     };
     const find = () => {
       if (cancelled) return;
+      // A page with nothing of theirs on it says so (data-tour-empty):
+      // the card then shows the step's example, and points at the real
+      // spot if there is one (an empty calendar is still a calendar),
+      // else at the empty message.
+      const empty = shown("main [data-tour-empty]");
+      if (empty) setBlank(true);
       // The first choice is waited for (pages load their parts after
       // they appear); the fallbacks only after a few seconds.
-      const el = shown(wanted[0]) ?? (tries > 30 ? wanted.slice(1).map(shown).find(Boolean) ?? null : null);
+      const el = shown(wanted[0]) ?? (empty && tries > 3 ? empty : null) ?? (tries > 30 ? wanted.slice(1).map(shown).find(Boolean) ?? null : null);
       if (el || tries > 40) {
+        if (!el || (tries > 30 && !shown(wanted[0]))) setBlank(true);
         target.current = el ?? document.querySelector("main");
         // Clear of the sticky header and menu at the top.
         const head = headBottom();
@@ -493,7 +659,7 @@ function Spotlight({
 
   useLayoutEffect(() => {
     if (pop.current) setPopH(pop.current.offsetHeight);
-  }, [box]);
+  }, [box, blank]);
 
   // Arrow keys and Enter move through the tour.
   useEffect(() => {
@@ -562,6 +728,12 @@ function Spotlight({
         </div>
         <h3 id="ct-step-title">{step.title}</h3>
         <p>{step.body}</p>
+        {blank && step.example && (
+          <div className="ct-ex">
+            <span className="ct-ex-label">Example · yours will show here</span>
+            {step.example}
+          </div>
+        )}
         <div className="ct-pop-row">
           {onBack ? (
             <button type="button" className="ct-ghost ct-sm" onClick={onBack}>

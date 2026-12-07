@@ -36,6 +36,11 @@ function londonDay(iso: string): string {
   return new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 }
 
+/** The day a video sits on a calendar: the day it actually went out once posted, else its planned day. */
+export function videoDay(v: Pick<ContentVideo, "publish_on" | "posted_at">): string {
+  return v.posted_at ? londonDay(v.posted_at) : v.publish_on!;
+}
+
 export function clientVideoMarkers(
   videos: ContentVideo[],
   uploads: Map<string, LinkedUpload>,
@@ -46,11 +51,13 @@ export function clientVideoMarkers(
 
   for (const v of dated) {
     const stage = videoStage(v, v.submission_id ? uploads.get(v.submission_id) : null);
+    // Once it has gone out, the day it actually went out: a video
+    // posted on another day than planned shows on the day it was posted.
     markers.push({
       id: v.id,
-      date: v.publish_on!,
+      date: videoDay(v),
       kind: "video",
-      title: `Posting: ${videoLabel(v)}`,
+      title: `${v.posted_at ? "Posted" : "Posting"}: ${videoLabel(v)}`,
       detail: [v.title && v.pillar ? v.pillar : null, STAGE_LABEL[stage].client].filter(Boolean).join(" · "),
       href: opts.videoHref ? opts.videoHref(v) : null,
     });

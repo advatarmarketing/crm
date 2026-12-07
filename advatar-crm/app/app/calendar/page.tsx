@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { videoDay } from "@/lib/client-calendar";
 import { createClient } from "@/lib/supabase/server";
 import { MonthCalendar, type CalendarMarker } from "@/components/MonthCalendar";
 import { STAGE_LABEL, loadVideos, todayKey, videoLabel, videoStage } from "@/lib/videos";
@@ -178,7 +179,7 @@ export default async function CalendarPage({
       const clientName = clientNameById.get(v.client_id) ?? "Client";
       return {
         id: v.id,
-        date: v.publish_on!,
+        date: videoDay(v),
         kind: "video" as const,
         title: selectedClient ? videoLabel(v) : `${clientName}: ${videoLabel(v)}`,
         detail: [clientName, v.pillar, late ? "Late — nothing uploaded" : STAGE_LABEL[stage].team].filter(Boolean).join(" · "),

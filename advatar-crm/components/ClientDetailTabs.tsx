@@ -1,5 +1,6 @@
 "use client";
 
+import { PreviewClientButton } from "@/components/PreviewClientButton";
 import { useEffect, useState, type ReactNode } from "react";
 import { AvatarUpload } from "./AvatarUpload";
 import { ClientInfoForm } from "./ClientInfoForm";
@@ -93,6 +94,7 @@ export function ClientDetailTabs({
   credentialsKeyProblem = null,
   suggestedCredentialsKey = "",
   isCeo = false,
+  previewLoginId,
   clientPackage = null,
   packagePresets = [],
   packageAvailable = false,
@@ -148,6 +150,8 @@ export function ClientDetailTabs({
   credentialsKeyProblem?: "missing" | "too-short" | null;
   suggestedCredentialsKey?: string;
   isCeo?: boolean;
+  /** The client's own login, for "Preview their CRM"; null when they have none. */
+  previewLoginId?: string | null;
   /** 0041: null when nobody has set this client's package yet. */
   clientPackage?: ClientPackage | null;
   packagePresets?: PackagePreset[];
@@ -203,9 +207,11 @@ export function ClientDetailTabs({
 
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 20, marginBottom: 24 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 20, marginBottom: 24, flexWrap: "wrap" }}>
         <AvatarUpload clientId={client.id} initialUrl={client.avatar_url} name={client.name} />
         <h1 style={{ fontFamily: "var(--font-display)", fontSize: 32, margin: 0 }}>{client.name}</h1>
+        {/* CEO only: see their CRM exactly as they do, read-only. */}
+        {isCeo && previewLoginId !== undefined && <PreviewClientButton clientName={client.name} loginId={previewLoginId} />}
       </div>
 
       <div

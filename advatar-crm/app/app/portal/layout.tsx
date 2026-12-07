@@ -5,6 +5,8 @@ import { PortalNav } from "@/components/PortalNav";
 import { loadClientService } from "@/lib/proposals/service";
 import { RealtimeRefresh } from "@/components/RealtimeRefresh";
 import { ClientTour } from "@/components/portal/ClientTour";
+import { headers } from "next/headers";
+import { VIEW_AS_HEADER } from "@/lib/view-as";
 
 // Phase 9: shared shell for every /app/portal/* page. Does the one
 // check every portal page previously had to repeat on its own (Phase
@@ -103,7 +105,10 @@ export default async function PortalLayout({ children }: { children: ReactNode }
       />
       <PortalNav hidden={hidden} />
       {children}
-      <ClientTour autoStart={firstVisit} hidden={hidden} />
+      {/* In the CEO's "view their CRM" window the tour keeps the
+          preview on every page it opens, and never uses up the
+          client's own first look. */}
+      <ClientTour autoStart={firstVisit} hidden={hidden} preview={headers().get(VIEW_AS_HEADER) !== null} />
     </div>
   );
 }

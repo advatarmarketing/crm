@@ -176,11 +176,12 @@ export default async function PortalVideosPage() {
       <p style={{ fontSize: 14, color: "var(--text-2)", margin: "0 0 28px", maxWidth: "62ch", lineHeight: 1.6 }}>{intro}</p>
 
       {delivered.length === 0 && comingUp.length === 0 && (
-        <div className="card card-pad" style={{ color: "var(--text-2)" }}>
+        <div className="card card-pad" style={{ color: "var(--text-2)" }} data-tour-empty>
           Your first videos are in production. They’ll appear here the moment they’re ready, and you’ll get a notification.
         </div>
       )}
 
+      <div data-tour="videos">
       {waiting.length > 0 && (
         <section className="section" style={{ marginBottom: 36 }}>
           <h2 style={h2}>
@@ -238,6 +239,7 @@ export default async function PortalVideosPage() {
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>{extrasShown.map(card)}</div>
         </section>
       )}
+      </div>
     </main>
   );
 }
