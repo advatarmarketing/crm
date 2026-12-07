@@ -449,7 +449,7 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
           </>
         ) : (
           <p className="vm-hint">
-            No follower counts {range.from ? "in this time" : ""} yet. They&rsquo;re read every day at 5pm once a profile link is added on the Content Hub tab.
+            No follower counts {range.from ? "in this time" : ""} yet. They&rsquo;re read once a profile link is added on the Content Hub tab: press Refresh now there, or choose an automatic refresh.
           </p>
         )}
       </section>
@@ -520,7 +520,7 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
         )}
         <p className="vm-hint">
           {metric === "followers"
-            ? "The follower count at the end of each " + unit + ", from the daily 5pm readings."
+            ? "The follower count at the end of each " + unit + ", from the latest reading in it."
             : `Each video's latest ${metric}, counted on the ${unit} it went out${running ? ", adding up from the start of the time chosen" : ""}.`}
         </p>
       </section>
@@ -550,7 +550,7 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
             <>
               <p className="vm-hint">
                 Linked, but no numbers yet.{" "}
-                Instagram and TikTok fill in by themselves at the next 5pm read, or a few minutes after you press Refresh now above. For other platforms, type the numbers in.
+                Instagram and TikTok fill in a few minutes after you press Refresh now above, or at the client&rsquo;s next automatic refresh. For other platforms, type the numbers in.
               </p>
               <div className="perf-posts">
                 {s.missingNumbers.map((m) => (

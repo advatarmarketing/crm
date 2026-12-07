@@ -1,0 +1,1 @@
+alter table public.clients add column if not exists social_refresh_days integer; alter table public.clients drop constraint if exists clients_social_refresh_days_range; alter table public.clients add constraint clients_social_refresh_days_range check (social_refresh_days is null or social_refresh_days between 1 and 60);

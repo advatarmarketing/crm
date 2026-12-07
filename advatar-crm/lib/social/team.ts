@@ -52,10 +52,17 @@ export interface TeamSide {
    * read yet, or no profile link.
    */
   readBy: Record<"instagram" | "tiktok" | "facebook", "apify" | "screenshot" | null> & { lastAt: Record<"instagram" | "tiktok" | "facebook", string | null> };
+  /**
+   * 0071: days between automatic refreshes; null = only when the team
+   * presses Refresh now. Undefined before 0071 (everyone daily, as before).
+   */
+  refreshDays: number | null | undefined;
+  /** The latest good profile reading, any platform: automatic refreshes count from it. */
+  lastGoodRead: string | null;
 }
 
 export async function loadTeamSide(supabase: Db, clientId: string): Promise<TeamSide> {
-  const [{ data: readings }, { data: runs }, budget] = await Promise.all([
+  const [{ data: readings }, { data: runs }, budget, schedule] = await Promise.all([
     supabase
       .from("social_readings")
       .select("id, platform, kind, status, taken_at, url, problem, followers, stats, screenshot_path, run_id")
@@ -69,6 +76,7 @@ export async function loadTeamSide(supabase: Db, clientId: string): Promise<Team
       .order("created_at", { ascending: false })
       .limit(1),
     budgetUse().catch(() => null),
+    supabase.from("clients").select("social_refresh_days").eq("id", clientId).maybeSingle(),
   ]);
 
   type Row = { id: string; platform: string; kind: "profile" | "post"; status: string; taken_at: string; url: string; problem: string | null; followers: number | null; stats: ReviewItem["stats"]; screenshot_path: string | null; run_id: string | null };
@@ -135,5 +143,7 @@ export async function loadTeamSide(supabase: Db, clientId: string): Promise<Team
     refreshReady: !!process.env.GITHUB_ACTIONS_TOKEN?.trim(),
     budget,
     readBy: { instagram: ig.by, tiktok: tt.by, facebook: fb.by, lastAt: { instagram: ig.at, tiktok: tt.at, facebook: fb.at } },
+    refreshDays: schedule.error ? undefined : ((schedule.data as { social_refresh_days?: number | null } | null)?.social_refresh_days ?? null),
+    lastGoodRead: rows.find((r) => r.kind === "profile" && r.status === "ok")?.taken_at ?? null,
   };
 }

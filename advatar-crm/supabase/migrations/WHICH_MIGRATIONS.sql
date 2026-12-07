@@ -195,6 +195,10 @@ from (
     (
       '0070', 'The Professional Replier for operations managers',
       case when pg_get_functiondef('public.can_use_replier()'::regprocedure) like '%operations_manager%' then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0071', 'Choose how often each client''s social numbers refresh',
+      case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'clients' and column_name = 'social_refresh_days') then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

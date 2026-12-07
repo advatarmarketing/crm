@@ -102,7 +102,7 @@ export async function saveSocialSetupAction(clientId: string, input: SetupInput)
   }
 
   refresh(clientId);
-  return { ok: true, urls, message: "Saved. New links are read at 5pm, or press Refresh now." };
+  return { ok: true, urls, message: "Saved. Press Refresh now to read the new links." };
 }
 
 /**
@@ -114,7 +114,7 @@ export async function refreshNowAction(clientId: string): Promise<Result> {
   if (!who.ok) return who;
 
   const token = process.env.GITHUB_ACTIONS_TOKEN?.trim();
-  if (!token) return { ok: false, error: "Refresh now isn't set up yet: add GITHUB_ACTIONS_TOKEN in Vercel. The daily 5pm update still runs." };
+  if (!token) return { ok: false, error: "Refresh now isn't set up yet: add GITHUB_ACTIONS_TOKEN in Vercel. Automatic refreshes still run for clients that have one." };
 
   const admin = createAdminClient();
   const { data: client } = await admin.from("clients").select("social_urls").eq("id", clientId).maybeSingle();
@@ -160,6 +160,24 @@ export async function refreshNowAction(clientId: string): Promise<Result> {
   }
   refresh(clientId);
   return { ok: true, message: "Started. New numbers usually appear in 3–5 minutes." };
+}
+
+/**
+ * How often this client's numbers refresh by themselves (0071): null for
+ * only when the team presses Refresh now, or every 1–60 days at the
+ * 5pm update.
+ */
+export async function saveRefreshScheduleAction(clientId: string, days: number | null): Promise<Result> {
+  const who = await teamOn(clientId);
+  if (!who.ok) return who;
+  if (days !== null && (!Number.isInteger(days) || days < 1 || days > 60)) return { ok: false, error: "Choose between 1 and 60 days." };
+  const { error } = await createAdminClient().from("clients").update({ social_refresh_days: days }).eq("id", clientId);
+  if (error) return { ok: false, error: /social_refresh_days/.test(error.message) ? "Run database update 0071 in Supabase first." : error.message };
+  refresh(clientId);
+  return {
+    ok: true,
+    message: days === null ? "Saved. Numbers now only refresh when you press Refresh now." : `Saved. Numbers refresh ${days === 1 ? "every day" : `every ${days} days`} at the 5pm update.`,
+  };
 }
 
 /** Staff decide on a reading the safety checks held back. */

@@ -6036,3 +6036,12 @@ textarea.vsl-input {
 .cap-result-text { white-space: pre-wrap; margin: 0 0 10px; line-height: 1.55; font-size: 14px; }
 .cap-result-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cap-result-row .cap-count { margin-right: auto; }
+
+/* Refresh now and the automatic refresh schedule (0071), side by side. */
+.sh-refresh-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 28px; margin: 14px 0; }
+.sh-refresh-row .sh-refresh { margin: 0; }
+.sh-sched { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sh-sched-field { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+.sh-sched-field > span:first-child { font-weight: 600; color: var(--text-1); }
+.sh-sched-num input { width: 70px; }
+.sh-sched-off { margin: 0; }
