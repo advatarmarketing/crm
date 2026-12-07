@@ -131,7 +131,7 @@ export default async function TeamAccessPage() {
       <h2 className="section-title" style={{ margin: "36px 0 8px" }}>Professional Replier</h2>
       <p style={{ fontFamily: "var(--font-body)", fontSize: 13.5, color: "var(--text-2)", margin: "0 0 16px", lineHeight: 1.6 }}>
         Who sees the Professional Replier on the Messages page: paste a client&rsquo;s message, get the best reply and two
-        others. Messages that need you first come to you as a to-do. You always have it.
+        others. Messages that need you first come to you as a to-do. You and operations managers always have it.
       </p>
       <ReplierAccessTable rows={ownRows.map((r) => ({ ...r, on: onReplier.has(r.id) }))} available={!replierRes.error} />
       <p style={{ marginTop: 28 }}>

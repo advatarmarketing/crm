@@ -14,12 +14,15 @@ function signed(n: number | null): string {
   return `${n > 0 ? "+" : n < 0 ? "−" : ""}${compactNumber(Math.abs(n))}`;
 }
 
-function Growth({ value, since }: { value: number | null; since?: string | null }) {
+function Growth({ value, since, from }: { value: number | null; since?: string | null; from?: "start" | "first" | null }) {
   if (value == null) return <span className="sh-growth sh-muted">Growth shows after a second day of data</span>;
+  // Only when the count starts later than the period chosen, and why:
+  // the day we started work, or the first daily reading.
+  const why = !since ? null : from === "start" ? ` since we started, ${dayLabel(since)}` : ` since ${dayLabel(since)}, the first daily reading`;
   return (
     <span className="sh-growth" data-dir={value > 0 ? "up" : value < 0 ? "down" : "flat"}>
       {signed(value)}
-      {since ? <span className="sh-muted"> since {dayLabel(since)}</span> : null}
+      {why ? <span className="sh-muted">{why}</span> : null}
     </span>
   );
 }
@@ -71,7 +74,7 @@ function AccountCard({ p, team }: { p: PlatformResult; team: boolean }) {
             <span className="sh-muted">{p.platform === "youtube" ? "subscribers" : "followers"}</span>
           </div>
           <div className="sh-account-trend">
-            <Growth value={p.growth} since={p.growthSince} />
+            <Growth value={p.growth} since={p.growthSince} from={p.growthFrom} />
             {p.series.length > 1 && <Sparkline values={p.series.map((s) => s.followers)} color={`rgb(${meta.rgb})`} width={140} height={34} />}
           </div>
           <dl className="sh-account-dl">

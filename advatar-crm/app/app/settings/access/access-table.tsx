@@ -250,10 +250,18 @@ export function ReplierAccessTable({ rows: initial, available }: { rows: OwnCont
               <span className="access-muted">{ROLE_WORD[r.role] ?? r.role}</span>
             </div>
             <div className="access-switches">
-              <label className="access-switch" title="Sees the Professional Replier tab on Messages">
-                <input type="checkbox" checked={r.on} disabled={!available} onChange={() => flip(r)} aria-label={`${r.name}: Professional Replier`} />
-                <span>Professional Replier</span>
-              </label>
+              {r.role === "operations_manager" ? (
+                // 0070: operations always have it, like the CEO.
+                <label className="access-switch" title="Operations managers always have the Professional Replier">
+                  <input type="checkbox" checked disabled aria-label={`${r.name}: Professional Replier, always on`} />
+                  <span>Professional Replier · always on</span>
+                </label>
+              ) : (
+                <label className="access-switch" title="Sees the Professional Replier tab on Messages">
+                  <input type="checkbox" checked={r.on} disabled={!available} onChange={() => flip(r)} aria-label={`${r.name}: Professional Replier`} />
+                  <span>Professional Replier</span>
+                </label>
+              )}
             </div>
           </div>
         ))}
