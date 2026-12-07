@@ -178,9 +178,11 @@ export async function middleware(request: NextRequest) {
     };
 
     // Re-checked here rather than trusted from the cookie, so ending
-    // somebody's CEO access ends their open previews too.
-    if (role !== "ceo") return ownView();
+    // somebody's CEO or operations access ends their open previews too.
+    // Operations managers may only look at a client's CRM (the client's
+    // page offers it for clients they can see); the CEO at anyone's.
     if (!preview || preview.viewer !== user.id) return ownView();
+    if (role !== "ceo" && !(role === "operations_manager" && preview.role === "client")) return ownView();
 
     // What makes this a viewing tool rather than an impersonation one.
     // Server actions are POSTs to the page's own URL, so refusing
