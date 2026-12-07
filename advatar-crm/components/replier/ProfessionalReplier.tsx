@@ -10,7 +10,7 @@ import {
   rateRunAction,
   savePlaybookAction,
 } from "@/app/app/messages/replier-actions";
-import { CHANNELS, REPLYING_AS, type Channel, type Playbook, type ReplierExample, type ReplierRun, type ReplyingAs } from "@/lib/replier";
+import { CHANNELS, REPLYING_AS, type Channel, type Playbook, type ReplierExample, type ReplierMode, type ReplierRun, type ReplyingAs } from "@/lib/replier";
 
 /**
  * Paste a client's message, get the best reply and two more. When the
@@ -52,6 +52,9 @@ export function ProfessionalReplier({
   const [current, setCurrent] = useState<ReplierRun | null>(
     (focusRun && ([...initialRuns, ...waiting].find((r) => r.id === focusRun) ?? null)) || null
   );
+  // Reply to a client's message, or write a new one from scratch (0072).
+  const [mode, setMode] = useState<ReplierMode>("reply");
+  const compose = mode === "compose";
   const [message, setMessage] = useState("");
   const [extra, setExtra] = useState("");
   const [clientId, setClientId] = useState("");
@@ -66,7 +69,7 @@ export function ProfessionalReplier({
   function write() {
     setError(null);
     start(async () => {
-      const res = await generateRepliesAction({ message, clientId: clientId || null, replyingAs: role, channel, extra });
+      const res = await generateRepliesAction({ message, clientId: clientId || null, replyingAs: role, channel, extra, mode });
       if (res.error || !res.run) return setError(res.error ?? "Something went wrong.");
       setRuns((rs) => [res.run!, ...rs].slice(0, 30));
       setCurrent(res.run);
@@ -84,7 +87,10 @@ export function ProfessionalReplier({
       <header className="pr-head">
         <div>
           <h2 className="pr-title">Professional Replier</h2>
-          <p className="pr-sub">Paste a client&rsquo;s message. You get the best reply to send, two other good ones, and a warning when it needs the CEO first.</p>
+          <p className="pr-sub">
+            Paste a client&rsquo;s message, or say what you want to send them. You get the best version, two other good ones, and a warning when it needs
+            the CEO first.
+          </p>
         </div>
       </header>
 
@@ -107,7 +113,31 @@ export function ProfessionalReplier({
         </section>
       )}
 
-      <section className="card card-pad pr-form" aria-label="The client's message">
+      <section className="card card-pad pr-form" aria-label={compose ? "A new message" : "The client's message"}>
+        <div className="pr-modes" role="tablist" aria-label="What to write">
+          {(
+            [
+              ["reply", "Reply to a message"],
+              ["compose", "Write a new message"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={mode === id}
+              className="pr-mode"
+              onClick={() => {
+                if (mode === id) return;
+                setMode(id);
+                setMessage("");
+                setError(null);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         {!keyOn && <p className="access-note">This needs the ANTHROPIC_API_KEY in Vercel&rsquo;s settings, the same key the meeting reader uses.</p>}
         <div className="pr-row">
           <label>
@@ -122,7 +152,7 @@ export function ProfessionalReplier({
             </select>
           </label>
           <label>
-            <span className="vm-label">Replying as</span>
+            <span className="vm-label">{compose ? "Writing as" : "Replying as"}</span>
             <select value={role} onChange={(e) => setRole(e.target.value as ReplyingAs)}>
               {REPLYING_AS.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -144,12 +174,16 @@ export function ProfessionalReplier({
         </div>
         {clientId && <ReplyNotes clientId={clientId} />}
         <label className="pr-msg">
-          <span className="vm-label">The client&rsquo;s message</span>
+          <span className="vm-label">{compose ? "What should the message say?" : "The client’s message"}</span>
           <textarea
             rows={5}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder={"Paste it here, e.g.\n“Hey, just wondering when you’re coming to film this month?”"}
+            placeholder={
+              compose
+                ? "e.g. Let them know the shoot has moved to Thursday at 10am, and ask them to send their logo files before then."
+                : "Paste it here, e.g.\n“Hey, just wondering when you’re coming to film this month?”"
+            }
             maxLength={8000}
           />
         </label>
@@ -159,7 +193,7 @@ export function ProfessionalReplier({
         </details>
         <div className="pr-actions">
           <button type="button" className="btn btn-primary" onClick={write} disabled={pending || !message.trim() || !keyOn}>
-            {pending ? "Writing replies… (about 20 seconds)" : "Write replies"}
+            {pending ? `Writing ${compose ? "the message" : "replies"}… (about 20 seconds)` : compose ? "Write the message" : "Write replies"}
           </button>
           {current && (
             <button
@@ -192,7 +226,9 @@ export function ProfessionalReplier({
               <li key={r.id}>
                 <button type="button" onClick={() => setCurrent(r)} aria-pressed={current?.id === r.id}>
                   <span className="pr-h-when">{when(r.created_at)}</span>
-                  <span className="pr-h-msg">{r.client_message.replace(/\s+/g, " ").slice(0, 90)}</span>
+                  <span className="pr-h-msg">
+                    {r.mode === "compose" ? <span className="pill">New message</span> : null} {r.client_message.replace(/\s+/g, " ").slice(0, 90)}
+                  </span>
                   {r.client_id && <span className="pr-h-client">{clientName.get(r.client_id)}</span>}
                   {r.needs_ceo && <span className="pill pill-warn">Needs CEO</span>}
                   {r.chosen != null && <span className="pill">Sent option {r.chosen + 1}</span>}
@@ -216,6 +252,7 @@ function Result({ run, isCeo, mine, clientName, onChange }: { run: ReplierRun; i
   const [exampleNote, setExampleNote] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const r = run.result;
+  const compose = run.mode === "compose";
 
   async function copy(i: number) {
     try {
@@ -249,11 +286,11 @@ function Result({ run, isCeo, mine, clientName, onChange }: { run: ReplierRun; i
         Replies
       </h3>
       <div className="pr-quote">
-        <span className="vm-label">{clientName ?? "Client"} said</span>
+        <span className="vm-label">{compose ? `You asked for a new message${clientName ? ` to ${clientName}` : ""}` : `${clientName ?? "Client"} said`}</span>
         <p>{run.client_message}</p>
       </div>
       <p className="pr-understanding">
-        <span>What they&rsquo;re asking</span> {r.understanding}
+        <span>{compose ? "What it needs to say" : "What they’re asking"}</span> {r.understanding}
       </p>
 
       <NotIncludedBox items={r.not_included} />
@@ -262,7 +299,9 @@ function Result({ run, isCeo, mine, clientName, onChange }: { run: ReplierRun; i
         <div className="pr-ceo" role="status">
           <strong>Needs the CEO first: {r.ceo_reason}</strong>
           <p>
-            These are holding replies: they don&rsquo;t agree to, price or promise anything.{" "}
+            {compose
+              ? "Check with the CEO before sending any of these: nothing in them is final until they agree."
+              : "These are holding replies: they don’t agree to, price or promise anything."}{" "}
             {isCeo && !mine ? "You’ve been sent this as a to-do." : isCeo ? "Decide, then reply." : "The CEO has been sent a to-do, so speak to them before going further."}
           </p>
           {r.note_to_ceo && <p className="pr-ceo-note">{r.note_to_ceo}</p>}
@@ -273,7 +312,7 @@ function Result({ run, isCeo, mine, clientName, onChange }: { run: ReplierRun; i
         {r.replies.map((x, i) => (
           <li key={i} className="pr-reply" data-best={i === 0 ? "" : undefined} data-chosen={run.chosen === i ? "" : undefined}>
             <div className="pr-reply-head">
-              <span className="pr-badge">{i === 0 ? "Best reply" : `Option ${i + 1}`}</span>
+              <span className="pr-badge">{i === 0 ? (compose ? "Best version" : "Best reply") : `Option ${i + 1}`}</span>
               <span className="pr-reply-label">{x.label}</span>
               <button type="button" className={i === 0 ? "btn btn-primary pr-copy" : "btn pr-copy"} onClick={() => copy(i)} aria-label={`Copy ${i === 0 ? "the best reply" : `option ${i + 1}`}`}>
                 {copied === i ? "Copied ✓" : "Copy"}
@@ -283,7 +322,7 @@ function Result({ run, isCeo, mine, clientName, onChange }: { run: ReplierRun; i
               {x.text}
             </p>
             <p className="pr-why">{x.why}</p>
-            {isCeo && (
+            {isCeo && !compose && (
               <div className="pr-ex">
                 {saving === i ? (
                   <div className="pr-ex-form">

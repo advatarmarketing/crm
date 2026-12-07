@@ -362,6 +362,17 @@ replies don't agree to it: they explain what's included and offer it as an
 extra. If a client has no package set, nothing is assumed to be included,
 so set each client's package on their Package tab.
 
+### Writing a new message from scratch
+The Professional Replier has two tabs: **Reply to a message** and **Write a
+new message**. In the second, nobody has written to you: choose the client,
+who it's from and where it's going, and say what the message should say
+(e.g. "Let them know the shoot has moved to Thursday at 10am and ask for
+their logo files"). You get the best version and two others to copy. The
+same checks apply: it won't offer anything their package doesn't include
+(it lists it instead), leaves [placeholders] for anything it doesn't know,
+and flags anything that needs the CEO first. Needs database update 0072 to
+label these as new messages in the history.
+
 ### Suggested replies in the client chat
 In **Messages → Clients**, open a client's conversation and press
 **✦ Suggested replies** above the message box (a dot means the client has

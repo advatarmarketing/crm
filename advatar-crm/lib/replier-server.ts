@@ -8,7 +8,7 @@ import { loadClientWork } from "@/lib/client-work";
 import { REVISION_LABELS, describePackage, describePosting, packageFromRow, type PackageSettings } from "@/lib/packages";
 import { loadClientService } from "@/lib/proposals/service";
 import { addDays, todayKey } from "@/lib/videos";
-import { CHANNELS, REPLYING_AS, type Channel, type Playbook, type ReplierExample, type ReplierResult, type ReplyingAs } from "@/lib/replier";
+import { CHANNELS, REPLYING_AS, type Channel, type Playbook, type ReplierExample, type ReplierMode, type ReplierResult, type ReplyingAs } from "@/lib/replier";
 
 /**
  * Professional Replier: one call to Claude with the CEO's playbook, a
@@ -199,6 +199,38 @@ export async function clientContext(supabase: Db, clientId: string | null): Prom
   return { name: c.name, text: out.join("\n") };
 }
 
+/**
+ * A new message from scratch (0072): nobody has written, so instead of a
+ * client's message there's what the team member wants to say. The same
+ * checks apply to what the message would offer or commit to.
+ */
+function composePrompt(
+  input: { context: string; message: string; extra: string | null; senderName: string | null; channel: Channel },
+  role: string
+): string {
+  return `<crm_information>
+Today: ${todayKey()}
+${input.context}
+</crm_information>
+
+<writing>
+From: ${input.senderName ? `${input.senderName}, ` : ""}${role} at Advatar
+Channel: ${CHANNEL_NOTE[input.channel]}
+</writing>
+${input.extra ? `\n<from_the_team>\n${input.extra}\n</from_the_team>\n` : ""}
+<what_to_write>
+${input.message}
+</what_to_write>
+
+This time nobody has messaged. The team member wants a new message to send to the client, written from scratch, that does what's in <what_to_write>. Write three versions of that message (the "replies" in your output are the three versions; the best first), each ready to send as it is.
+
+The same rules apply as for replies: state only facts from the CRM information, the playbook or what the team member gave you; for anything missing (a date, a time, a price, a name) leave a short placeholder in [square brackets] and list it under check_first. In "understanding", say in one sentence what the message needs to get across.
+
+Check what the message would offer or agree to against what the client pays for. If it would offer something their package, agreement or the team's notes don't include, leave that offer out of the message, list it under not_included ("request" is what it would have offered) and say why. If what the team member asked for touches the needs-the-CEO list or commits Advatar to something not already agreed, set needs_ceo and write note_to_ceo; still write the three versions as asked, so the CEO can approve one, without making any commitment sound final.
+
+Write the three versions.`;
+}
+
 export async function writeReplies(input: {
   playbook: Playbook;
   examples: ReplierExample[];
@@ -209,10 +241,12 @@ export async function writeReplies(input: {
   senderName: string | null;
   channel: Channel;
   clientId: string | null;
+  /** "compose": nobody has written; `message` is what the team wants to say (0072). */
+  mode?: ReplierMode;
 }): Promise<{ ok: true; result: ReplierResult; model: string; costUsd: number } | { ok: false; error: string }> {
   if (!replierOn()) return { ok: false, error: "The Professional Replier needs the ANTHROPIC_API_KEY in Vercel’s settings." };
   const role = REPLYING_AS.find((r) => r.id === input.replyingAs)?.label ?? "Advatar";
-  const user = `<crm_information>
+  const user = input.mode === "compose" ? composePrompt(input, role) : `<crm_information>
 Today: ${todayKey()}
 ${input.context}
 </crm_information>

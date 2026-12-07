@@ -5,6 +5,8 @@
 
 export type ReplyingAs = "sales" | "videographer" | "operations" | "ceo";
 export type Channel = "whatsapp" | "instagram" | "email" | "text" | "app";
+/** Replying to a client's message, or writing a new one from scratch (0072). */
+export type ReplierMode = "reply" | "compose";
 
 export const REPLYING_AS: { id: ReplyingAs; label: string }[] = [
   { id: "sales", label: "Sales" },
@@ -61,6 +63,8 @@ export interface ReplierRun {
   rating: -1 | 1 | null;
   feedback: string | null;
   created_at: string;
+  /** 0072. Missing on older runs and before the update: a reply. */
+  mode?: ReplierMode;
 }
 
 export interface Playbook {

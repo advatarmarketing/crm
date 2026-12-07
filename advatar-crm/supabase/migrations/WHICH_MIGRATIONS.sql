@@ -199,6 +199,10 @@ from (
     (
       '0071', 'Choose how often each client''s social numbers refresh',
       case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'clients' and column_name = 'social_refresh_days') then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0072', 'The Professional Replier writes new messages from scratch',
+      case when exists (select 1 from pg_constraint where conname = 'replier_runs_mode_check') then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;
