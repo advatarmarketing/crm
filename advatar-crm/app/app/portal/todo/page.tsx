@@ -115,13 +115,15 @@ export default async function PortalTodoPage() {
       )}
 
       {entries.length === 0 ? (
-        <EmptyState
-          title="Nothing outstanding"
-          body="There's nothing your team is waiting on from you right now. Anything that comes up will land here."
-        />
+        <div data-tour-empty>
+          <EmptyState
+            title="Nothing outstanding"
+            body="There's nothing your team is waiting on from you right now. Anything that comes up will land here."
+          />
+        </div>
       ) : (
         <>
-          <div className="stat-row">
+          <div className="stat-row" data-tour="todo">
             <StatTile label="Outstanding" value={String(open.length)} tone={open.length === 0 ? "ok" : "neutral"} />
             <StatTile
               label="Overdue"

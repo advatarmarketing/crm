@@ -386,6 +386,25 @@ It shows once per person. They can replay the tour, or just the welcome, from th
 
 The wording lives in `lib/team-tour.tsx`. Ask for changes there.
 
+## Previewing a client's CRM and walkthrough
+
+On any client's page (CEO only), the top-right corner has:
+
+- **Preview their CRM**: their portal exactly as they see it, read-only,
+  in a window over yours. Close it to come back where you were.
+- **▶ Walkthrough**: the same, with the welcome and guided tour they get the
+  first time they sign in. Watching it doesn't use up theirs. Inside any
+  preview, the ⓘ button in the corner plays the tour again.
+
+The tour shows their real videos, calendar, content plan and so on. Where a
+page has nothing on it yet, the tour card shows a small example of what
+will be there. If a client has no login yet, the corner says so and links
+to **Logins** to create one.
+
+The client's calendar shows their shoot days, every posting day and any
+bookings attached to them, the same as the client's **Calendar** tab. Once
+a video is marked posted, it shows on the day it actually went out.
+
 ## Proposals and payment (Prospects)
 
 A proposal is a link you send a prospect. It opens as an animated slideshow in the CRM's own style.

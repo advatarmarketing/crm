@@ -115,54 +115,61 @@ export default async function PortalCalendarPage() {
       </p>
 
       {entries.length === 0 && markers.length === 0 ? (
-        <EmptyState
-          title="Nothing booked in yet"
-          body="Once your team schedules a shoot or a session, it appears here — and you'll get a notification when it's set."
-        />
-      ) : (
-        <>
-          <div className="stat-row">
-            <StatTile
-              label="Next up"
-              value={
-                next
-                  ? new Date(next.starts_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
-                  : "—"
-              }
-              tone={next ? "accent" : "neutral"}
-              hint={next?.title ?? "nothing scheduled"}
-            />
-            {markers.some((m) => m.kind === "video") && (
-              <StatTile
-                label="Next video out"
-                value={nextVideo ? new Date(`${nextVideo.date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "—"}
-                tone={nextVideo ? "accent" : "neutral"}
-                hint={nextVideo?.title ?? "none scheduled"}
-              />
-            )}
-            <StatTile label="This week" value={String(thisWeek.length)} hint="bookings, next seven days" />
-            <StatTile label="Coming up" value={String(upcoming.length)} hint="from today onwards" />
-          </div>
-
-          <MonthCalendar
-            events={entries}
-            categories={shownCategories}
-            markers={markers}
-            videoToggle={markers.some((m) => m.kind === "video")}
+        <div data-tour-empty style={{ marginBottom: 20 }}>
+          <EmptyState
+            compact
+            title="Nothing booked in yet"
+            body="Once your team schedules a shoot, a call or a video going out, it appears here, and you'll get a notification when it's set."
           />
-
-          <section className="section" style={{ marginTop: 36, maxWidth: 780 }}>
-            <div className="section-head">
-              <h2 className="section-title">Coming up</h2>
-              <p className="section-sub">Soonest first</p>
-            </div>
-            <SchedulePanel
-              initialEvents={upcoming}
-              categories={shownCategories}
-              emptyMessage="Nothing booked in from today onwards."
+        </div>
+      ) : (
+        <div className="stat-row">
+          <StatTile
+            label="Next up"
+            value={
+              next
+                ? new Date(next.starts_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+                : "—"
+            }
+            tone={next ? "accent" : "neutral"}
+            hint={next?.title ?? "nothing scheduled"}
+          />
+          {markers.some((m) => m.kind === "video") && (
+            <StatTile
+              label="Next video out"
+              value={nextVideo ? new Date(`${nextVideo.date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "—"}
+              tone={nextVideo ? "accent" : "neutral"}
+              hint={nextVideo?.title ?? "none scheduled"}
             />
-          </section>
-        </>
+          )}
+          <StatTile label="This week" value={String(thisWeek.length)} hint="bookings, next seven days" />
+          <StatTile label="Coming up" value={String(upcoming.length)} hint="from today onwards" />
+        </div>
+      )}
+
+      {/* Always drawn, even before anything is booked, so the month is
+          there to look at and the walkthrough has it to point at. */}
+      <div data-tour="calendar">
+        <MonthCalendar
+          events={entries}
+          categories={shownCategories}
+          markers={markers}
+          videoToggle={markers.some((m) => m.kind === "video")}
+        />
+      </div>
+
+      {(entries.length > 0 || markers.length > 0) && (
+        <section className="section" style={{ marginTop: 36, maxWidth: 780 }}>
+          <div className="section-head">
+            <h2 className="section-title">Coming up</h2>
+            <p className="section-sub">Soonest first</p>
+          </div>
+          <SchedulePanel
+            initialEvents={upcoming}
+            categories={shownCategories}
+            emptyMessage="Nothing booked in from today onwards."
+          />
+        </section>
       )}
     </main>
   );

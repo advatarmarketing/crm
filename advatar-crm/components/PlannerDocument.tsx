@@ -455,7 +455,7 @@ export function PlannerDocument({
 
   if (notAvailable || !content) {
     return (
-      <p style={{ fontFamily: "var(--font-body)", color: "var(--text-3)", padding: 24 }}>
+      <p style={{ fontFamily: "var(--font-body)", color: "var(--text-3)", padding: 24 }} data-tour-empty>
         {emptyMessage}
       </p>
     );

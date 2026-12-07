@@ -58,7 +58,7 @@ export default async function PortalMessagesPage() {
 
       {thread && <MarkThreadRead threadId={thread.id} />}
 
-      <div style={{ flex: 1 }}>
+      <div style={{ flex: 1 }} data-tour="messages" {...((messages ?? []).length === 0 ? { "data-tour-empty": "" } : {})}>
         <MessageBubbleList messages={(messages ?? []) as ChatMessage[]} currentUserId={user.id} />
       </div>
 

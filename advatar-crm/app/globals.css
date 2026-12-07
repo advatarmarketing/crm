@@ -5963,3 +5963,41 @@ textarea.vsl-input {
 .crs-reply-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .crs-reply-head .btn { margin-left: auto; }
 .crs-text { white-space: pre-wrap; margin: 8px 0 4px; font-size: 14px; line-height: 1.5; }
+
+/* Walkthrough examples: shown in the tour card when a client's page
+   has nothing on it yet, so each step still shows what goes there. */
+.ct-ex { margin: -4px 0 16px; padding: 12px; border: 1px dashed var(--border-2); border-radius: 12px; background: var(--surface-2); }
+.ct-ex-label { display: block; margin-bottom: 8px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--tour-orange); }
+.ct-ex-list { display: flex; flex-direction: column; gap: 6px; }
+.ct-ex-row { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-radius: 9px; background: var(--tour-bg); border: 1px solid var(--border); font-size: 13px; color: var(--text-1); }
+.ct-ex-row small { color: var(--text-3); font-size: 12px; }
+.ct-ex-grow { flex: 1; min-width: 0; }
+.ct-ex-thumb { width: 34px; height: 24px; display: grid; place-items: center; border-radius: 6px; background: var(--surface-2); font-size: 10px; color: var(--tour-orange); }
+.ct-ex-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); white-space: nowrap; }
+.ct-ex-pill.is-hot { background: var(--tour-orange); border-color: var(--tour-orange); color: #1a1206; font-weight: 600; }
+.ct-ex-box { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--text-3); flex-shrink: 0; }
+.ct-ex-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.ct-ex-cal-h { text-align: center; font-family: var(--font-mono); font-size: 10px; color: var(--text-3); }
+.ct-ex-day { position: relative; height: 30px; padding: 3px 4px; border-radius: 6px; background: var(--tour-bg); border: 1px solid var(--border); font-size: 10px; color: var(--text-3); }
+.ct-ex-day b { position: absolute; right: 4px; bottom: 2px; font-size: 10px; }
+.ct-ex-day.is-shoot b { color: #5fb0ff; }
+.ct-ex-day.is-post b { color: var(--tour-orange); }
+.ct-ex-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-ex-tabs span { font-size: 12px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--tour-bg); color: var(--text-2); }
+.ct-ex-tabs span.is-on { border-color: var(--tour-orange); color: var(--tour-orange); }
+.ct-ex-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ct-ex-stats span { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 9px; background: var(--tour-bg); border: 1px solid var(--border); }
+.ct-ex-stats small { font-size: 10.5px; color: var(--text-3); }
+.ct-ex-stats b { font-size: 16px; color: var(--text-1); }
+.ct-ex-stats em { font-style: normal; font-size: 11px; color: #3fbf7f; }
+.ct-ex-chat { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.ct-ex-chat span { max-width: 85%; padding: 7px 11px; border-radius: 14px; }
+.ct-ex-chat .is-them { align-self: flex-start; background: var(--tour-bg); border: 1px solid var(--border); color: var(--text-1); }
+.ct-ex-chat .is-me { align-self: flex-end; background: var(--tour-orange); color: #1a1206; }
+
+/* "Preview their CRM" in the corner of a client's page. */
+.pcb { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; position: relative; }
+.pcb-main { display: inline-flex; align-items: center; gap: 8px; }
+.pcb-error { position: absolute; top: 100%; right: 0; margin: 6px 0 0; white-space: nowrap; }
+.pcb-none { margin-left: auto; font-size: 12.5px; color: var(--text-3); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) { .pcb, .pcb-none { margin-left: 0; width: 100%; justify-content: flex-start; } }

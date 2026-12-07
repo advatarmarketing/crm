@@ -48,7 +48,9 @@ export default async function PortalNotesPage({ searchParams }: { searchParams: 
       )}
 
       {notebook.available ? (
-        <NotesWorkspace initial={notebook} openNoteId={searchParams.note ?? null} todoHref="/app/portal/todo" />
+        <div data-tour="notes" {...(notebook.notes.length === 0 && shared.length === 0 ? { "data-tour-empty": "" } : {})}>
+          <NotesWorkspace initial={notebook} openNoteId={searchParams.note ?? null} todoHref="/app/portal/todo" />
+        </div>
       ) : (
         <EmptyState
           title="Notes are nearly ready"

@@ -198,7 +198,7 @@ export default async function PortalOverviewPage() {
         </section>
       )}
 
-      <div className="stat-row">
+      <div className="stat-row" data-tour="home">
         {schedule.available && (
           <StatTile
             label="Next video out"
