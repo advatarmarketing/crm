@@ -419,6 +419,14 @@ the client's Performance tab ("+66 since we started, 11 Nov"). When there's
 neither, it counts from the first daily reading and says so ("since 3 Dec,
 the first daily reading").
 
+## The client's Videos page
+
+The top of the client's **Videos** page shows the month at a glance: the
+same coloured video boxes as the Videos tab of their Content Plan.
+Clicking a box jumps to that video further down the page. Below that come
+the videos that need them, then everything delivered, then what's coming
+up.
+
 ## Posted videos go to the client's Videos page
 
 Ticking a video **Posted** also puts it on the client's **Videos** page
