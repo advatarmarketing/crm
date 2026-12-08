@@ -38,7 +38,7 @@ function londonDay(iso: string): string {
 
 /** The day a video sits on a calendar: the day it actually went out once posted, else its planned day. */
 export function videoDay(v: Pick<ContentVideo, "publish_on" | "posted_at">): string {
-  return v.posted_at ? londonDay(v.posted_at) : v.publish_on!;
+  return v.posted_at ? londonDay(v.posted_at) : v.publish_on ?? "";
 }
 
 export function clientVideoMarkers(
@@ -47,7 +47,9 @@ export function clientVideoMarkers(
   opts: { events?: ScheduleEntry[]; categories?: EventCategory[]; videoHref?: (v: ContentVideo) => string | null } = {}
 ): CalendarMarker[] {
   const markers: CalendarMarker[] = [];
-  const dated = videos.filter((v) => v.publish_on);
+  // Planned, or posted (a posted video sits on the day it went out, even
+  // with no planned date).
+  const dated = videos.filter((v) => v.publish_on || v.posted_at);
 
   for (const v of dated) {
     const stage = videoStage(v, v.submission_id ? uploads.get(v.submission_id) : null);
@@ -70,7 +72,7 @@ export function clientVideoMarkers(
   const byDay = new Map<string, ContentVideo[]>();
   for (const v of dated) {
     // Nothing left to film once it has gone out or the cut is in.
-    if (v.posted_at) continue;
+    if (v.posted_at || !v.publish_on) continue;
     const stage = videoStage(v, v.submission_id ? uploads.get(v.submission_id) : null);
     if (stage !== "planned") continue;
     const day = stepDue(v.publish_on!, "film");

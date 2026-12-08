@@ -133,7 +133,7 @@ export default async function CalendarPage({
   // see (RLS narrows it). Its own query, so before the migration runs
   // the calendar simply has no videos on it.
   const dayKeyOf = (d: Date) => todayKey(d);
-  const videoData = role === "client" ? null : await loadVideos(supabase, { from: dayKeyOf(from), to: dayKeyOf(to) });
+  const videoData = role === "client" ? null : await loadVideos(supabase, { from: dayKeyOf(from), to: dayKeyOf(to), withPosted: true });
   let personClients: Set<string> | null = null;
   if (isManagement && selectedPerson && !selectedClient) {
     const { data: links } = await supabase.from("client_staff").select("client_id").eq("staff_id", selectedPerson);
@@ -170,12 +170,12 @@ export default async function CalendarPage({
 
   const today = todayKey();
   const markers: CalendarMarker[] = (videoData?.videos ?? [])
-    .filter((v) => v.publish_on)
+    .filter((v) => v.publish_on || v.posted_at)
     .filter((v) => !selectedClient || v.client_id === selectedClient)
     .filter((v) => !personClients || personClients.has(v.client_id))
     .map((v) => {
       const stage = videoStage(v, v.submission_id ? videoData!.uploads.get(v.submission_id) : null);
-      const late = stage === "planned" && v.publish_on! < today;
+      const late = stage === "planned" && !!v.publish_on && v.publish_on < today;
       const clientName = clientNameById.get(v.client_id) ?? "Client";
       return {
         id: v.id,
