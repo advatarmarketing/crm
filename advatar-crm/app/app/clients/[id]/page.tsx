@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import { ClientFilesTab } from "@/components/uploads/ClientFilesTab";
+import { loadAssets } from "@/lib/uploads";
+import { documentSection } from "@/lib/files";
 import { loadMyAccess } from "@/lib/team-access";
 import { clientGaps, planGaps, type Gap } from "@/lib/onboarding/gaps";
 import type { PlannerContent } from "@/lib/planner/content";
@@ -351,6 +354,17 @@ export default async function ClientDetailPage({
     <ScriptsPanel clientId={client.id} initialScripts={scripts.scripts} videos={scripts.videos} pillars={scripts.pillars} available={scripts.available} />
   );
 
+  // The client's Files, section by section, for the CEO and operations.
+  const filesPanel =
+    callerRole === "ceo" || callerRole === "operations_manager"
+      ? await (async () => {
+          const { assets, problem } = await loadAssets(supabase, { clientId: client.id });
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const docs = ((documents ?? []) as any[]).map((d) => ({ ...d, section: documentSection(d) }));
+          return <ClientFilesTab clientId={client.id} assets={assets} documents={docs} problem={problem} currentUserId={user?.id ?? ""} />;
+        })()
+      : null;
+
   return (
     <main className="page">
       {(client as { internal_kind?: string | null }).internal_kind && <YouBanner kind={(client as { internal_kind: string }).internal_kind} />}
@@ -359,6 +373,7 @@ export default async function ClientDetailPage({
         socialPanel={socialPanel}
         dashboardPanel={dashboardPanel}
         scriptsPanel={scriptsPanel}
+        filesPanel={filesPanel}
         client={client}
         documents={documents ?? []}
         tasks={tasks ?? []}
@@ -372,6 +387,7 @@ export default async function ClientDetailPage({
           searchParams?.tab === "plan" ||
           searchParams?.tab === "info" ||
           searchParams?.tab === "scripts" ||
+          (searchParams?.tab === "files" && Boolean(filesPanel)) ||
           searchParams?.tab === "calendar" ||
           searchParams?.tab === "activity" ||
           searchParams?.tab === "package" ||

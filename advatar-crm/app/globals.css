@@ -6054,3 +6054,10 @@ textarea.vsl-input {
 
 /* Jumping to a video from the grid on the client Videos page: clear of the sticky header. */
 .portal-video, [id^="video-"] { scroll-margin-top: 120px; }
+
+/* The client's Files on their page for the team: the same cards and
+   tabs as the client's own Files page, as buttons. */
+.files-team button.files-card { font: inherit; text-align: left; cursor: pointer; width: 100%; }
+.files-team button.files-tab, .files-team button.files-back { border: none; background: none; cursor: pointer; }
+.files-team button.files-tab[aria-current="page"] { background: var(--surface); }
+.files-team { max-width: 960px; }
