@@ -190,11 +190,12 @@ from (
     ),
     (
       '0069', 'Videos already posted show on the client''s Videos page',
-      case when not exists (select 1 from public.content_videos v join public.submissions s on s.id = v.submission_id where v.posted_at is not null and s.current_version >= 1 and s.visibility is distinct from 'team_and_client') then 'RUN (or nothing to do)' else 'NOT RUN' end
+      case when to_regclass('public.content_videos') is null or to_regclass('public.submissions') is null then 'NOT RUN'
+           when (xpath('/row/n/text()', query_to_xml('select count(*) as n from public.content_videos v join public.submissions s on s.id = v.submission_id where v.posted_at is not null and s.current_version >= 1 and s.visibility is distinct from ''team_and_client''', false, true, '')))[1]::text = '0' then 'RUN (or nothing to do)' else 'NOT RUN' end
     ),
     (
       '0070', 'The Professional Replier for operations managers',
-      case when pg_get_functiondef('public.can_use_replier()'::regprocedure) like '%operations_manager%' then 'RUN' else 'NOT RUN' end
+      case when coalesce(pg_get_functiondef(to_regprocedure('public.can_use_replier()')), '') like '%operations_manager%' then 'RUN' else 'NOT RUN' end
     ),
     (
       '0071', 'Choose how often each client''s social numbers refresh',
