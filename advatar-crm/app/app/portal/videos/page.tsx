@@ -6,6 +6,7 @@ import { STAGE_LABEL, loadVideos, prettyDay, todayKey, videoLabel, videoStage, t
 import { ClientVideoReview, type ReviewMode, type ReviewNote } from "@/components/videos/ClientVideoReview";
 import { MarkSectionSeen } from "@/components/NavBadge";
 import { VideoThumbnail } from "@/components/videos/VideoThumbnail";
+import { ClientPlanGrid } from "@/components/videos/ClientPlanGrid";
 
 export const dynamic = "force-dynamic";
 
@@ -179,6 +180,12 @@ export default async function PortalVideosPage() {
       <MarkSectionSeen prefix="/app/portal/videos" />
       <h1 className="page-title page-title-accent">Your videos</h1>
       <p style={{ fontSize: 14, color: "var(--text-2)", margin: "0 0 28px", maxWidth: "62ch", lineHeight: 1.6 }}>{intro}</p>
+
+      {/* The month at a glance: the same coloured boxes as the Videos tab
+          of their Content Plan. A box jumps to that video further down. */}
+      <section className="section portal-video-grid" style={{ marginBottom: 36 }} aria-label="This month's videos">
+        <ClientPlanGrid clientId={clientId} />
+      </section>
 
       {delivered.length === 0 && comingUp.length === 0 && (
         <div className="card card-pad" style={{ color: "var(--text-2)" }} data-tour-empty>

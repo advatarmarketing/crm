@@ -617,10 +617,12 @@ export function VideoSchedule({
 
       {loose.length > 0 && !starting && (
         <section style={{ marginTop: 34 }}>
-          <h3 className="vm-sub">Not in a month yet ({loose.length})</h3>
-          <p className="vm-hint" style={{ marginBottom: 12 }}>
-            Added from Uploads or the calendar. Open one to move it into a month.
-          </p>
+          <h3 className="vm-sub">{editable ? `Not in a month yet (${loose.length})` : `More videos (${loose.length})`}</h3>
+          {editable && (
+            <p className="vm-hint" style={{ marginBottom: 12 }}>
+              Added from Uploads or the calendar. Open one to move it into a month.
+            </p>
+          )}
           <ul className="vm-grid">{loose.map((v, i) => box(v, null, i))}</ul>
         </section>
       )}
