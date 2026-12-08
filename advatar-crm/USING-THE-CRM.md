@@ -419,6 +419,17 @@ the client's Performance tab ("+66 since we started, 11 Nov"). When there's
 neither, it counts from the first daily reading and says so ("since 3 Dec,
 the first daily reading").
 
+## A client's Files (from their page)
+
+Each client's page has a **Files** tab for the CEO and operations: the same
+five sections the client sees in their login (Assets, Raw Footage,
+Invoices, Proposals, Contracts). Open a section, then **+ Add to …** to
+upload a file (up to 10 MB) or paste a link straight into it. Invoices,
+proposals and contracts are shared with the client automatically; for
+assets and footage, tick "let the client see this" if they should. The
+counts on each card show how many files there are, and how many the client
+can see.
+
 ## The client's Videos page
 
 The top of the client's **Videos** page shows the month at a glance: the

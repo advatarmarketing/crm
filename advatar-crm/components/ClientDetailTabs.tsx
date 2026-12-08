@@ -48,6 +48,9 @@ const TABS = [
   { id: "plan", label: "Content Plan" },
   // 0053: the script library; a script can be put on a planned video.
   { id: "scripts", label: "Scripts" },
+  // The client's Files, as they see them, for the CEO and operations to
+  // add to section by section.
+  { id: "files", label: "Files" },
   // Only rendered for the people 0039 lets near a login — management
   // and assigned staff. A videographer who typed ?tab=passwords
   // would land on Info, and would see an empty list even if they
@@ -69,6 +72,7 @@ export function ClientDetailTabs({
   socialPanel,
   servicePanel = null,
   dashboardPanel,
+  filesPanel,
   scriptsPanel,
   documents,
   tasks,
@@ -176,6 +180,8 @@ export function ClientDetailTabs({
   dashboardPanel?: ReactNode;
   /** 0053: the script library. */
   scriptsPanel?: ReactNode;
+  /** The client's Files sections, for the CEO and operations. */
+  filesPanel?: ReactNode;
   /** 0043: the client-facing account details; null for non-management. */
   account?: { available: boolean; paymentDay: number | null; note: string | null } | null;
   /** Phase 18: the client's payment agreement. CEO-only, so undefined for everyone else. */
@@ -202,7 +208,8 @@ export function ClientDetailTabs({
       (t.id !== "passwords" || canSeeCredentials) &&
       (t.id !== "performance" || canEditVideos) &&
       (t.id !== "dashboard" || Boolean(dashboardPanel)) &&
-      (t.id !== "scripts" || Boolean(scriptsPanel))
+      (t.id !== "scripts" || Boolean(scriptsPanel)) &&
+      (t.id !== "files" || Boolean(filesPanel))
   );
 
   return (
@@ -264,6 +271,7 @@ export function ClientDetailTabs({
       <div key={tab} className="fade-in">
       {tab === "dashboard" && dashboardPanel}
       {tab === "scripts" && scriptsPanel}
+      {tab === "files" && filesPanel}
       {tab === "info" && (
         <div style={{ maxWidth: 720 }} className="client-info-col">
           {justAdded && (
