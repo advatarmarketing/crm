@@ -63,7 +63,7 @@ export function ClientCalendarPanel({
           .lt("starts_at", to.toISOString())
           .order("starts_at"),
         supabase.from("event_categories").select("id, name, colour").order("position"),
-        loadVideos(supabase, { clientId, from: todayKey(from), to: todayKey(to) }),
+        loadVideos(supabase, { clientId, from: todayKey(from), to: todayKey(to), withPosted: true }),
       ]);
 
       if (cancelled) return;

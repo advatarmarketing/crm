@@ -130,11 +130,28 @@ export function prettyDay(key: string, withWeekday = true): string {
  */
 export async function loadVideos(
   supabase: QueryableClient,
-  opts: { clientId?: string; from?: string; to?: string; undated?: boolean } = {}
+  opts: {
+    clientId?: string;
+    from?: string;
+    to?: string;
+    undated?: boolean;
+    /**
+     * Also videos POSTED in the window, whatever their planned date (or
+     * none): for calendars, which show a posted video on the day it went
+     * out. Without it a video posted with no planned date never appears.
+     */
+    withPosted?: boolean;
+  } = {}
 ): Promise<{ videos: ContentVideo[]; uploads: Map<string, LinkedUpload>; available: boolean }> {
   let q = supabase.from("content_videos").select(VIDEO_COLUMNS);
   if (opts.clientId) q = q.eq("client_id", opts.clientId);
-  if (!opts.undated) {
+  if (!opts.undated && opts.withPosted && opts.from && opts.to) {
+    // A day either side on the posting stamp, for London vs UTC; the
+    // calendar places each one on its London day.
+    const before = addDays(opts.from, -1);
+    const after = addDays(opts.to, 1);
+    q = q.or(`and(publish_on.gte.${opts.from},publish_on.lte.${opts.to}),and(posted_at.gte.${before}T00:00:00Z,posted_at.lt.${after}T23:59:59Z)`);
+  } else if (!opts.undated) {
     if (opts.from) q = q.gte("publish_on", opts.from);
     if (opts.to) q = q.lte("publish_on", opts.to);
   }

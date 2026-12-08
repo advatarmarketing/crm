@@ -468,7 +468,9 @@ to **Logins** to create one.
 
 The client's calendar shows their shoot days, every posting day and any
 bookings attached to them, the same as the client's **Calendar** tab. Once
-a video is marked posted, it shows on the day it actually went out.
+a video is marked posted, it shows on the day it actually went out, even
+if it never had a planned date. If one sits on the wrong day, open the
+video and change **Posted on**.
 
 ## Proposals and payment (Prospects)
 

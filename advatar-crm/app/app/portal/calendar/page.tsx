@@ -66,7 +66,7 @@ export default async function PortalCalendarPage() {
   // 0042: every video going out for them, planned or not — "something
   // goes out that day" even before anything is filmed. RLS returns
   // only their own; before the migration this is simply empty.
-  const { videos, uploads } = await loadVideos(supabase, { from: todayKey(from), to: todayKey(to) });
+  const { videos, uploads } = await loadVideos(supabase, { from: todayKey(from), to: todayKey(to), withPosted: true });
   const markers: CalendarMarker[] = clientVideoMarkers(videos, uploads, {
     events: entries,
     categories: allCategories,
