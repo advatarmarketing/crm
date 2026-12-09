@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emailIsConfigured, sendEmail } from "@/lib/email";
 import { ctaOn, type Choice, type ProposalContent } from "./content";
-import { cleanChoice, contractText, money, oneOffText, slideTotalText, slidesFor, totals } from "./pricing";
+import { adjustText, cleanChoice, contractText, money, oneOffText, slideTotalText, slidesFor, totals } from "./pricing";
 
 /**
  * Proposals (0057), server side, for the client's link. The link is
@@ -255,6 +255,7 @@ export async function accept(
     choice.plan === "upfront"
       ? `3 months upfront: ${money(t.upfront)} (you save ${money(t.upfrontSaving)}).`
       : `Monthly: ${money(t.monthly)} a month.`,
+    adjustText(t),
     oneOffText(t),
     t.budgetTotal > 0 ? `Suggested ad budget: ${money(t.budgetTotal)} a month, paid by you directly to the ad platforms.` : "",
     "",
@@ -397,7 +398,9 @@ export async function onboard(proposalId: string, origin: string): Promise<{ log
       client_id: clientId,
       billing_amount: t.monthly,
       billing_frequency: "monthly",
-      billing_notes: `From proposal: ${service}${p.choice.plan === "upfront" ? `, first 3 months paid upfront (${money(p.amount ?? t.upfront)})` : ""}.`,
+      billing_notes: `From proposal: ${service}${p.choice.plan === "upfront" ? `, first 3 months paid upfront (${money(p.amount ?? t.upfront)})` : ""}.${
+        t.discountAmount > 0 ? ` ${t.discountPct}% discount (list ${money(t.listMonthly)} a month).` : ""
+      }${t.commission ? ` Commission partnership: ${t.commission.pricePct}% off the price; Advatar receives ${t.commission.salePct}% of each sale from its direct leads.` : ""}`,
     },
     { onConflict: "client_id" }
   );

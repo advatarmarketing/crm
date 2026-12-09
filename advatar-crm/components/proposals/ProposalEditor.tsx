@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { DEFAULT_CTA_OFF_NOTE, ICONS, PACKAGE_IDS, websiteSlide, type Extra, type IconName, type Line, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
-import { linePrice, money, totals } from "@/lib/proposals/pricing";
+import { DEFAULT_COMMISSION, DEFAULT_CTA_OFF_NOTE, ICONS, PACKAGE_IDS, websiteSlide, type Extra, type IconName, type Line, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
+import { linePrice, listPrice, money, pct, totals } from "@/lib/proposals/pricing";
 import { saveProposalAction, saveTemplateAction } from "@/app/app/prospects/proposal-actions";
 
 /**
@@ -268,6 +268,34 @@ export function ProposalEditor({
                   />
                 </Field>
               )}
+              <h3>Commission partnership</h3>
+              <label className="pe-switch">
+                <input
+                  type="checkbox"
+                  checked={Boolean(content.commission?.enabled)}
+                  onChange={(e) => edit((c) => void (c.commission = { ...DEFAULT_COMMISSION, ...(c.commission ?? {}), enabled: e.target.checked }))}
+                />
+                Offer a commission deal: a lower monthly price, and we take a share of each sale from the leads we bring them
+              </label>
+              {content.commission?.enabled && (
+                <>
+                  <div className="pe-grid">
+                    <Field label="% off the monthly price">
+                      <NumIn value={content.commission.pricePct} max={90} onChange={(v) => edit((c) => void (c.commission!.pricePct = v))} />
+                    </Field>
+                    <Field label="% of each sale from our direct leads">
+                      <NumIn value={content.commission.salePct} max={100} onChange={(v) => edit((c) => void (c.commission!.salePct = v))} />
+                    </Field>
+                  </div>
+                  <Field label="Note for the client (optional)">
+                    <input value={content.commission.note ?? ""} maxLength={400} onChange={(e) => edit((c) => void (c.commission!.note = e.target.value))} />
+                  </Field>
+                  <p className="pe-help">
+                    The client sees: &ldquo;Commission partnership, {pct(content.commission.pricePct)} off&rdquo; under their price, and &ldquo;In return, we take{" "}
+                    {pct(content.commission.salePct)} of each sale from the leads we bring you directly.&rdquo; It&rsquo;s written into the agreement too.
+                  </p>
+                </>
+              )}
               <h3>First page (the packages)</h3>
               <Field label="Small heading">
                 <input value={content.intro.kicker} maxLength={80} onChange={(e) => edit((c) => void (c.intro.kicker = e.target.value))} />
@@ -314,8 +342,22 @@ export function ProposalEditor({
                     <input value={p.tagline} maxLength={160} onChange={(e) => edit((c) => void (c.packages[i].tagline = e.target.value))} />
                   </Field>
                   <span className="pe-price">{money(monthly[i].monthly)}/mo</span>
+                  <FinalPrice
+                    list={listPrice(content, p.id)}
+                    value={content.finalPrice?.[p.id] ?? null}
+                    onChange={(v) =>
+                      edit((c) => {
+                        c.finalPrice = { ...(c.finalPrice ?? {}), [p.id]: v };
+                      })
+                    }
+                  />
                 </div>
               ))}
+              <p className="pe-help">
+                Final price: what you&rsquo;ll actually charge a month for that package, when you&rsquo;re giving a discount. The client sees the list price crossed
+                out and the % off, and the same % comes off any monthly extras they add. Leave it empty for no discount. One-off prices (a website build) aren&rsquo;t
+                discounted.
+              </p>
             </>
           )}
 
@@ -664,5 +706,34 @@ function ListEditor<T>({
         </button>
       )}
     </div>
+  );
+}
+
+/** A package's final price a month (a discount), with the % off it makes. Empty: no discount. */
+function FinalPrice({ list, value, onChange }: { list: number; value: number | null; onChange: (v: number | null) => void }) {
+  const [text, setText] = useState(value == null ? "" : String(value));
+  useEffect(() => setText(value == null ? "" : String(value)), [value]);
+  const off = value != null && list > 0 && value < list ? Math.round((1 - value / list) * 1000) / 10 : 0;
+  return (
+    <label className="pe-field pe-final">
+      <span className="vm-label">Final price a month (optional)</span>
+      <input
+        type="number"
+        inputMode="decimal"
+        min={0}
+        step="any"
+        value={text}
+        placeholder={`List ${money(list)}`}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (e.target.value === "") return onChange(null);
+          const n = Number(e.target.value);
+          if (Number.isFinite(n) && n >= 0 && n <= 1000000) onChange(n);
+        }}
+      />
+      <small className="pe-calc">
+        {value == null ? `No discount (list ${money(list)})` : off > 0 ? `${pct(off)} off ${money(list)}` : `Not below the list price (${money(list)}): no discount`}
+      </small>
+    </label>
   );
 }

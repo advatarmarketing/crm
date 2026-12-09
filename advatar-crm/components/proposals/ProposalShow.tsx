@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_CTA_OFF_NOTE, GROUPS, ctaOn, type Choice, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
-import { cleanChoice, contractText, enabledPackages, extraKey, linePrice, money, oneOffText, priceSlide, slideTotalText, slidesFor, totals } from "@/lib/proposals/pricing";
+import { cleanChoice, contractText, discountFactor, enabledPackages, extraKey, linePrice, money, oneOffText, pct, priceSlide, slideTotalText, slidesFor, totals } from "@/lib/proposals/pricing";
 import { acceptAction, cardAction, cashAction } from "@/app/proposal/[code]/actions";
 import { PIcon } from "./PIcon";
 
@@ -452,6 +452,7 @@ export function ProposalShow({
                         onClick={() => pickPackage(p.id)}
                       >
                         {p.id === content.defaultPackage && <span className="pp-pop">Most popular</span>}
+                        {discountFactor(content, p.id) < 1 && <span className="pp-off">{pct(Math.round((1 - discountFactor(content, p.id)) * 1000) / 10)} off</span>}
                         <span className="pp-card-head">
                           <span className="pp-card-name">{p.name}</span>
                           <span className="pp-tick" aria-hidden="true">
@@ -583,6 +584,41 @@ export function ProposalShow({
                       );
                     })}
                 </div>
+
+                {(t.discountAmount > 0 || t.commission) && (
+                  <div className="pp-adjust pp-in" style={{ ["--d" as string]: 5 }}>
+                    <div className="pp-adj-row">
+                      <span>Price</span>
+                      <s>{money(t.listMonthly)}/mo</s>
+                    </div>
+                    {t.discountAmount > 0 && (
+                      <div className="pp-adj-row is-off">
+                        <span>
+                          Your discount <em>{pct(t.discountPct)} off</em>
+                        </span>
+                        <b>−{money(t.discountAmount)}</b>
+                      </div>
+                    )}
+                    {t.commission && (
+                      <>
+                        <div className="pp-adj-row is-off">
+                          <span>
+                            Commission partnership <em>{pct(t.commission.pricePct)} off</em>
+                          </span>
+                          <b>−{money(t.commission.amount)}</b>
+                        </div>
+                        <p className="pp-adj-note">
+                          In return, we take {pct(t.commission.salePct)} of each sale from the leads we bring you directly.
+                          {t.commission.note ? ` ${t.commission.note}` : ""}
+                        </p>
+                      </>
+                    )}
+                    <div className="pp-adj-row is-total">
+                      <span>Your price</span>
+                      <strong>{money(t.monthly)}/mo</strong>
+                    </div>
+                  </div>
+                )}
 
                 <div className="pp-plan pp-in" style={{ ["--d" as string]: 6 }} role="radiogroup" aria-label="How to pay">
                   <button

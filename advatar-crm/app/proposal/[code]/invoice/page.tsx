@@ -45,6 +45,20 @@ export default async function InvoicePage({ params }: { params: { code: string }
               </tr>
             ))
           )}
+          {t.discountAmount > 0 && (
+            <tr>
+              <td>Discount ({t.discountPct}% off {money(t.listMonthly)})</td>
+              <td>−{money(t.discountAmount)}</td>
+            </tr>
+          )}
+          {t.commission && (
+            <tr>
+              <td>
+                Commission partnership ({t.commission.pricePct}% off; Advatar receives {t.commission.salePct}% of each sale from its direct leads)
+              </td>
+              <td>−{money(t.commission.amount)}</td>
+            </tr>
+          )}
           <tr>
             <td>
               <b>Monthly total</b>
