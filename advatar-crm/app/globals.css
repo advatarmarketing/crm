@@ -6061,3 +6061,30 @@ textarea.vsl-input {
 .files-team button.files-tab, .files-team button.files-back { border: none; background: none; cursor: pointer; }
 .files-team button.files-tab[aria-current="page"] { background: var(--surface); }
 .files-team { max-width: 960px; }
+
+/* The video when an iPhone has trimmed its width (see Video in
+   app/enquire/VslPage.tsx): the box keeps the full picture's shape, and
+   the trimmed picture sits at the left, where its pixels came from, so
+   the middle of the video is the middle of the box. */
+.vsl-video.is-hero.is-trimmed {
+  width: 100%;
+  background: #0b0b0b;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+.vsl-video.is-hero.is-trimmed .vsl-media--video {
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* The website link under the logo: small and grey. */
+.vsl-brand { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.vsl-site {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-family: var(--font-body); font-size: 12px; letter-spacing: 0.01em;
+  color: var(--text-3); text-decoration: none;
+}
+.vsl-site:hover { color: var(--text-1); text-decoration: underline; text-underline-offset: 3px; }

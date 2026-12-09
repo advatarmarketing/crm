@@ -107,7 +107,15 @@ export function VslPage({ initial, canEdit, ready }: { initial: VslContent; canE
       )}
 
       <header className="vsl-top">
-        <Logo height={34} variant="full" />
+        <div className="vsl-brand">
+          <Logo height={34} variant="full" />
+          <a className="vsl-site" href="https://www.advatar.co.uk" target="_blank" rel="noopener noreferrer">
+            www.advatar.co.uk
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M7 17 17 7M8 7h9v9" />
+            </svg>
+          </a>
+        </div>
         <ThemeToggle size={28} />
       </header>
 
@@ -580,6 +588,33 @@ function Video({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
 
+  /**
+   * The picture's true shape, from the still Cloudinary or Drive makes of
+   * the full frame. Videos exported from some phone editors carry hidden
+   * "show only this part" framing that iPhones obey and other browsers
+   * ignore: the iPhone then reports a narrower video (1.65:1 instead of
+   * 16:9) with the right-hand side trimmed off, so the middle of the
+   * picture sits to the right. When the video reports a narrower shape
+   * than its still, the box keeps the still's shape and the picture sits
+   * where it belongs in it, so what's in the middle of the video is in
+   * the middle of the box.
+   */
+  const [frame, setFrame] = useState<number | null>(null);
+  useEffect(() => {
+    if (!poster) return;
+    let off = false;
+    const img = new Image();
+    img.onload = () => {
+      if (!off && img.naturalWidth > 0 && img.naturalHeight > 0) setFrame(img.naturalWidth / img.naturalHeight);
+    };
+    img.src = poster;
+    return () => {
+      off = true;
+    };
+  }, [poster]);
+  // Only when the iPhone has trimmed the width noticeably (2% or more).
+  const trimmed = ratio !== null && frame !== null && ratio < frame * 0.98 && ratio > frame * 0.7 ? ratio / frame : null;
+
   // Autoplay is only allowed muted, and iOS wants the muted flag set on
   // the element itself before play() (React's `muted` prop isn't enough).
   useEffect(() => {
@@ -603,14 +638,21 @@ function Video({
   };
 
   return (
-    <div className={`vsl-video ${hero ? "is-hero" : ""} ${ratio !== null && ratio < 1 ? "is-portrait" : ""}`}>
+    <div
+      className={`vsl-video ${hero ? "is-hero" : ""} ${ratio !== null && ratio < 1 ? "is-portrait" : ""} ${trimmed ? "is-trimmed" : ""}`}
+      style={trimmed ? { aspectRatio: String(frame) } : undefined}
+    >
       <video
         key={src}
         ref={ref}
         src={src}
         poster={poster ?? undefined}
         className="vsl-media vsl-media--video"
-        style={{ aspectRatio: ratio ? String(ratio) : hero ? "16 / 9" : undefined }}
+        style={
+          trimmed
+            ? { aspectRatio: String(ratio), width: `${(trimmed * 100).toFixed(3)}%` }
+            : { aspectRatio: ratio ? String(ratio) : hero ? "16 / 9" : undefined }
+        }
         onLoadedMetadata={measure}
         onResize={measure}
         playsInline
