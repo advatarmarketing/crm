@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ICONS, PACKAGE_IDS, websiteSlide, type Extra, type IconName, type Line, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
+import { DEFAULT_CTA_OFF_NOTE, ICONS, PACKAGE_IDS, websiteSlide, type Extra, type IconName, type Line, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
 import { linePrice, money, totals } from "@/lib/proposals/pricing";
 import { saveProposalAction, saveTemplateAction } from "@/app/app/prospects/proposal-actions";
 
@@ -250,6 +250,24 @@ export function ProposalEditor({
                   </select>
                 </Field>
               </div>
+              <h3>At the end</h3>
+              <label className="pe-switch">
+                <input type="checkbox" checked={content.cta !== false} onChange={(e) => edit((c) => void (c.cta = e.target.checked))} />
+                Let them accept and pay at the end (the &ldquo;Let&rsquo;s go&rdquo; button and the contract)
+              </label>
+              <p className="pe-help">
+                Off, they go through the packages and see the total, with nothing to sign or pay: set that up separately. You can switch it on later and the same link
+                will show it.
+              </p>
+              {content.cta === false && (
+                <Field label="Shown at the end instead">
+                  <input
+                    value={content.ctaOffNote ?? DEFAULT_CTA_OFF_NOTE}
+                    maxLength={300}
+                    onChange={(e) => edit((c) => void (c.ctaOffNote = e.target.value))}
+                  />
+                </Field>
+              )}
               <h3>First page (the packages)</h3>
               <Field label="Small heading">
                 <input value={content.intro.kicker} maxLength={80} onChange={(e) => edit((c) => void (c.intro.kicker = e.target.value))} />

@@ -2,7 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emailIsConfigured, sendEmail } from "@/lib/email";
-import { type Choice, type ProposalContent } from "./content";
+import { ctaOn, type Choice, type ProposalContent } from "./content";
 import { cleanChoice, contractText, money, oneOffText, slideTotalText, slidesFor, totals } from "./pricing";
 
 /**
@@ -197,6 +197,8 @@ export async function accept(
   meta: { ip: string | null; userAgent: string | null; origin: string }
 ): Promise<{ ok: true; amount: number; plan: Choice["plan"]; invoiceNumber: string; emailed: boolean } | { ok: false; error: string }> {
   if (!linkOpen(p)) return { ok: false, error: "This proposal can't be accepted any more." };
+  // Switched off in the proposal's settings: it's just the packages.
+  if (!ctaOn(p.content)) return { ok: false, error: "This proposal can't be accepted online. Reply to our email and we'll set everything up." };
   const email = rawEmail.trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 200) return { ok: false, error: "Please enter a valid email address." };
 

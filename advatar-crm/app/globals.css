@@ -6093,3 +6093,7 @@ textarea.vsl-input {
 .pp-line-label em.pp-once { color: #d98a2b; }
 .pp-addon-empty { margin: 4px 0 10px; font-size: 14px; color: var(--text-3, #888); }
 .pe-add-site { margin-top: 12px; width: 100%; }
+
+/* Proposal with the "Let's go" step switched off: just a note. */
+.pp-no-cta { justify-content: center; }
+.pp-no-cta-note { max-width: 34ch; margin: 0; font-size: 16px; line-height: 1.55; color: var(--pp-text-2, rgba(255, 255, 255, 0.78)); }

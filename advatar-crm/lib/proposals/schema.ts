@@ -70,6 +70,8 @@ export const contentSchema = z.object({
   slides: z.array(slide).max(30),
   summary: z.object({ title: text(120), subtitle: text(300) }),
   contract: text(30000),
+  cta: z.boolean().optional(),
+  ctaOffNote: text(300).optional(),
 });
 
 export function parseContent(raw: unknown): { ok: true; content: ProposalContent } | { ok: false; error: string } {
