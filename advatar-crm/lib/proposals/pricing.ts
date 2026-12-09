@@ -16,9 +16,18 @@ export function linePrice(line: Pick<Line, "mode" | "unit">, qty: number, rate: 
   return round2(line.mode === "hours" ? qty * line.unit * rate : qty * line.unit);
 }
 
-/** Is this priced slide part of the package? */
+/** Is this priced slide part of the package? An add-on page (the Website) is offered in every one. */
 function pricedIn(slide: Slide, pkg: PackageId): boolean {
-  return slide.enabled && slide.kind === "priced" && slide.lines.some((l) => (l.qty[pkg] ?? 0) > 0);
+  return slide.enabled && slide.kind === "priced" && (Boolean(slide.addOn) || slide.lines.some((l) => (l.qty[pkg] ?? 0) > 0));
+}
+
+/** An add-on page with nothing added: shown to choose from, not part of the plan. */
+export function emptyAddOn(slide: Slide, pkg: PackageId, extras: Record<string, number>): boolean {
+  return (
+    Boolean(slide.addOn) &&
+    !slide.lines.some((l) => (l.qty[pkg] ?? 0) > 0) &&
+    !slide.extras.some((x) => clampQty(extras[extraKey(slide, x)], x.max) > 0)
+  );
 }
 
 /**
@@ -49,22 +58,30 @@ export interface PricedLine {
   sum: string;
   price: number;
   extra: boolean;
+  /** Charged once, with the first payment, not monthly. */
+  oneOff: boolean;
 }
 
 export interface SlidePrice {
   slide: Slide;
   lines: PricedLine[];
+  /** A month (one-off lines not included). */
   subtotal: number;
+  /** Charged once, with the first payment. */
+  oneOff: number;
   budget: number | null;
 }
 
 export interface Totals {
   slides: SlidePrice[];
-  groups: { id: Group; label: string; subtotal: number; slides: SlidePrice[] }[];
+  groups: { id: Group; label: string; subtotal: number; oneOff: number; slides: SlidePrice[] }[];
+  /** Every month. */
   monthly: number;
+  /** Charged once, with the first payment (a website build, say). Never discounted. */
+  oneOff: number;
   upfront: number;
   upfrontSaving: number;
-  /** What's charged now for the chosen plan. */
+  /** What's charged now for the chosen plan: the month (or 3 months upfront), plus any one-off. */
   dueNow: number;
   budgetTotal: number;
 }
@@ -90,16 +107,17 @@ export function priceSlide(content: ProposalContent, slide: Slide, pkg: PackageI
   const lines: PricedLine[] = [];
   for (const l of slide.lines) {
     const qty = l.qty[pkg] ?? 0;
-    if (qty > 0) lines.push({ label: l.label, sum: sumText(l.mode, qty, l.unit, l.unitLabel, content.rate), price: linePrice(l, qty, content.rate), extra: false });
+    if (qty > 0) lines.push({ label: l.label, sum: sumText(l.mode, qty, l.unit, l.unitLabel, content.rate), price: linePrice(l, qty, content.rate), extra: false, oneOff: Boolean(l.oneOff) });
   }
   for (const x of slide.extras) {
     const qty = clampQty(extras[extraKey(slide, x)], x.max);
-    if (qty > 0) lines.push({ label: x.label, sum: sumText(x.mode, qty, x.unit, x.unitLabel, content.rate), price: linePrice(x, qty, content.rate), extra: true });
+    if (qty > 0) lines.push({ label: x.label, sum: sumText(x.mode, qty, x.unit, x.unitLabel, content.rate), price: linePrice(x, qty, content.rate), extra: true, oneOff: Boolean(x.oneOff) });
   }
   return {
     slide,
     lines,
-    subtotal: round2(lines.reduce((a, l) => a + l.price, 0)),
+    subtotal: round2(lines.filter((l) => !l.oneOff).reduce((a, l) => a + l.price, 0)),
+    oneOff: round2(lines.filter((l) => l.oneOff).reduce((a, l) => a + l.price, 0)),
     budget: slide.budget ? slide.budget[pkg] || null : null,
   };
 }
@@ -111,22 +129,25 @@ export function clampQty(v: unknown, max: number): number {
 }
 
 export function totals(content: ProposalContent, choice: Choice): Totals {
+  // An add-on page the client added nothing from isn't part of the plan.
   const slides = slidesFor(content, choice.package)
-    .filter((s) => s.kind === "priced")
+    .filter((s) => s.kind === "priced" && !emptyAddOn(s, choice.package, choice.extras))
     .map((s) => priceSlide(content, s, choice.package, choice.extras));
   const monthly = round2(slides.reduce((a, s) => a + s.subtotal, 0));
+  const oneOff = round2(slides.reduce((a, s) => a + s.oneOff, 0));
   const discount = Math.min(Math.max(content.discountPct, 0), 90) / 100;
   const upfront = Math.round(monthly * 3 * (1 - discount) * 100) / 100;
   return {
     slides,
     groups: GROUPS.map((g) => {
       const mine = slides.filter((s) => s.slide.group === g.id);
-      return { id: g.id, label: g.label, slides: mine, subtotal: round2(mine.reduce((a, s) => a + s.subtotal, 0)) };
+      return { id: g.id, label: g.label, slides: mine, subtotal: round2(mine.reduce((a, s) => a + s.subtotal, 0)), oneOff: round2(mine.reduce((a, s) => a + s.oneOff, 0)) };
     }),
     monthly,
+    oneOff,
     upfront,
     upfrontSaving: round2(monthly * 3 - upfront),
-    dueNow: choice.plan === "upfront" ? upfront : monthly,
+    dueNow: round2((choice.plan === "upfront" ? upfront : monthly) + oneOff),
     budgetTotal: slides.reduce((a, s) => a + (s.budget ?? 0), 0),
   };
 }
@@ -149,14 +170,35 @@ export function cleanChoice(content: ProposalContent, raw: Partial<Choice> | nul
 /** The breakdown as plain text, for the contract and emails. */
 export function breakdownText(t: Totals): string {
   return t.slides
-    .map((s) => `- ${s.slide.title}: ${money(s.subtotal)} a month\n${s.lines.map((l) => `    ${l.label} (${l.sum}) ${money(l.price)}`).join("\n")}`)
+    .map(
+      (s) =>
+        `- ${s.slide.title}: ${slideTotalText(s)}\n${s.lines.map((l) => `    ${l.label} (${l.sum}) ${money(l.price)}${l.oneOff ? " one-off" : ""}`).join("\n")}`
+    )
     .join("\n");
 }
 
+/** "£300 a month", "£1,200 one-off", or both. */
+export function slideTotalText(s: Pick<SlidePrice, "subtotal" | "oneOff">): string {
+  const parts = [];
+  if (s.subtotal > 0 || s.oneOff === 0) parts.push(`${money(s.subtotal)} a month`);
+  if (s.oneOff > 0) parts.push(`${money(s.oneOff)} one-off`);
+  return parts.join(" + ");
+}
+
+/** The one-off part of the plan, as a sentence; empty when there isn't one. */
+export function oneOffText(t: Totals): string {
+  if (!(t.oneOff > 0)) return "";
+  const what = t.slides.filter((s) => s.oneOff > 0).map((s) => s.slide.short || s.slide.title).join(", ");
+  return `Plus a one-off ${money(t.oneOff)}${what ? ` (${what})` : ""}, paid with the first payment.`;
+}
+
 export function planText(content: ProposalContent, t: Totals, plan: Choice["plan"]): string {
-  return plan === "upfront"
-    ? `Paid upfront for 3 months: ${money(t.upfront)} (${content.discountPct}% off ${money(t.monthly * 3)}). After 3 months it continues at ${money(t.monthly)} a month unless either side gives notice.`
-    : `Paid monthly: ${money(t.monthly)} a month.`;
+  const base =
+    plan === "upfront"
+      ? `Paid upfront for 3 months: ${money(t.upfront)} (${content.discountPct}% off ${money(t.monthly * 3)}). After 3 months it continues at ${money(t.monthly)} a month unless either side gives notice.`
+      : `Paid monthly: ${money(t.monthly)} a month.`;
+  const once = oneOffText(t);
+  return once ? `${base} ${once} First payment: ${money(t.dueNow)}.` : base;
 }
 
 /** Fills {{placeholders}}. Unknown ones are left as they are. */

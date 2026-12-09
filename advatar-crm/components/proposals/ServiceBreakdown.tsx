@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { money } from "@/lib/proposals/pricing";
+import { money, slideTotalText } from "@/lib/proposals/pricing";
 import type { ClientService } from "@/lib/proposals/service";
 
 /**
@@ -34,13 +34,13 @@ export function ServiceBreakdown({ service, audience }: { service: ClientService
         <section key={g.id} className="card card-pad svc-group">
           <div className="svc-group-head">
             <h3>{g.label}</h3>
-            <span>{money(g.subtotal)} a month</span>
+            <span>{slideTotalText(g)}</span>
           </div>
           {g.slides.map((s) => (
             <div key={s.slide.id} className="svc-slide">
               <div className="svc-slide-head">
                 <h4>{s.slide.title}</h4>
-                <span>{money(s.subtotal)}</span>
+                <span>{slideTotalText(s)}</span>
               </div>
               <ul className="svc-lines">
                 {s.lines.map((l, i) => (
@@ -48,6 +48,7 @@ export function ServiceBreakdown({ service, audience }: { service: ClientService
                     <span className="svc-line-label">
                       {l.label}
                       {l.extra && <span className="pill pill-accent svc-extra">Extra</span>}
+                      {l.oneOff && <span className="pill svc-extra">One-off</span>}
                     </span>
                     <span className="svc-line-sum">{l.sum}</span>
                     <span className="svc-line-price">{money(l.price)}</span>

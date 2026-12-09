@@ -3,7 +3,7 @@
 import { accept, chooseCash, loadByCode, saveCheckout, linkOpen } from "@/lib/proposals/server";
 import { requestMeta, requestOrigin } from "@/lib/proposals/origin";
 import { cardPaymentsOn, createCheckout } from "@/lib/stripe-checkout";
-import { money } from "@/lib/proposals/pricing";
+import { money, totals } from "@/lib/proposals/pricing";
 
 /**
  * The client's actions on their proposal link (0057). Not signed in:
@@ -23,12 +23,19 @@ export async function cardAction(code: string): Promise<{ ok: true; url: string 
   if (!cardPaymentsOn()) return { ok: false, error: "Card payments aren't available yet. Choose cash, or get in touch with us." };
   const origin = requestOrigin();
   const pkg = p.content.packages.find((x) => x.id === p.choice!.package)?.name ?? "Advatar";
+  // A one-off (a website build) goes on as its own line, charged once.
+  const t = totals(p.content, p.choice);
+  const oneOff = t.oneOff > 0 && Math.abs(t.dueNow - p.amount) < 0.01 ? t.oneOff : 0;
+  const recurring = Math.round((p.amount - oneOff) * 100) / 100;
+  const once = t.slides.filter((s) => s.oneOff > 0).map((s) => s.slide.short || s.slide.title).join(", ");
   const res = await createCheckout({
     plan: p.choice.plan,
-    amount: p.amount,
+    amount: recurring,
+    oneOff,
+    oneOffName: `Advatar ${once || "one-off"} (one-off)`,
     email: p.acceptedEmail,
     productName: `Advatar ${pkg} package${p.choice.plan === "upfront" ? " (3 months upfront)" : ""}`,
-    description: `${p.deal.business}. Invoice ${p.invoiceNumber ?? ""}. ${p.choice.plan === "upfront" ? `${money(p.amount)} for 3 months.` : `${money(p.amount)} a month.`}`,
+    description: `${p.deal.business}. Invoice ${p.invoiceNumber ?? ""}. ${p.choice.plan === "upfront" ? `${money(recurring)} for 3 months.` : `${money(recurring)} a month.`}`,
     proposalId: p.id,
     successUrl: `${origin}/proposal/${p.code}?paid=1`,
     cancelUrl: `${origin}/proposal/${p.code}?cancelled=1`,

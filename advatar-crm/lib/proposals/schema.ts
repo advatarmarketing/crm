@@ -27,6 +27,7 @@ const line = z.object({
   unit: num(100000),
   unitLabel: text(30).min(1),
   qty: perPackage(1000),
+  oneOff: z.boolean().optional(),
 });
 
 const extra = z.object({
@@ -36,12 +37,13 @@ const extra = z.object({
   unit: num(100000),
   unitLabel: text(30).min(1),
   max: num(100),
+  oneOff: z.boolean().optional(),
 });
 
 const slide = z.object({
   id: text(60).min(1),
   kind: z.enum(["topic", "priced"]),
-  group: z.enum(["visuals", "ads", "influencer"]),
+  group: z.enum(["visuals", "ads", "influencer", "website"]),
   enabled: z.boolean(),
   short: text(80),
   kicker: text(80),
@@ -53,6 +55,7 @@ const slide = z.object({
   extras: z.array(extra).max(12),
   budget: perPackage(1000000).nullable().optional(),
   note: text(400).optional(),
+  addOn: z.boolean().optional(),
 });
 
 export const contentSchema = z.object({

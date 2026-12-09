@@ -6088,3 +6088,8 @@ textarea.vsl-input {
   color: var(--text-3); text-decoration: none;
 }
 .vsl-site:hover { color: var(--text-1); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Proposals: one-off prices (a website build) and add-on pages. */
+.pp-line-label em.pp-once { color: #d98a2b; }
+.pp-addon-empty { margin: 4px 0 10px; font-size: 14px; color: var(--text-3, #888); }
+.pe-add-site { margin-top: 12px; width: 100%; }

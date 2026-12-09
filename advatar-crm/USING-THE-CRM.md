@@ -580,6 +580,27 @@ The contract, invoice and login emails need email set up: `RESEND_API_KEY` and `
 
 The 3 months upfront option is a one-off Stripe payment. After the 3 months, set up their monthly billing (or a new proposal) as you agree with them.
 
+
+### Websites in a proposal
+Every new proposal has a **Website** page, offered on every package as an
+optional add-on. The client adds what they want on that page:
+
+- **Website design & build (up to 5 pages)**: £1,200, one-off
+- **Extra page**: £150 each, one-off
+- **Online shop (up to 20 products)**: £800, one-off
+- **Hosting, security & updates**: £45 a month
+- **Website changes each month**: by the hour, monthly
+
+One-off prices are paid once, with the first payment, and the 3-months
+upfront discount never applies to them. The summary, agreement, invoice,
+email and card payment all show the one-off separately ("£3,500 today,
+then £2,150 a month"). Nothing about the website is charged unless they
+add it.
+
+Every price and line is editable in the proposal editor. Each line and extra
+now has **When**: Monthly or One-off. A priced page can be ticked **Offer on
+every package as an add-on**. Proposals and templates made before this have
+a **+ Add the Website page** button under the list of pages.
 ## The VSL page (app.advatar.co.uk/enquire)
 
 The video version of the enquiry page. From top to bottom:
