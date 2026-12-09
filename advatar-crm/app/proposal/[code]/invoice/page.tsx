@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { loadByCode } from "@/lib/proposals/server";
-import { money, totals } from "@/lib/proposals/pricing";
+import { lineSumText, money, totals } from "@/lib/proposals/pricing";
 import { PrintButton } from "@/components/proposals/PrintButton";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +39,7 @@ export default async function InvoicePage({ params }: { params: { code: string }
             s.lines.filter((l) => !l.oneOff).map((l, i) => (
               <tr key={`${s.slide.id}-${i}`}>
                 <td>
-                  {s.slide.title}: {l.label} <small>({l.sum})</small>
+                  {s.slide.title}: {l.label} <small>({lineSumText(l)})</small>
                 </td>
                 <td>{money(l.price)}</td>
               </tr>

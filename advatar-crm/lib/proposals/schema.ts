@@ -28,6 +28,7 @@ const line = z.object({
   unitLabel: text(30).min(1),
   qty: perPackage(1000),
   oneOff: z.boolean().optional(),
+  expect: z.object({ essentials: text(40).optional(), growth: text(40).optional(), accelerator: text(40).optional() }).optional(),
 });
 
 const extra = z.object({

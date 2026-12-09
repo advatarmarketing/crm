@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { DEFAULT_COMMISSION, DEFAULT_CTA_OFF_NOTE, ICONS, PACKAGE_IDS, websiteSlide, type Extra, type IconName, type Line, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
-import { linePrice, listPrice, money, pct, totals } from "@/lib/proposals/pricing";
+import { DEFAULT_COMMISSION, DEFAULT_CTA_OFF_NOTE, ICONS, EDITING_HOURS_NOTE, PACKAGE_IDS, expectedVideos, introText, websiteSlide, type Extra, type IconName, type Line, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
+import { enabledPackages, linePrice, listPrice, money, pct, totals } from "@/lib/proposals/pricing";
 import { saveProposalAction, saveTemplateAction } from "@/app/app/prospects/proposal-actions";
 
 /**
@@ -306,6 +306,15 @@ export function ProposalEditor({
               <Field label="Line under it">
                 <input value={content.intro.subtitle} maxLength={300} onChange={(e) => edit((c) => void (c.intro.subtitle = e.target.value))} />
               </Field>
+              {(() => {
+                const n = enabledPackages(content).length;
+                const shown = introText(content, n);
+                return n < 3 && (shown.title !== content.intro.title || shown.subtitle !== content.intro.subtitle) ? (
+                  <p className="pe-help">
+                    With {n === 1 ? "one package" : "two packages"}, the client sees “{shown.title}” and “{shown.subtitle}” instead. Type your own to change it.
+                  </p>
+                ) : null;
+              })()}
               <h3>Last page (the total)</h3>
               <Field label="Big heading">
                 <input value={content.summary.title} maxLength={120} onChange={(e) => edit((c) => void (c.summary.title = e.target.value))} />
@@ -490,6 +499,14 @@ export function ProposalEditor({
                               <td key={p}>
                                 <NumIn value={l.qty[p]} onChange={(v) => editSlide((s) => void (s.lines[i].qty[p] = v))} label={`${PKG_SHORT[p]} amount`} />
                                 <small className="pe-calc">{money(linePrice(l, l.qty[p], content.rate))}</small>
+                                <input
+                                  className="pe-expect"
+                                  value={l.expect?.[p] ?? ""}
+                                  maxLength={40}
+                                  placeholder="Expect, e.g. 20–25 videos"
+                                  onChange={(e) => editSlide((s) => void (s.lines[i].expect = { ...s.lines[i].expect, [p]: e.target.value || undefined }))}
+                                  aria-label={`${PKG_SHORT[p]}: what the client can expect from it`}
+                                />
                               </td>
                             ))}
                             <td>
@@ -513,6 +530,26 @@ export function ProposalEditor({
                   >
                     + Add a line
                   </button>
+                  {slide.lines.some(perVideo) && (
+                    <p className="pe-help">
+                      {slide.lines.filter(perVideo).map((l) => (
+                        <button
+                          key={l.id}
+                          type="button"
+                          className="btn"
+                          onClick={() =>
+                            editSlide((s) => {
+                              s.lines.splice(s.lines.findIndex((x) => x.id === l.id), 1, toEditingHours(l));
+                              if (s.note?.trim() === OLD_EDIT_NOTE) s.note = EDITING_HOURS_NOTE;
+                            })
+                          }
+                        >
+                          Switch &ldquo;{l.label}&rdquo; to editing hours
+                        </button>
+                      ))}{" "}
+                      Bills the same total as hours (e.g. 8 videos × 2 hrs becomes 16 hrs) and tells the client how many videos to expect (20–25), instead of a fixed time per video.
+                    </p>
+                  )}
 
                   <h3>Extras the client can add</h3>
                   <div className="pe-table-wrap">
@@ -736,4 +773,23 @@ function FinalPrice({ list, value, onChange }: { list: number; value: number | n
       </small>
     </label>
   );
+}
+
+const OLD_EDIT_NOTE = "Edits are billed by the hour, worked out from the plan.";
+
+/** A line billed as so many hours per video. */
+function perVideo(l: Line): boolean {
+  return l.mode === "hours" && l.unitLabel !== "hour" && /video/i.test(l.unitLabel);
+}
+
+/** "8 videos × 2 hrs" → "16 hrs, expect 20–25 videos": the same price, honest about the output. */
+function toEditingHours(l: Line): Line {
+  const qty = { ...l.qty };
+  const expect: Partial<Record<PackageId, string>> = {};
+  for (const p of PACKAGE_IDS) {
+    qty[p] = Math.round((l.qty[p] ?? 0) * l.unit * 100) / 100;
+    if (qty[p] > 0) expect[p] = expectedVideos(qty[p]);
+  }
+  const label = /^short-form videos/i.test(l.label) ? `Editing ${l.label.charAt(0).toLowerCase()}${l.label.slice(1)}` : l.label;
+  return { ...l, label, unit: 1, unitLabel: "hour", qty, expect };
 }

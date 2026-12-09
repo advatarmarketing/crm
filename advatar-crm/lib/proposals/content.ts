@@ -82,6 +82,23 @@ export interface Line {
   qty: Record<PackageId, number>;
   /** Charged once, with the first payment, not every month (e.g. building a website). */
   oneOff?: boolean;
+  /**
+   * What we expect to make from it, per package, shown to the client
+   * next to the hours: "20–25 videos" from 16 hours of editing. A
+   * guide, not a promise of an exact number.
+   */
+  expect?: Partial<Record<PackageId, string>>;
+}
+
+export const EDITING_HOURS_NOTE =
+  "We edit for a set number of hours each month and cut as many finished videos from your footage as we can. The number of videos is what we expect, not a fixed count.";
+
+/** "20–25 videos" from 16 hours of editing: about 1.25–1.5 videos an hour. */
+export function expectedVideos(hours: number): string {
+  if (!(hours > 0)) return "";
+  const lo = Math.max(1, Math.round(hours * 1.25));
+  const hi = Math.max(lo, Math.round((hours * 25) / 16));
+  return lo === hi ? `${lo} videos` : `${lo}–${hi} videos`;
 }
 
 /** Something the client can add on, priced like a line. */
@@ -189,6 +206,26 @@ export const DEFAULT_CTA_OFF_NOTE = "Questions, or ready to go ahead? Just reply
 /** Whether the client can accept and pay at the end of this proposal. */
 export const ctaOn = (c: Pick<ProposalContent, "cta">) => c.cta !== false;
 
+const DEFAULT_INTRO_TITLE = "Choose how you want to grow";
+const DEFAULT_INTRO_SUBTITLE = "Three ways to work with us. Tap one to see what's inside.";
+
+/**
+ * The first page's headings, fitted to how many packages are offered.
+ * The default wording talks about choosing between three, so while it
+ * hasn't been changed it's swapped for one that fits one or two
+ * packages. Anything you've typed yourself is shown as it is.
+ */
+export function introText(c: Pick<ProposalContent, "intro">, packageCount: number): { title: string; subtitle: string } {
+  let { title, subtitle } = c.intro;
+  if (packageCount === 1) {
+    if (title.trim() === DEFAULT_INTRO_TITLE) title = "Your plan to grow";
+    if (subtitle.trim() === DEFAULT_INTRO_SUBTITLE) subtitle = "Everything we'll do for you, in one package. Tap it to see what's inside.";
+  } else if (packageCount === 2 && subtitle.trim() === DEFAULT_INTRO_SUBTITLE) {
+    subtitle = "Two ways to work with us. Tap one to see what's inside.";
+  }
+  return { title, subtitle };
+}
+
 /** What the client picked. */
 export interface Choice {
   package: PackageId;
@@ -259,8 +296,8 @@ export function defaultContent(): ProposalContent {
     ],
     intro: {
       kicker: "Your proposal",
-      title: "Choose how you want to grow",
-      subtitle: "Three ways to work with us. Tap one to see what's inside.",
+      title: DEFAULT_INTRO_TITLE,
+      subtitle: DEFAULT_INTRO_SUBTITLE,
     },
     slides: [
       {
@@ -354,14 +391,22 @@ export function defaultContent(): ProposalContent {
           { icon: "mic", label: "Sound design" },
         ],
         lines: [
-          { id: "short", label: "Short-form videos (Reels / TikToks)", mode: "hours", unit: 2, unitLabel: "video", qty: q(4, 8, 12) },
+          {
+            id: "short",
+            label: "Editing short-form videos (Reels / TikToks)",
+            mode: "hours",
+            unit: 1,
+            unitLabel: "hour",
+            qty: q(8, 16, 24),
+            expect: { essentials: expectedVideos(8), growth: expectedVideos(16), accelerator: expectedVideos(24) },
+          },
           { id: "photos", label: "Photo selection & retouching", mode: "hours", unit: 1, unitLabel: "hour", qty: q(1, 2, 3) },
         ],
         extras: [
           { id: "video", label: "Extra short-form video", mode: "hours", unit: 2, unitLabel: "video", max: 12 },
           { id: "long", label: "Long-form video (up to 5 minutes)", mode: "hours", unit: 5, unitLabel: "video", max: 4 },
         ],
-        note: "Edits are billed by the hour, worked out from the plan.",
+        note: EDITING_HOURS_NOTE,
       },
       {
         id: "social",

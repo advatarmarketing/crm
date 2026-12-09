@@ -60,6 +60,13 @@ export interface PricedLine {
   extra: boolean;
   /** Charged once, with the first payment, not monthly. */
   oneOff: boolean;
+  /** What we expect to make from it, e.g. "20–25 videos". */
+  expect?: string;
+}
+
+/** "16 hrs × £40, expect 20–25 videos": the sum with what it should make, for text. */
+export function lineSumText(l: Pick<PricedLine, "sum" | "expect">): string {
+  return l.expect ? `${l.sum}, expect ${l.expect}` : l.sum;
 }
 
 export interface SlidePrice {
@@ -114,7 +121,8 @@ export function priceSlide(content: ProposalContent, slide: Slide, pkg: PackageI
   const lines: PricedLine[] = [];
   for (const l of slide.lines) {
     const qty = l.qty[pkg] ?? 0;
-    if (qty > 0) lines.push({ label: l.label, sum: sumText(l.mode, qty, l.unit, l.unitLabel, content.rate), price: linePrice(l, qty, content.rate), extra: false, oneOff: Boolean(l.oneOff) });
+    const expect = l.expect?.[pkg]?.trim() || undefined;
+    if (qty > 0) lines.push({ label: l.label, sum: sumText(l.mode, qty, l.unit, l.unitLabel, content.rate), price: linePrice(l, qty, content.rate), extra: false, oneOff: Boolean(l.oneOff), expect });
   }
   for (const x of slide.extras) {
     const qty = clampQty(extras[extraKey(slide, x)], x.max);
@@ -211,7 +219,7 @@ export function breakdownText(t: Totals): string {
   return t.slides
     .map(
       (s) =>
-        `- ${s.slide.title}: ${slideTotalText(s)}\n${s.lines.map((l) => `    ${l.label} (${l.sum}) ${money(l.price)}${l.oneOff ? " one-off" : ""}`).join("\n")}`
+        `- ${s.slide.title}: ${slideTotalText(s)}\n${s.lines.map((l) => `    ${l.label} (${lineSumText(l)}) ${money(l.price)}${l.oneOff ? " one-off" : ""}`).join("\n")}`
     )
     .join("\n");
 }
