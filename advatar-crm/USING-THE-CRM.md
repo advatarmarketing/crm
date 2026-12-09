@@ -644,6 +644,28 @@ out, "Your discount 14.5% off −£305" and their price. If they add extras,
 the same % comes off those. One-off website prices are never discounted.
 A final price higher than the normal price is ignored.
 
+### First month tester
+In **Basics**, tick **First month tester**. Then set the price for their
+first month in **Packages → First month price (tester)** (e.g. £1,800 on a
+£2,105 package). The client sees:
+- "1st month 14.5% off" on the package
+- on the last page: "Your first month £1,800", "From month 2 £2,105/mo",
+  and a "First month tester" box with what they save and your note
+- the total: "£1,800, your first month. Then £2,105 a month from month 2."
+
+3 months upfront isn't offered for a tester. By card, they pay the first
+month today and the normal monthly payment starts automatically a month
+later. The agreement, invoice, email and their billing notes all say the
+same. A commission partnership still applies to both prices.
+
+### Suggested ad spend
+In **Basics**, tick **Show a suggested ad spend a month on the last page**,
+type the amount for each package and a note. It shows as its own box above
+the total ("Suggested ad spend £300/mo, paid by you directly to the
+platforms, not part of our price"), and in the agreement, invoice and
+email. It's never added to your price. When this is on, it replaces the
+budget set on the ads page. Put 0 to hide it for a package.
+
 ### Commission partnership
 In **Basics**, tick **Offer a commission deal**. Set:
 - **% off the monthly price**: e.g. 30 (comes off after any discount)

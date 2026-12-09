@@ -30,6 +30,12 @@ export async function createCheckout(opts: {
   /** In pounds: charged once with the first payment (a website build), as its own line. */
   oneOff?: number;
   oneOffName?: string;
+  /**
+   * First month tester (monthly only), in pounds: charged today as its
+   * own line, and the subscription at `amount` starts a month later.
+   */
+  firstMonth?: number;
+  firstMonthName?: string;
   email: string;
   productName: string;
   description: string;
@@ -56,16 +62,26 @@ export async function createCheckout(opts: {
   f.set("line_items[0][price_data][product_data][description]", opts.description.slice(0, 500));
   // A one-off (a website build) is its own line: on a subscription
   // Stripe adds it to the first invoice only.
-  const oneOffPence = Math.round((opts.oneOff ?? 0) * 100);
-  if (oneOffPence > 0) {
-    f.set("line_items[1][quantity]", "1");
-    f.set("line_items[1][price_data][currency]", "gbp");
-    f.set("line_items[1][price_data][unit_amount]", String(oneOffPence));
-    f.set("line_items[1][price_data][product_data][name]", (opts.oneOffName || "One-off").slice(0, 200));
-  }
+  let n = 1;
+  const once = (pounds: number | undefined, name: string) => {
+    const p = Math.round((pounds ?? 0) * 100);
+    if (!(p > 0)) return;
+    f.set(`line_items[${n}][quantity]`, "1");
+    f.set(`line_items[${n}][price_data][currency]`, "gbp");
+    f.set(`line_items[${n}][price_data][unit_amount]`, String(p));
+    f.set(`line_items[${n}][price_data][product_data][name]`, name.slice(0, 200));
+    n++;
+  };
+  const tester = opts.plan === "monthly" && (opts.firstMonth ?? 0) > 0;
+  // First month tester: the cheaper first month is paid today, and the
+  // full monthly price starts a month from now (a trial, in Stripe's
+  // terms, with the first month charged as a one-off line).
+  if (tester) once(opts.firstMonth, opts.firstMonthName || "First month");
+  once(opts.oneOff, opts.oneOffName || "One-off");
   if (opts.plan === "monthly") {
     f.set("line_items[0][price_data][recurring][interval]", "month");
     f.set("subscription_data[metadata][proposal_id]", opts.proposalId);
+    if (tester) f.set("subscription_data[trial_end]", String(Math.floor(oneMonthFrom(new Date()).getTime() / 1000)));
   } else {
     f.set("payment_intent_data[metadata][proposal_id]", opts.proposalId);
     f.set("invoice_creation[enabled]", "true");
@@ -83,6 +99,17 @@ export async function createCheckout(opts: {
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Stripe couldn't be reached." };
   }
+}
+
+/** The same day next month (the last day, when next month is shorter). */
+export function oneMonthFrom(d: Date): Date {
+  const out = new Date(d);
+  const day = out.getUTCDate();
+  out.setUTCDate(1);
+  out.setUTCMonth(out.getUTCMonth() + 1);
+  const last = new Date(Date.UTC(out.getUTCFullYear(), out.getUTCMonth() + 1, 0)).getUTCDate();
+  out.setUTCDate(Math.min(day, last));
+  return out;
 }
 
 /**

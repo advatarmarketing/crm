@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { DEFAULT_COMMISSION, DEFAULT_CTA_OFF_NOTE, ICONS, EDITING_HOURS_NOTE, PACKAGE_IDS, expectedVideos, introText, websiteSlide, type Extra, type IconName, type Line, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
+import { DEFAULT_AD_SPEND_NOTE, DEFAULT_COMMISSION, DEFAULT_CTA_OFF_NOTE, DEFAULT_TESTER_NOTE, ICONS, EDITING_HOURS_NOTE, PACKAGE_IDS, expectedVideos, introText, websiteSlide, type Extra, type IconName, type Line, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
 import { enabledPackages, linePrice, listPrice, money, pct, totals } from "@/lib/proposals/pricing";
 import { saveProposalAction, saveTemplateAction } from "@/app/app/prospects/proposal-actions";
 
@@ -296,6 +296,69 @@ export function ProposalEditor({
                   </p>
                 </>
               )}
+              <h3>First month tester</h3>
+              <label className="pe-switch">
+                <input
+                  type="checkbox"
+                  checked={Boolean(content.tester?.enabled)}
+                  onChange={(e) => edit((c) => void (c.tester = { note: DEFAULT_TESTER_NOTE, ...(c.tester ?? {}), enabled: e.target.checked }))}
+                />
+                First month tester: the discount is for their first month only, then the normal price
+              </label>
+              {content.tester?.enabled && (
+                <>
+                  <Field label="Note for the client">
+                    <input value={content.tester.note ?? ""} maxLength={400} onChange={(e) => edit((c) => void (c.tester!.note = e.target.value))} />
+                  </Field>
+                  <p className="pe-help">
+                    Set the first month&rsquo;s price in <b>Packages → First month price</b>. The last page then shows a &ldquo;First month tester&rdquo; box: their
+                    first month, what they save, and the normal price from month 2. 3 months upfront isn&rsquo;t offered. By card, they pay the first month today
+                    and the normal monthly payment starts a month later.
+                    {PACKAGE_IDS.every((p) => !(content.finalPrice?.[p] != null && content.finalPrice[p]! < listPrice(content, p))) && (
+                      <b> No first month price is set yet, so there&rsquo;s nothing off.</b>
+                    )}
+                  </p>
+                </>
+              )}
+              <h3>Suggested ad spend</h3>
+              <label className="pe-switch">
+                <input
+                  type="checkbox"
+                  checked={Boolean(content.adSpend?.enabled)}
+                  onChange={(e) =>
+                    edit(
+                      (c) =>
+                        void (c.adSpend = {
+                          note: DEFAULT_AD_SPEND_NOTE,
+                          amount: Object.fromEntries(
+                            PACKAGE_IDS.map((p) => [p, c.slides.reduce((a, s) => a + (s.enabled && s.budget ? s.budget[p] || 0 : 0), 0)])
+                          ) as Record<PackageId, number>,
+                          ...(c.adSpend ?? {}),
+                          enabled: e.target.checked,
+                        })
+                    )
+                  }
+                />
+                Show a suggested ad spend a month on the last page
+              </label>
+              {content.adSpend?.enabled && (
+                <>
+                  <div className="pe-grid">
+                    {PACKAGE_IDS.filter((p) => content.packages.find((x) => x.id === p)?.enabled).map((p) => (
+                      <Field key={p} label={`${content.packages.find((x) => x.id === p)?.name ?? p} (£ a month)`}>
+                        <NumIn value={content.adSpend!.amount[p] ?? 0} max={1000000} onChange={(v) => edit((c) => void (c.adSpend!.amount = { ...c.adSpend!.amount, [p]: v }))} />
+                      </Field>
+                    ))}
+                  </div>
+                  <Field label="Note under it">
+                    <input value={content.adSpend.note ?? ""} maxLength={400} onChange={(e) => edit((c) => void (c.adSpend!.note = e.target.value))} />
+                  </Field>
+                  <p className="pe-help">
+                    Paid by the client to the platforms, never added to your price. It shows as its own box above the total, and in the agreement, invoice and
+                    email. While this is on, it replaces the budget set on the ads page. Put 0 to hide it for a package.
+                  </p>
+                </>
+              )}
               <h3>First page (the packages)</h3>
               <Field label="Small heading">
                 <input value={content.intro.kicker} maxLength={80} onChange={(e) => edit((c) => void (c.intro.kicker = e.target.value))} />
@@ -352,6 +415,7 @@ export function ProposalEditor({
                   </Field>
                   <span className="pe-price">{money(monthly[i].monthly)}/mo</span>
                   <FinalPrice
+                    tester={Boolean(content.tester?.enabled)}
                     list={listPrice(content, p.id)}
                     value={content.finalPrice?.[p.id] ?? null}
                     onChange={(v) =>
@@ -747,13 +811,13 @@ function ListEditor<T>({
 }
 
 /** A package's final price a month (a discount), with the % off it makes. Empty: no discount. */
-function FinalPrice({ list, value, onChange }: { list: number; value: number | null; onChange: (v: number | null) => void }) {
+function FinalPrice({ list, value, onChange, tester = false }: { list: number; value: number | null; onChange: (v: number | null) => void; tester?: boolean }) {
   const [text, setText] = useState(value == null ? "" : String(value));
   useEffect(() => setText(value == null ? "" : String(value)), [value]);
   const off = value != null && list > 0 && value < list ? Math.round((1 - value / list) * 1000) / 10 : 0;
   return (
     <label className="pe-field pe-final">
-      <span className="vm-label">Final price a month (optional)</span>
+      <span className="vm-label">{tester ? "First month price (tester)" : "Final price a month (optional)"}</span>
       <input
         type="number"
         inputMode="decimal"
