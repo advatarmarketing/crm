@@ -81,6 +81,7 @@ export default async function DealPage({ params, searchParams }: { params: { id:
       hasLogin: Boolean(r.login_profile_id),
       emailProblem: r.email_problem,
       emailedAt: r.emailed_at,
+      packagesOnly: content.cta === false,
       choiceText: choice && t ? `${content.packages.find((p) => p.id === choice.package)?.name ?? choice.package}, ${choice.plan === "upfront" ? "3 months upfront" : "monthly"} (${money(t.monthly)}/month${t.oneOff > 0 ? ` + ${money(t.oneOff)} one-off` : ""})` : null,
       packagesMonthly: content.packages.filter((p) => p.enabled).map((p) => ({ name: p.name, monthly: totals(content, { package: p.id, plan: "monthly", extras: {} }).monthly })),
     };

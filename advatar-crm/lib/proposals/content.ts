@@ -143,7 +143,21 @@ export interface ProposalContent {
   summary: { title: string; subtitle: string };
   /** The contract, with {{placeholders}} filled in for each client. */
   contract: string;
+  /**
+   * The "Let's go" step at the end: the client accepts the agreement and
+   * pays. Off, the proposal is just the packages and the total (going
+   * ahead is set up separately); it can be switched on later, on the same
+   * link. Left out (older proposals): on.
+   */
+  cta?: boolean;
+  /** Shown at the end instead, when `cta` is off. */
+  ctaOffNote?: string;
 }
+
+export const DEFAULT_CTA_OFF_NOTE = "Questions, or ready to go ahead? Just reply to our email and we'll set everything up with you.";
+
+/** Whether the client can accept and pay at the end of this proposal. */
+export const ctaOn = (c: Pick<ProposalContent, "cta">) => c.cta !== false;
 
 /** What the client picked. */
 export interface Choice {
@@ -429,6 +443,8 @@ export function defaultContent(): ProposalContent {
     ],
     summary: { title: "Your plan", subtitle: "Everything together, in one monthly price." },
     contract: DEFAULT_CONTRACT,
+    cta: true,
+    ctaOffNote: DEFAULT_CTA_OFF_NOTE,
   };
 }
 

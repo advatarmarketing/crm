@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GROUPS, type Choice, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
+import { DEFAULT_CTA_OFF_NOTE, GROUPS, ctaOn, type Choice, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
 import { cleanChoice, contractText, enabledPackages, extraKey, linePrice, money, oneOffText, priceSlide, slideTotalText, slidesFor, totals } from "@/lib/proposals/pricing";
 import { acceptAction, cardAction, cashAction } from "@/app/proposal/[code]/actions";
 import { PIcon } from "./PIcon";
@@ -626,6 +626,12 @@ export function ProposalShow({
                     )}
                     {t.budgetTotal > 0 && <em>Plus a suggested ad budget of {money(t.budgetTotal)} a month, paid by you directly to the platforms.</em>}
                   </div>
+                  {!ctaOn(content) ? (
+                    // Just the packages: going ahead is set up separately.
+                    <div className="pp-go-wrap pp-no-cta">
+                      <p className="pp-no-cta-note">{content.ctaOffNote?.trim() || DEFAULT_CTA_OFF_NOTE}</p>
+                    </div>
+                  ) : (
                   <div className="pp-go-wrap">
                     <button type="button" className="pp-go" onClick={letsGo} disabled={!allSeen} aria-describedby={!allSeen ? "pp-lock" : undefined}>
                       Let&rsquo;s go <Arrow />
@@ -651,6 +657,7 @@ export function ProposalShow({
                       </span>
                     </div>
                   </div>
+                  )}
                 </div>
               </section>
             )}

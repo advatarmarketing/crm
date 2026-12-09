@@ -36,6 +36,8 @@ export interface DealVersion {
   emailProblem: string | null;
   emailedAt: string | null;
   choiceText: string | null;
+  /** The "Let's go" step is switched off: packages only. */
+  packagesOnly?: boolean;
   packagesMonthly: { name: string; monthly: number }[];
 }
 
@@ -228,6 +230,7 @@ export function DealView({
                   </span>
                 </div>
                 <p className="pd-v-prices">{v.choiceText ?? v.packagesMonthly.map((p) => `${p.name} ${money(p.monthly)}/mo`).join(" · ")}</p>
+                {v.packagesOnly && <p className="vm-hint">Packages only: no &ldquo;Let&rsquo;s go&rdquo; at the end. Switch it on in the proposal&rsquo;s Basics.</p>}
                 <div className="pd-actions">
                   {!locked && v.status !== "superseded" && (
                     <Link className="btn" href={`/app/prospects/proposals/${v.id}/edit`}>

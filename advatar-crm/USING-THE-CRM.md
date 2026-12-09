@@ -581,6 +581,15 @@ The contract, invoice and login emails need email set up: `RESEND_API_KEY` and `
 The 3 months upfront option is a one-off Stripe payment. After the 3 months, set up their monthly billing (or a new proposal) as you agree with them.
 
 
+### A proposal with no "Let's go" (packages only)
+In a proposal's **Basics**, untick **Let them accept and pay at the end**.
+The client still goes through every page and sees the packages and the
+total, but there's no "Let's go", contract or payment at the end; instead
+they see a short note (editable, e.g. "Questions, or ready to go ahead?
+Just reply to our email..."). Use it when you'll set the agreement up
+separately. Tick it again any time before they accept and the same link
+shows "Let's go". The deal page marks these as "Packages only".
+
 ### Websites in a proposal
 Every new proposal has a **Website** page, offered on every package as an
 optional add-on. The client adds what they want on that page:
