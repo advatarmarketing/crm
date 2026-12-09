@@ -74,6 +74,14 @@ export const contentSchema = z.object({
   cta: z.boolean().optional(),
   finalPrice: z.object({ essentials: num(1000000).nullable().optional(), growth: num(1000000).nullable().optional(), accelerator: num(1000000).nullable().optional() }).optional(),
   commission: z.object({ enabled: z.boolean(), pricePct: num(90), salePct: num(100), note: text(400).optional() }).optional(),
+  tester: z.object({ enabled: z.boolean(), note: text(400).optional() }).optional(),
+  adSpend: z
+    .object({
+      enabled: z.boolean(),
+      amount: z.object({ essentials: num(1000000).optional(), growth: num(1000000).optional(), accelerator: num(1000000).optional() }),
+      note: text(400).optional(),
+    })
+    .optional(),
   ctaOffNote: text(300).optional(),
 });
 

@@ -182,7 +182,22 @@ export interface ProposalContent {
    * leads it brings in directly.
    */
   commission?: Commission;
+  /**
+   * First month tester: the final price (the discount) is for the first
+   * month only; from month 2 it's the normal price. 3 months upfront
+   * isn't offered.
+   */
+  tester?: { enabled: boolean; note?: string };
+  /**
+   * The suggested ad spend a month per package, shown on the last page.
+   * Paid by the client to the platforms, never added to our price. When
+   * on, it replaces the budget set on the ads page.
+   */
+  adSpend?: { enabled: boolean; amount: Partial<Record<PackageId, number>>; note?: string };
 }
+
+export const DEFAULT_TESTER_NOTE = "Your first month is a lower-priced trial so you can see the results for yourself. From month 2 it's the normal monthly price.";
+export const DEFAULT_AD_SPEND_NOTE = "Paid by you directly to the platforms (Meta, TikTok, Google), not part of our price.";
 
 export interface Commission {
   enabled: boolean;

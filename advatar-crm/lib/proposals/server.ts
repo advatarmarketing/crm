@@ -254,7 +254,9 @@ export async function accept(
     "",
     choice.plan === "upfront"
       ? `3 months upfront: ${money(t.upfront)} (you save ${money(t.upfrontSaving)}).`
-      : `Monthly: ${money(t.monthly)} a month.`,
+      : t.tester
+        ? `First month tester: ${money(t.tester.firstMonth)} for your first month, then ${money(t.monthly)} a month.`
+        : `Monthly: ${money(t.monthly)} a month.`,
     adjustText(t),
     oneOffText(t),
     t.budgetTotal > 0 ? `Suggested ad budget: ${money(t.budgetTotal)} a month, paid by you directly to the ad platforms.` : "",
@@ -399,7 +401,11 @@ export async function onboard(proposalId: string, origin: string): Promise<{ log
       billing_amount: t.monthly,
       billing_frequency: "monthly",
       billing_notes: `From proposal: ${service}${p.choice.plan === "upfront" ? `, first 3 months paid upfront (${money(p.amount ?? t.upfront)})` : ""}.${
-        t.discountAmount > 0 ? ` ${t.discountPct}% discount (list ${money(t.listMonthly)} a month).` : ""
+        t.tester
+          ? ` First month tester: first month ${money(t.tester.firstMonth)} (${t.discountPct}% off), normal price ${money(t.monthly)} a month from month 2.`
+          : t.discountAmount > 0
+            ? ` ${t.discountPct}% discount (list ${money(t.listMonthly)} a month).`
+            : ""
       }${t.commission ? ` Commission partnership: ${t.commission.pricePct}% off the price; Advatar receives ${t.commission.salePct}% of each sale from its direct leads.` : ""}`,
     },
     { onConflict: "client_id" }

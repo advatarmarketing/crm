@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { DEFAULT_CTA_OFF_NOTE, GROUPS, ctaOn, introText, type Choice, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
+import { DEFAULT_AD_SPEND_NOTE, DEFAULT_CTA_OFF_NOTE, DEFAULT_TESTER_NOTE, GROUPS, ctaOn, introText, type Choice, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
 import { cleanChoice, contractText, discountFactor, enabledPackages, extraKey, linePrice, money, oneOffText, pct, priceSlide, slideTotalText, slidesFor, totals } from "@/lib/proposals/pricing";
 import { acceptAction, cardAction, cashAction } from "@/app/proposal/[code]/actions";
 import { PIcon } from "./PIcon";
@@ -520,7 +520,12 @@ export function ProposalShow({
                         onClick={() => pickPackage(p.id)}
                       >
                         {p.id === content.defaultPackage && pkgs.length > 1 && <span className="pp-pop">Most popular</span>}
-                        {discountFactor(content, p.id) < 1 && <span className="pp-off">{pct(Math.round((1 - discountFactor(content, p.id)) * 1000) / 10)} off</span>}
+                        {discountFactor(content, p.id) < 1 && (
+                      <span className="pp-off">
+                        {content.tester?.enabled ? "1st month " : ""}
+                        {pct(Math.round((1 - discountFactor(content, p.id)) * 1000) / 10)} off
+                      </span>
+                    )}
                         <span className="pp-card-head">
                           <span className="pp-card-name">{p.name}</span>
                           <span className="pp-tick" aria-hidden="true">
@@ -662,7 +667,7 @@ export function ProposalShow({
                     {t.discountAmount > 0 && (
                       <div className="pp-adj-row is-off">
                         <span>
-                          Your discount <em>{pct(t.discountPct)} off</em>
+                          {t.tester ? "First month tester" : "Your discount"} <em>{pct(t.discountPct)} off</em>
                         </span>
                         <b>−{money(t.discountAmount)}</b>
                       </div>
@@ -681,13 +686,40 @@ export function ProposalShow({
                         </p>
                       </>
                     )}
-                    <div className="pp-adj-row is-total">
-                      <span>Your price</span>
-                      <strong>{money(t.monthly)}/mo</strong>
-                    </div>
+                    {t.tester ? (
+                      <>
+                        <div className="pp-adj-row is-total">
+                          <span>Your first month</span>
+                          <strong>{money(t.tester.firstMonth)}</strong>
+                        </div>
+                        <div className="pp-adj-row is-then">
+                          <span>From month 2</span>
+                          <b>{money(t.monthly)}/mo</b>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="pp-adj-row is-total">
+                        <span>Your price</span>
+                        <strong>{money(t.monthly)}/mo</strong>
+                      </div>
+                    )}
                   </div>
                 )}
 
+                {t.tester && (
+                  <div className="pp-tester pp-in" style={{ ["--d" as string]: 6 }}>
+                    <span className="pp-tester-tag">First month tester</span>
+                    <p>
+                      <b>
+                        {money(t.tester.firstMonth)} for your first month
+                      </b>{" "}
+                      (save {money(t.tester.saving)}), then {money(t.monthly)} a month.
+                    </p>
+                    <small>{t.tester.note || DEFAULT_TESTER_NOTE}</small>
+                  </div>
+                )}
+
+                {!content.tester?.enabled && (
                 <div className="pp-plan pp-in" style={{ ["--d" as string]: 6 }} role="radiogroup" aria-label="How to pay">
                   <button
                     type="button"
@@ -717,18 +749,51 @@ export function ProposalShow({
                     <em>{content.discountPct}% off</em>
                   </button>
                 </div>
+                )}
 
-                <div className="pp-total pp-in" style={{ ["--d" as string]: 7 }}>
+                {t.budgetTotal > 0 && (
+                  <div className="pp-adspend pp-in" style={{ ["--d" as string]: 7 }}>
+                    <span className="pp-adspend-icon">
+                      <PIcon name="megaphone" size={20} />
+                    </span>
+                    <div>
+                      <span className="pp-adspend-label">Suggested ad spend</span>
+                      <small>{content.adSpend?.enabled ? content.adSpend.note?.trim() || DEFAULT_AD_SPEND_NOTE : "Paid by you directly to the platforms, not part of our price."}</small>
+                    </div>
+                    <strong>
+                      {money(t.budgetTotal)}
+                      <i>/mo</i>
+                    </strong>
+                  </div>
+                )}
+
+                <div className="pp-total pp-in" style={{ ["--d" as string]: 8 }}>
                   <div className="pp-total-num">
                     <span>Total</span>
                     <strong>{money(t.dueNow)}</strong>
-                    <small>{t.oneOff > 0 ? (plan === "upfront" ? "today, for 3 months" : "today") : plan === "upfront" ? "for 3 months" : "a month"}</small>
-                    {t.oneOff > 0 && (
+                    <small>
+                      {t.oneOff > 0
+                        ? plan === "upfront"
+                          ? "today, for 3 months"
+                          : "today"
+                        : plan === "upfront"
+                          ? "for 3 months"
+                          : t.tester
+                            ? "your first month"
+                            : "a month"}
+                    </small>
+                    {t.oneOff > 0 ? (
                       <em>
-                        {oneOffText(t).replace("Plus a", "Includes a")} {plan === "upfront" ? `After 3 months, ${money(t.monthly)} a month.` : `Then ${money(t.monthly)} a month.`}
+                        {oneOffText(t).replace("Plus a", "Includes a")}{" "}
+                        {plan === "upfront"
+                          ? `After 3 months, ${money(t.monthly)} a month.`
+                          : t.tester
+                            ? `First month ${money(t.tester.firstMonth)} (tester), then ${money(t.monthly)} a month.`
+                            : `Then ${money(t.monthly)} a month.`}
                       </em>
+                    ) : (
+                      t.tester && <em>Then {money(t.monthly)} a month from month 2.</em>
                     )}
-                    {t.budgetTotal > 0 && <em>Plus a suggested ad budget of {money(t.budgetTotal)} a month, paid by you directly to the platforms.</em>}
                   </div>
                   {!ctaOn(content) ? (
                     // Just the packages: going ahead is set up separately.
@@ -1062,7 +1127,7 @@ function PricedSlide({
             ) : null}
           </strong>
         </div>
-        {price.budget ? (
+        {price.budget && !content.adSpend?.enabled ? (
           <p className="pp-budget">
             <PIcon name="megaphone" size={16} /> Suggested ad budget: <b>{money(price.budget)} a month</b>, paid by you directly. Not included above.
           </p>

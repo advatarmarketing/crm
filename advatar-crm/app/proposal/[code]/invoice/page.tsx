@@ -47,7 +47,10 @@ export default async function InvoicePage({ params }: { params: { code: string }
           )}
           {t.discountAmount > 0 && (
             <tr>
-              <td>Discount ({t.discountPct}% off {money(t.listMonthly)})</td>
+              <td>
+                {t.tester ? "First month tester" : "Discount"} ({t.discountPct}% off {money(t.listMonthly)}
+                {t.tester ? ", first month only" : ""})
+              </td>
               <td>−{money(t.discountAmount)}</td>
             </tr>
           )}
@@ -61,10 +64,10 @@ export default async function InvoicePage({ params }: { params: { code: string }
           )}
           <tr>
             <td>
-              <b>Monthly total</b>
+              <b>{t.tester ? "First month" : "Monthly total"}</b>
             </td>
             <td>
-              <b>{money(t.monthly)}</b>
+              <b>{money(t.tester ? t.tester.firstMonth : t.monthly)}</b>
             </td>
           </tr>
           {p.choice.plan === "upfront" && (
@@ -92,7 +95,7 @@ export default async function InvoicePage({ params }: { params: { code: string }
       </table>
       <p className="doc-print-due">
         {paid ? "Paid" : "Due now"}: <b>{money(p.amount ?? t.dueNow)}</b>
-        {p.choice.plan === "monthly" ? ", then monthly" : ""}
+        {p.choice.plan === "monthly" ? (t.tester ? `, then ${money(t.monthly)} a month from month 2` : ", then monthly") : ""}
       </p>
       {t.budgetTotal > 0 && <p>Suggested ad budget of {money(t.budgetTotal)} a month is paid by you directly to the ad platforms and isn&rsquo;t part of this invoice.</p>}
     </main>

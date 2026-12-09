@@ -82,20 +82,33 @@ export interface SlidePrice {
 export interface Totals {
   slides: SlidePrice[];
   groups: { id: Group; label: string; subtotal: number; oneOff: number; slides: SlidePrice[] }[];
-  /** Every month, after any discount and commission reduction: what's charged. */
+  /**
+   * Every month, after any discount and commission reduction: what's
+   * charged. With a first month tester, the price from month 2.
+   */
   monthly: number;
+  /**
+   * First month tester: the discounted first month, and how much it saves
+   * against a normal month. Null when it isn't a tester (or there's no
+   * discount to give).
+   */
+  tester: { firstMonth: number; saving: number; note: string | null } | null;
   /** A month before any discount or commission (the lines added up). */
   listMonthly: number;
   /** The final-price discount: % off (one decimal) and £ a month. 0 when none. */
   discountPct: number;
   discountAmount: number;
-  /** Commission partnership: % off the price, £ a month off, and % of each sale. Null when off. */
-  commission: { pricePct: number; amount: number; salePct: number; note: string | null } | null;
+  /**
+   * Commission partnership: % off the price, £ a month off, and % of each
+   * sale. Null when off. With a tester, `amount` is the first month's and
+   * `ongoing` the amount from month 2.
+   */
+  commission: { pricePct: number; amount: number; ongoing: number; salePct: number; note: string | null } | null;
   /** Charged once, with the first payment (a website build, say). Never discounted. */
   oneOff: number;
   upfront: number;
   upfrontSaving: number;
-  /** What's charged now for the chosen plan: the month (or 3 months upfront), plus any one-off. */
+  /** What's charged now for the chosen plan: the (first) month or 3 months upfront, plus any one-off. */
   dueNow: number;
   budgetTotal: number;
 }
@@ -177,7 +190,12 @@ export function totals(content: ProposalContent, choice: Choice): Totals {
   const com = content.commission?.enabled ? content.commission : null;
   const comPct = com ? Math.min(Math.max(com.pricePct, 0), 90) : 0;
   const commissionAmount = round2((afterDiscount * comPct) / 100);
-  const monthly = round2(afterDiscount - commissionAmount);
+  const discounted = round2(afterDiscount - commissionAmount);
+  // A first month tester gets the discount for month 1 only; from month
+  // 2 it's the list price (less any commission reduction).
+  const testerOn = Boolean(content.tester?.enabled) && discountAmount > 0;
+  const ongoingCommission = testerOn ? round2((listMonthly * comPct) / 100) : commissionAmount;
+  const monthly = testerOn ? round2(listMonthly - ongoingCommission) : discounted;
   const discount = Math.min(Math.max(content.discountPct, 0), 90) / 100;
   const upfront = Math.round(monthly * 3 * (1 - discount) * 100) / 100;
   return {
@@ -187,16 +205,24 @@ export function totals(content: ProposalContent, choice: Choice): Totals {
       return { id: g.id, label: g.label, slides: mine, subtotal: round2(mine.reduce((a, s) => a + s.subtotal, 0)), oneOff: round2(mine.reduce((a, s) => a + s.oneOff, 0)) };
     }),
     monthly,
+    tester: testerOn ? { firstMonth: discounted, saving: round2(monthly - discounted), note: content.tester?.note?.trim() || null } : null,
     listMonthly,
     discountPct: Math.round((1 - factor) * 1000) / 10,
     discountAmount,
-    commission: com ? { pricePct: comPct, amount: commissionAmount, salePct: Math.min(Math.max(com.salePct, 0), 100), note: com.note?.trim() || null } : null,
+    commission: com ? { pricePct: comPct, amount: commissionAmount, ongoing: ongoingCommission, salePct: Math.min(Math.max(com.salePct, 0), 100), note: com.note?.trim() || null } : null,
     oneOff,
     upfront,
     upfrontSaving: round2(monthly * 3 - upfront),
-    dueNow: round2((choice.plan === "upfront" ? upfront : monthly) + oneOff),
-    budgetTotal: slides.reduce((a, s) => a + (s.budget ?? 0), 0),
+    dueNow: round2((choice.plan === "upfront" && !testerOn ? upfront : testerOn ? discounted : monthly) + oneOff),
+    budgetTotal: adSpendFor(content, choice.package) ?? slides.reduce((a, s) => a + (s.budget ?? 0), 0),
   };
+}
+
+/** The ad spend set in the proposal's settings for a package; null when that setting is off. */
+export function adSpendFor(content: ProposalContent, pkg: PackageId): number | null {
+  if (!content.adSpend?.enabled) return null;
+  const n = Number(content.adSpend.amount?.[pkg] ?? 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
 /** Only the extras that exist on slides this package shows, within their limits. */
@@ -211,7 +237,8 @@ export function cleanChoice(content: ProposalContent, raw: Partial<Choice> | nul
       if (n > 0) extras[k] = n;
     }
   }
-  return { package: pkg, plan: raw?.plan === "upfront" ? "upfront" : "monthly", extras };
+  // A first month tester pays monthly: no 3 months upfront.
+  return { package: pkg, plan: raw?.plan === "upfront" && !content.tester?.enabled ? "upfront" : "monthly", extras };
 }
 
 /** The breakdown as plain text, for the contract and emails. */
@@ -242,10 +269,14 @@ export function oneOffText(t: Totals): string {
 /** The discount and commission, as sentences; empty when neither. */
 export function adjustText(t: Totals): string {
   const out: string[] = [];
-  if (t.discountAmount > 0) out.push(`Includes a ${pct(t.discountPct)} discount: ${money(t.discountAmount)} a month off the list price of ${money(t.listMonthly)} a month.`);
+  if (t.tester)
+    out.push(
+      `First month tester: ${pct(t.discountPct)} off the first month only (${money(t.discountAmount)} off the list price of ${money(t.listMonthly)}).${t.tester.note ? ` ${t.tester.note}` : ""}`
+    );
+  else if (t.discountAmount > 0) out.push(`Includes a ${pct(t.discountPct)} discount: ${money(t.discountAmount)} a month off the list price of ${money(t.listMonthly)} a month.`);
   if (t.commission)
     out.push(
-      `Commission partnership: the monthly price is reduced by ${pct(t.commission.pricePct)} (${money(t.commission.amount)} a month). In return Advatar receives ${pct(t.commission.salePct)} of the value of each sale from leads Advatar brings in directly.${t.commission.note ? ` ${t.commission.note}` : ""}`
+      `Commission partnership: the monthly price is reduced by ${pct(t.commission.pricePct)} (${money(t.commission.ongoing)} a month). In return Advatar receives ${pct(t.commission.salePct)} of the value of each sale from leads Advatar brings in directly.${t.commission.note ? ` ${t.commission.note}` : ""}`
     );
   return out.join(" ");
 }
@@ -257,7 +288,9 @@ export function planText(content: ProposalContent, t: Totals, plan: Choice["plan
   const base0 =
     plan === "upfront"
       ? `Paid upfront for 3 months: ${money(t.upfront)} (${content.discountPct}% off ${money(t.monthly * 3)}). After 3 months it continues at ${money(t.monthly)} a month unless either side gives notice.`
-      : `Paid monthly: ${money(t.monthly)} a month.`;
+      : t.tester
+        ? `Paid monthly: ${money(t.tester.firstMonth)} for the first month (first month tester), then ${money(t.monthly)} a month.`
+        : `Paid monthly: ${money(t.monthly)} a month.`;
   const base = adjust ? `${base0} ${adjust}` : base0;
   const once = oneOffText(t);
   return once ? `${base} ${once} First payment: ${money(t.dueNow)}.` : base;
