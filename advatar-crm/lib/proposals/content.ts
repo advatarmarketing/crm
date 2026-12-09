@@ -152,7 +152,37 @@ export interface ProposalContent {
   cta?: boolean;
   /** Shown at the end instead, when `cta` is off. */
   ctaOffNote?: string;
+  /**
+   * The price actually charged a month, per package, when it's lower
+   * than the price worked out from the lines (a discount). The client
+   * sees the list price crossed out and the % off. The same % comes off
+   * any monthly extras they add. Never applies to one-off prices.
+   */
+  finalPrice?: Partial<Record<PackageId, number | null>>;
+  /**
+   * A commission partnership: the monthly price comes down by `pricePct`
+   * %, and in return Advatar takes `salePct` % of each sale from the
+   * leads it brings in directly.
+   */
+  commission?: Commission;
 }
+
+export interface Commission {
+  enabled: boolean;
+  /** % taken off the monthly price. */
+  pricePct: number;
+  /** % of each sale from Advatar's direct leads that Advatar receives. */
+  salePct: number;
+  /** Shown to the client under it, e.g. how the sales are tracked. */
+  note?: string;
+}
+
+export const DEFAULT_COMMISSION: Commission = {
+  enabled: false,
+  pricePct: 30,
+  salePct: 50,
+  note: "Sales from leads we bring you directly are tracked together, and our share is invoiced monthly.",
+};
 
 export const DEFAULT_CTA_OFF_NOTE = "Questions, or ready to go ahead? Just reply to our email and we'll set everything up with you.";
 

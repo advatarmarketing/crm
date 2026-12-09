@@ -610,6 +610,27 @@ Every price and line is editable in the proposal editor. Each line and extra
 now has **When**: Monthly or One-off. A priced page can be ticked **Offer on
 every package as an add-on**. Proposals and templates made before this have
 a **+ Add the Website page** button under the list of pages.
+
+### Discounts: set the final price
+In the editor's **Packages**, each package has **Final price a month**.
+Leave it empty for no discount. Type the price you agreed (e.g. 1,800 on a
+£2,105 package) and the editor shows "14.5% off £2,105". The client sees a
+"14.5% off" badge on that package, and the summary shows the price crossed
+out, "Your discount 14.5% off −£305" and their price. If they add extras,
+the same % comes off those. One-off website prices are never discounted.
+A final price higher than the normal price is ignored.
+
+### Commission partnership
+In **Basics**, tick **Offer a commission deal**. Set:
+- **% off the monthly price**: e.g. 30 (comes off after any discount)
+- **% of each sale from our direct leads**: e.g. 50
+- a note (how sales are tracked and invoiced)
+
+The summary shows "Commission partnership 30% off −£540" and "In return,
+we take 50% of each sale from the leads we bring you directly." The
+agreement, invoice, confirmation email and the client's billing notes all
+include the discount and the commission terms. The card payment charges the
+reduced price; you invoice the commission yourself each month.
 ## The VSL page (app.advatar.co.uk/enquire)
 
 The video version of the enquiry page. From top to bottom:

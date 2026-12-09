@@ -6097,3 +6097,14 @@ textarea.vsl-input {
 /* Proposal with the "Let's go" step switched off: just a note. */
 .pp-no-cta { justify-content: center; }
 .pp-no-cta-note { max-width: 34ch; margin: 0; font-size: 16px; line-height: 1.55; color: var(--pp-text-2, rgba(255, 255, 255, 0.78)); }
+
+/* Proposals: a final-price discount and a commission partnership. */
+.pp-off { position: absolute; top: -11px; right: 20px; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--pp-green, #3fbf7f); color: #06160d; }
+.pp-adjust { width: min(520px, 100%); margin: 6px auto 18px; padding: 16px 18px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); display: flex; flex-direction: column; gap: 8px; }
+.pp-adj-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 15px; }
+.pp-adj-row s { opacity: .6; }
+.pp-adj-row em { font-style: normal; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; margin-left: 6px; padding: 2px 8px; border-radius: 99px; background: rgba(63, 191, 127, 0.16); color: var(--pp-green, #3fbf7f); }
+.pp-adj-row.is-off b { color: var(--pp-green, #3fbf7f); }
+.pp-adj-row.is-total { padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.pp-adj-row.is-total strong { font-size: 20px; }
+.pp-adj-note { margin: -2px 0 2px; font-size: 13px; line-height: 1.5; opacity: .75; }
