@@ -160,7 +160,7 @@ export async function clientContext(supabase: Db, clientId: string | null): Prom
   try {
     const service = await loadClientService(clientId);
     if (service) {
-      const items = service.totals.slides.flatMap((sl) => sl.lines.map((l) => `- ${l.label} (${l.sum})${l.extra ? " [extra they chose]" : ""}`));
+      const items = service.totals.slides.flatMap((sl) => sl.lines.map((l) => `- ${l.label} (${l.expect ? `${l.sum}, expect ${l.expect}` : l.sum})${l.extra ? " [extra they chose]" : ""}`));
       out.push(`Service they signed up for: ${service.packageName}, ${service.monthly} a month. ${service.planText}\nWhat it covers:\n${items.join("\n")}`);
       const agreement = service.agreement.length > 6000 ? `${service.agreement.slice(0, 6000)}\n[…the rest of the agreement is cut here]` : service.agreement;
       out.push(`<agreement_they_accepted>\n${agreement}\n</agreement_they_accepted>`);

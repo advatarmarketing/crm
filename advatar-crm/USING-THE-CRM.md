@@ -611,6 +611,30 @@ now has **When**: Monthly or One-off. A priced page can be ticked **Offer on
 every package as an add-on**. Proposals and templates made before this have
 a **+ Add the Website page** button under the list of pages.
 
+### Editing: hours, with the videos to expect
+New proposals price editing as hours, not "2 hours a video": e.g. Growth is
+**16 hrs of editing, expect 20–25 videos a month** (Essentials 8 hrs,
+10–13 videos; Accelerator 24 hrs, 30–38 videos). The price is the same as
+before. The package card shows "20–25 videos a month", and the breakdown
+shows "16 hrs × £40" with "Expect 20–25 videos a month" under it. The
+agreement, invoice and email say the same.
+
+In the editor, every line has an **Expect** box under each package's
+amount: type what the client can expect (or leave it empty). Older
+proposals and templates still priced per video have a **Switch "…" to
+editing hours** button under the lines on that page: it keeps the price
+and fills in the videos to expect.
+
+### Videos and pictures open full screen
+On the proposal, clicking a video opens it full screen with sound and
+controls, at its own shape, not cropped. Pictures open the same way.
+Close with ✕, Esc or by clicking outside it.
+
+### One package
+If a proposal offers just one package, the first page says "Your plan to
+grow" instead of "Choose how you want to grow", and the package has no
+"Most popular" tag. Headings you've typed yourself are always kept.
+
 ### Discounts: set the final price
 In the editor's **Packages**, each package has **Final price a month**.
 Leave it empty for no discount. Type the price you agreed (e.g. 1,800 on a

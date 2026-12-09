@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DEFAULT_CTA_OFF_NOTE, GROUPS, ctaOn, type Choice, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
+import { createPortal } from "react-dom";
+import { DEFAULT_CTA_OFF_NOTE, GROUPS, ctaOn, introText, type Choice, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
 import { cleanChoice, contractText, discountFactor, enabledPackages, extraKey, linePrice, money, oneOffText, pct, priceSlide, slideTotalText, slidesFor, totals } from "@/lib/proposals/pricing";
 import { acceptAction, cardAction, cashAction } from "@/app/proposal/[code]/actions";
 import { PIcon } from "./PIcon";
@@ -25,37 +26,99 @@ function isVideo(url: string) {
   return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url) || /\/video\/upload\//.test(url);
 }
 
-function MediaBox({ m, preview, className = "" }: { m: Media; preview: boolean; className?: string }) {
+function MediaBox({ m, preview, className = "", zoom = true }: { m: Media; preview: boolean; className?: string; zoom?: boolean }) {
   const [open, setOpen] = useState(false);
+  const video = !!m.url && isVideo(m.url);
+  const canZoom = zoom && !!m.url;
   return (
-    <figure
-      className={`pp-media ${className}`}
-      data-open={open ? "true" : undefined}
-      onClick={() => setOpen((o) => !o)}
-      onMouseLeave={() => setOpen(false)}
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          setOpen((o) => !o);
+    <>
+      <figure
+        className={`pp-media ${className}`}
+        data-kind={video ? "video" : "image"}
+        data-zoom={canZoom ? "true" : undefined}
+        onClick={canZoom ? () => setOpen(true) : undefined}
+        tabIndex={canZoom ? 0 : undefined}
+        role={canZoom ? "button" : undefined}
+        aria-label={canZoom ? (video ? "Watch this video" : "View this picture") : undefined}
+        onKeyDown={
+          canZoom
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setOpen(true);
+                }
+              }
+            : undefined
         }
+      >
+        {m.url ? (
+          video ? (
+            <video src={m.url} autoPlay muted loop playsInline preload="metadata" />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={m.url} alt={m.caption} loading="lazy" />
+          )
+        ) : (
+          <div className="pp-ph" aria-hidden="true">
+            <PIcon name="camera" size={26} />
+            {preview && <span>Add a Cloudinary link</span>}
+          </div>
+        )}
+        {m.caption && <figcaption>{m.caption}</figcaption>}
+      </figure>
+      {open && m.url && <MediaViewer m={m} video={video} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/**
+ * The full-screen viewer: the video (with sound and controls) or picture
+ * at its own shape and size, never cropped, as big as the screen allows.
+ * It's put straight on <body> so the slide's animations can't shrink or
+ * clip it, and it keeps its taps and keys to itself so the slideshow
+ * behind doesn't move.
+ */
+function MediaViewer({ m, video, onClose }: { m: Media; video: boolean; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      // Don't let the arrow keys change the slide behind.
+      if (["Escape", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  return createPortal(
+    <div
+      className="pp-viewer"
+      role="dialog"
+      aria-modal="true"
+      aria-label={m.caption || (video ? "Video" : "Picture")}
+      onClick={(e) => {
+        stop(e);
+        onClose();
       }}
+      onTouchStart={stop}
+      onTouchEnd={stop}
+      onKeyDown={stop}
     >
-      {m.url ? (
-        isVideo(m.url) ? (
-          <video src={m.url} autoPlay muted loop playsInline preload="metadata" />
+      <button type="button" className="pp-viewer-close" aria-label="Close" onClick={onClose}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+      <figure className="pp-viewer-box" onClick={stop}>
+        {video ? (
+          <video src={m.url} autoPlay controls playsInline preload="auto" />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={m.url} alt={m.caption} loading="lazy" />
-        )
-      ) : (
-        <div className="pp-ph" aria-hidden="true">
-          <PIcon name="camera" size={26} />
-          {preview && <span>Add a Cloudinary link</span>}
-        </div>
-      )}
-      {m.caption && <figcaption>{m.caption}</figcaption>}
-    </figure>
+          <img src={m.url} alt={m.caption} />
+        )}
+        {m.caption && <figcaption>{m.caption}</figcaption>}
+      </figure>
+    </div>,
+    document.body,
   );
 }
 
@@ -69,6 +132,9 @@ function Arrow({ back = false }: { back?: boolean }) {
 
 /** "2 shoots", "8 videos": the headline quantity of a slide, without prices. */
 function amountLabel(s: Slide, pkg: PackageId): string | null {
+  // "20–25 videos a month" beats "16 hrs a month" when we've said what the hours make.
+  const made = s.lines.find((x) => (x.qty[pkg] ?? 0) > 0 && x.expect?.[pkg]?.trim());
+  if (made) return `${made.expect![pkg]!.trim()} a month`;
   const l = s.lines.find((x) => (x.qty[pkg] ?? 0) > 0);
   if (!l) return null;
   const n = l.qty[pkg];
@@ -382,6 +448,7 @@ export function ProposalShow({
   const current = slides.find((s) => s.id === stepId) ?? null;
   const pkgName = content.packages.find((p) => p.id === pkg)?.name ?? "";
   const firstName = who.contact?.split(/\s+/)[0] ?? null;
+  const intro = introText(content, pkgs.length);
 
   return (
     <div className="pp" data-stage={stage}>
@@ -389,7 +456,8 @@ export function ProposalShow({
       <div className="pp-orb pp-orb-b" aria-hidden="true" />
 
       <header className="pp-top">
-        <span className="pp-brand">ADVATAR</span>
+        {/* The real wordmark. The proposal is always dark, so the dark-theme file. */}
+        <img className="pp-brand" src="/logo-dark.png" alt="Advatar Marketing" width={413} height={132} />
         {stage === "show" && stepId !== "packages" && pkgs.length > 1 && (
           <div className="pp-switch" role="group" aria-label="Package">
             {pkgs.map((p) => (
@@ -433,10 +501,10 @@ export function ProposalShow({
                   {firstName ? `${firstName}, ${content.intro.kicker.toLowerCase()}` : content.intro.kicker}
                 </p>
                 <h1 className="pp-in" style={{ ["--d" as string]: 1 }}>
-                  {content.intro.title}
+                  {intro.title}
                 </h1>
                 <p className="pp-sub pp-in" style={{ ["--d" as string]: 2 }}>
-                  {content.intro.subtitle}
+                  {intro.subtitle}
                 </p>
                 <div className="pp-cards">
                   {pkgs.map((p, i) => {
@@ -451,7 +519,7 @@ export function ProposalShow({
                         aria-pressed={on}
                         onClick={() => pickPackage(p.id)}
                       >
-                        {p.id === content.defaultPackage && <span className="pp-pop">Most popular</span>}
+                        {p.id === content.defaultPackage && pkgs.length > 1 && <span className="pp-pop">Most popular</span>}
                         {discountFactor(content, p.id) < 1 && <span className="pp-off">{pct(Math.round((1 - discountFactor(content, p.id)) * 1000) / 10)} off</span>}
                         <span className="pp-card-head">
                           <span className="pp-card-name">{p.name}</span>
@@ -549,7 +617,7 @@ export function ProposalShow({
                         <div key={g.id} className="pp-tab pp-in" data-open={open ? "true" : undefined} style={{ ["--d" as string]: 3 + i }}>
                           <button type="button" className="pp-tab-head" aria-expanded={open} onClick={() => setOpenTab(open ? null : g.id)}>
                             <span className="pp-tab-vis">
-                              {media ? <MediaBox m={{ url: media.url, caption: "" }} preview={false} /> : <span className="pp-ph"><PIcon name={g.id === "visuals" ? "camera" : g.id === "ads" ? "megaphone" : g.id === "website" ? "globe" : "users"} size={26} /></span>}
+                              {media ? <MediaBox m={{ url: media.url, caption: "" }} preview={false} zoom={false} /> : <span className="pp-ph"><PIcon name={g.id === "visuals" ? "camera" : g.id === "ads" ? "megaphone" : g.id === "website" ? "globe" : "users"} size={26} /></span>}
                             </span>
                             <span className="pp-tab-label">
                               <i>{i + 1}.</i> {GROUPS.find((x) => x.id === g.id)?.label}
@@ -941,6 +1009,7 @@ function PricedSlide({
                 {l.extra && <em>Added</em>}
                 {l.oneOff && <em className="pp-once">One-off</em>}
                 {l.label}
+                {l.expect && <small className="pp-line-expect">Expect {l.expect} a month</small>}
               </span>
               <span className="pp-line-sum">{l.sum}</span>
               <b>{money(l.price)}</b>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { money, slideTotalText } from "@/lib/proposals/pricing";
+import { lineSumText, money, slideTotalText } from "@/lib/proposals/pricing";
 import type { ClientService } from "@/lib/proposals/service";
 
 /**
@@ -50,7 +50,7 @@ export function ServiceBreakdown({ service, audience }: { service: ClientService
                       {l.extra && <span className="pill pill-accent svc-extra">Extra</span>}
                       {l.oneOff && <span className="pill svc-extra">One-off</span>}
                     </span>
-                    <span className="svc-line-sum">{l.sum}</span>
+                    <span className="svc-line-sum">{lineSumText(l)}</span>
                     <span className="svc-line-price">{money(l.price)}</span>
                   </li>
                 ))}
