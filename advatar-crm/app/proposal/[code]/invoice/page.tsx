@@ -36,7 +36,7 @@ export default async function InvoicePage({ params }: { params: { code: string }
         </thead>
         <tbody>
           {t.slides.map((s) =>
-            s.lines.map((l, i) => (
+            s.lines.filter((l) => !l.oneOff).map((l, i) => (
               <tr key={`${s.slide.id}-${i}`}>
                 <td>
                   {s.slide.title}: {l.label} <small>({l.sum})</small>
@@ -60,6 +60,19 @@ export default async function InvoicePage({ params }: { params: { code: string }
               </td>
               <td>{money(t.upfront)}</td>
             </tr>
+          )}
+          {/* One-off work (a website build): charged once, with this payment. */}
+          {t.slides.flatMap((s) =>
+            s.lines
+              .filter((l) => l.oneOff)
+              .map((l, i) => (
+                <tr key={`once-${s.slide.id}-${i}`}>
+                  <td>
+                    {s.slide.title}: {l.label} <small>({l.sum}, one-off)</small>
+                  </td>
+                  <td>{money(l.price)}</td>
+                </tr>
+              ))
           )}
         </tbody>
       </table>

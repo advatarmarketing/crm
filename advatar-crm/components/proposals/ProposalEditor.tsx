@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ICONS, PACKAGE_IDS, type Extra, type IconName, type Line, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
+import { ICONS, PACKAGE_IDS, websiteSlide, type Extra, type IconName, type Line, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
 import { linePrice, money, totals } from "@/lib/proposals/pricing";
 import { saveProposalAction, saveTemplateAction } from "@/app/app/prospects/proposal-actions";
 
@@ -105,7 +105,7 @@ export function ProposalEditor({
   const sections: { id: Section; label: string; sub?: string; off?: boolean }[] = [
     { id: "basics", label: "Basics", sub: "Rate, discount, opening words" },
     { id: "packages", label: "Packages", sub: "Names and which to show" },
-    ...content.slides.map((s) => ({ id: `slide:${s.id}` as Section, label: s.title || s.id, sub: s.kind === "topic" ? "Topic page, no price" : "Priced", off: !s.enabled })),
+    ...content.slides.map((s) => ({ id: `slide:${s.id}` as Section, label: s.title || s.id, sub: s.kind === "topic" ? "Topic page, no price" : s.addOn ? "Add-on, every package" : "Priced", off: !s.enabled })),
     { id: "contract", label: "Contract" },
     { id: "message", label: "Message to send" },
   ];
@@ -212,6 +212,19 @@ export function ProposalEditor({
               </li>
             ))}
           </ul>
+          {/* Proposals and templates made before the Website page existed. */}
+          {!locked && !content.slides.some((s) => s.group === "website") && (
+            <button
+              type="button"
+              className="btn pe-add-site"
+              onClick={() => {
+                edit((c) => void c.slides.push(websiteSlide()));
+                setSection("slide:website" as Section);
+              }}
+            >
+              + Add the Website page
+            </button>
+          )}
         </nav>
 
         <fieldset className="pe-panel" disabled={locked}>
@@ -300,8 +313,16 @@ export function ProposalEditor({
               <p className="pe-help">
                 {slide.kind === "topic"
                   ? "A topic page: visuals and headlines, no price. It shows when anything after it is in the package."
-                  : "A priced page. It shows in every package that has at least one line with a number above 0."}
+                  : slide.addOn
+                    ? "An add-on page: it shows in every package, and costs nothing until the client adds one of its extras (or a package includes one of its lines)."
+                    : "A priced page. It shows in every package that has at least one line with a number above 0."}
               </p>
+              {slide.kind === "priced" && (
+                <label className="pe-switch">
+                  <input type="checkbox" checked={Boolean(slide.addOn)} onChange={(e) => editSlide((s) => void (s.addOn = e.target.checked || undefined))} />
+                  Offer on every package as an add-on
+                </label>
+              )}
               <div className="pe-grid">
                 <Field label="Small heading">
                   <input value={slide.kicker} maxLength={80} onChange={(e) => editSlide((s) => void (s.kicker = e.target.value))} />
@@ -361,15 +382,17 @@ export function ProposalEditor({
 
               {slide.kind === "priced" && (
                 <>
-                  <h3>Price breakdown, per package, per month</h3>
+                  <h3>Price breakdown, per package</h3>
                   <p className="pe-help">
                     &ldquo;Hours&rdquo; lines are number × hours each × {money(content.rate)}. &ldquo;Fixed&rdquo; lines are number × the price. Put 0 for a package that doesn&rsquo;t include it.
+                    &ldquo;Monthly&rdquo; is charged every month; &ldquo;One-off&rdquo; once, with the first payment (like building a website), and never discounted.
                   </p>
                   <div className="pe-table-wrap">
                     <table className="pe-table">
                       <thead>
                         <tr>
                           <th>Line</th>
+                          <th>When</th>
                           <th>Billed</th>
                           <th>Hours / £ each</th>
                           <th>Counted in</th>
@@ -384,6 +407,12 @@ export function ProposalEditor({
                           <tr key={i}>
                             <td>
                               <input value={l.label} maxLength={160} onChange={(e) => editSlide((s) => void (s.lines[i].label = e.target.value))} aria-label="Line" />
+                            </td>
+                            <td>
+                              <select value={l.oneOff ? "once" : "monthly"} onChange={(e) => editSlide((s) => void (s.lines[i].oneOff = e.target.value === "once" || undefined))} aria-label="When it's charged">
+                                <option value="monthly">Monthly</option>
+                                <option value="once">One-off</option>
+                              </select>
                             </td>
                             <td>
                               <select value={l.mode} onChange={(e) => editSlide((s) => void (s.lines[i].mode = e.target.value as Line["mode"]))} aria-label="Billed">
@@ -431,6 +460,7 @@ export function ProposalEditor({
                       <thead>
                         <tr>
                           <th>Extra</th>
+                          <th>When</th>
                           <th>Billed</th>
                           <th>Hours / £ each</th>
                           <th>Counted in</th>
@@ -444,6 +474,12 @@ export function ProposalEditor({
                           <tr key={i}>
                             <td>
                               <input value={x.label} maxLength={160} onChange={(e) => editSlide((s) => void (s.extras[i].label = e.target.value))} aria-label="Extra" />
+                            </td>
+                            <td>
+                              <select value={x.oneOff ? "once" : "monthly"} onChange={(e) => editSlide((s) => void (s.extras[i].oneOff = e.target.value === "once" || undefined))} aria-label="When it's charged">
+                                <option value="monthly">Monthly</option>
+                                <option value="once">One-off</option>
+                              </select>
                             </td>
                             <td>
                               <select value={x.mode} onChange={(e) => editSlide((s) => void (s.extras[i].mode = e.target.value as Extra["mode"]))} aria-label="Billed">

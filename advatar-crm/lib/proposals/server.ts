@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emailIsConfigured, sendEmail } from "@/lib/email";
 import { type Choice, type ProposalContent } from "./content";
-import { cleanChoice, contractText, money, slidesFor, totals } from "./pricing";
+import { cleanChoice, contractText, money, oneOffText, slideTotalText, slidesFor, totals } from "./pricing";
 
 /**
  * Proposals (0057), server side, for the client's link. The link is
@@ -248,11 +248,12 @@ export async function accept(
     "",
     `Thank you for choosing Advatar. Here's a summary of the ${pkgName} package for ${p.deal.business}:`,
     "",
-    ...t.slides.map((s) => `- ${s.slide.title}: ${money(s.subtotal)} a month`),
+    ...t.slides.map((s) => `- ${s.slide.title}: ${slideTotalText(s)}`),
     "",
     choice.plan === "upfront"
       ? `3 months upfront: ${money(t.upfront)} (you save ${money(t.upfrontSaving)}).`
       : `Monthly: ${money(t.monthly)} a month.`,
+    oneOffText(t),
     t.budgetTotal > 0 ? `Suggested ad budget: ${money(t.budgetTotal)} a month, paid by you directly to the ad platforms.` : "",
     "",
     `Invoice ${number}: ${money(t.dueNow)} due now.`,

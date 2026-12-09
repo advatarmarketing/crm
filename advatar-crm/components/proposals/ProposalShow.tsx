@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GROUPS, type Choice, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
-import { cleanChoice, contractText, enabledPackages, extraKey, linePrice, money, priceSlide, slidesFor, totals } from "@/lib/proposals/pricing";
+import { cleanChoice, contractText, enabledPackages, extraKey, linePrice, money, oneOffText, priceSlide, slideTotalText, slidesFor, totals } from "@/lib/proposals/pricing";
 import { acceptAction, cardAction, cashAction } from "@/app/proposal/[code]/actions";
 import { PIcon } from "./PIcon";
 
@@ -476,7 +476,7 @@ export function ProposalShow({
                               </span>
                               <span className="pp-bundle-text">
                                 <b>{s.short}</b>
-                                {amountLabel(s, p.id) && <i>{amountLabel(s, p.id)}</i>}
+                                {s.addOn && !amountLabel(s, p.id) ? <i>Optional add-on</i> : amountLabel(s, p.id) && <i>{amountLabel(s, p.id)}</i>}
                               </span>
                             </span>
                           ))}
@@ -548,19 +548,33 @@ export function ProposalShow({
                         <div key={g.id} className="pp-tab pp-in" data-open={open ? "true" : undefined} style={{ ["--d" as string]: 3 + i }}>
                           <button type="button" className="pp-tab-head" aria-expanded={open} onClick={() => setOpenTab(open ? null : g.id)}>
                             <span className="pp-tab-vis">
-                              {media ? <MediaBox m={{ url: media.url, caption: "" }} preview={false} /> : <span className="pp-ph"><PIcon name={g.id === "visuals" ? "camera" : g.id === "ads" ? "megaphone" : "users"} size={26} /></span>}
+                              {media ? <MediaBox m={{ url: media.url, caption: "" }} preview={false} /> : <span className="pp-ph"><PIcon name={g.id === "visuals" ? "camera" : g.id === "ads" ? "megaphone" : g.id === "website" ? "globe" : "users"} size={26} /></span>}
                             </span>
                             <span className="pp-tab-label">
                               <i>{i + 1}.</i> {GROUPS.find((x) => x.id === g.id)?.label}
                             </span>
-                            <span className="pp-tab-price">{money(g.subtotal)}<small>/mo</small></span>
+                            <span className="pp-tab-price">
+                              {g.subtotal > 0 || g.oneOff === 0 ? (
+                                <>
+                                  {money(g.subtotal)}
+                                  <small>/mo</small>
+                                </>
+                              ) : null}
+                              {g.oneOff > 0 ? (
+                                <>
+                                  {g.subtotal > 0 ? " + " : ""}
+                                  {money(g.oneOff)}
+                                  <small> one-off</small>
+                                </>
+                              ) : null}
+                            </span>
                           </button>
                           {open && (
                             <ul className="pp-tab-list">
                               {g.slides.map((s) => (
                                 <li key={s.slide.id}>
                                   <span>{s.slide.title}</span>
-                                  <b>{money(s.subtotal)}</b>
+                                  <b>{slideTotalText(s)}</b>
                                 </li>
                               ))}
                             </ul>
@@ -604,7 +618,12 @@ export function ProposalShow({
                   <div className="pp-total-num">
                     <span>Total</span>
                     <strong>{money(t.dueNow)}</strong>
-                    <small>{plan === "upfront" ? "for 3 months" : "a month"}</small>
+                    <small>{t.oneOff > 0 ? (plan === "upfront" ? "today, for 3 months" : "today") : plan === "upfront" ? "for 3 months" : "a month"}</small>
+                    {t.oneOff > 0 && (
+                      <em>
+                        {oneOffText(t).replace("Plus a", "Includes a")} {plan === "upfront" ? `After 3 months, ${money(t.monthly)} a month.` : `Then ${money(t.monthly)} a month.`}
+                      </em>
+                    )}
                     {t.budgetTotal > 0 && <em>Plus a suggested ad budget of {money(t.budgetTotal)} a month, paid by you directly to the platforms.</em>}
                   </div>
                   <div className="pp-go-wrap">
@@ -871,11 +890,13 @@ function PricedSlide({
             {money(content.rate)}/hr where hourly
           </span>
         </div>
+        {price.lines.length === 0 && slide.addOn && <p className="pp-addon-empty">Not in your package yet. Add what you&rsquo;d like below.</p>}
         <ul className="pp-lines">
           {price.lines.map((l, i) => (
             <li key={i} data-extra={l.extra ? "true" : undefined}>
               <span className="pp-line-label">
                 {l.extra && <em>Added</em>}
+                {l.oneOff && <em className="pp-once">One-off</em>}
                 {l.label}
               </span>
               <span className="pp-line-sum">{l.sum}</span>
@@ -893,7 +914,9 @@ function PricedSlide({
                 <div key={x.id} className="pp-extra" data-on={n > 0 ? "true" : undefined}>
                   <span className="pp-extra-label">
                     {x.label}
-                    <small>+{money(linePrice(x, 1, content.rate))} each</small>
+                    <small>
+                      +{money(linePrice(x, 1, content.rate))} {x.oneOff ? "one-off" : x.max === 1 ? "a month" : "each, a month"}
+                    </small>
                   </span>
                   <span className="pp-step-ctl">
                     <button type="button" onClick={() => onExtra(slide, x.id, n - 1)} disabled={n === 0} aria-label={`One less: ${x.label}`}>
@@ -912,8 +935,19 @@ function PricedSlide({
         <div className="pp-subtotal">
           <span>{slide.short || slide.title}</span>
           <strong>
-            {money(price.subtotal)}
-            <small>/month</small>
+            {price.subtotal > 0 || price.oneOff === 0 ? (
+              <>
+                {money(price.subtotal)}
+                <small>/month</small>
+              </>
+            ) : null}
+            {price.oneOff > 0 ? (
+              <>
+                {price.subtotal > 0 ? <small> + </small> : null}
+                {money(price.oneOff)}
+                <small> one-off</small>
+              </>
+            ) : null}
           </strong>
         </div>
         {price.budget ? (

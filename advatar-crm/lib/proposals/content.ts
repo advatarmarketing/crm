@@ -15,11 +15,12 @@ export type PackageId = "essentials" | "growth" | "accelerator";
 export const PACKAGE_IDS: PackageId[] = ["essentials", "growth", "accelerator"];
 
 /** Which of the three summary tabs a slide belongs to. */
-export type Group = "visuals" | "ads" | "influencer";
+export type Group = "visuals" | "ads" | "influencer" | "website";
 export const GROUPS: { id: Group; label: string }[] = [
   { id: "visuals", label: "High Quality Visuals" },
   { id: "ads", label: "Ad Campaigns" },
   { id: "influencer", label: "Influencer Marketing" },
+  { id: "website", label: "Website" },
 ];
 
 export type IconName =
@@ -44,10 +45,12 @@ export type IconName =
   | "layers"
   | "print"
   | "clock"
-  | "check";
+  | "check"
+  | "globe"
+  | "cart";
 export const ICONS: IconName[] = [
   "target", "calendar", "camera", "light", "mic", "tripod", "megaphone", "chat", "chart", "spark", "film",
-  "car", "phone", "star", "users", "handshake", "search", "edit", "layers", "print", "clock", "check",
+  "car", "phone", "star", "users", "handshake", "search", "edit", "layers", "print", "clock", "check", "globe", "cart",
 ];
 
 /** A picture or video. An empty `url` shows a placeholder until a Cloudinary link is pasted in. */
@@ -77,6 +80,8 @@ export interface Line {
   unit: number;
   unitLabel: string;
   qty: Record<PackageId, number>;
+  /** Charged once, with the first payment, not every month (e.g. building a website). */
+  oneOff?: boolean;
 }
 
 /** Something the client can add on, priced like a line. */
@@ -87,6 +92,8 @@ export interface Extra {
   unit: number;
   unitLabel: string;
   max: number;
+  /** Charged once, with the first payment, not every month. */
+  oneOff?: boolean;
 }
 
 export interface Slide {
@@ -108,6 +115,12 @@ export interface Slide {
   budget?: Record<PackageId, number> | null;
   /** A small note under the breakdown, e.g. who pays for printing. */
   note?: string;
+  /**
+   * Offered on every package as something to add (the Website page):
+   * shown in every package, costing nothing until the client adds
+   * one of its extras, or a package includes one of its lines.
+   */
+  addOn?: boolean;
 }
 
 export interface PackageDef {
@@ -412,6 +425,7 @@ export function defaultContent(): ProposalContent {
         extras: [{ id: "creator", label: "Extra creator", mode: "hours", unit: 3, unitLabel: "creator", max: 6 }],
         note: "Any fee a creator charges is agreed with you first and paid separately.",
       },
+      websiteSlide(),
     ],
     summary: { title: "Your plan", subtitle: "Everything together, in one monthly price." },
     contract: DEFAULT_CONTRACT,
@@ -457,4 +471,41 @@ function adSlide(
       note: "Ad spend is paid by you, directly from your own account. It isn't part of our price.",
     },
   ];
+}
+
+/**
+ * The Website page: offered on every package as an add-on. Building it is
+ * a one-off price paid with the first payment; looking after it is
+ * monthly. Every price is editable on the proposal.
+ */
+export function websiteSlide(): Slide {
+  return {
+    id: "website",
+    kind: "priced",
+    group: "website",
+    enabled: true,
+    addOn: true,
+    short: "Website",
+    kicker: "Website",
+    title: "A website that turns visitors into customers",
+    headlines: ["Designed around your brand, built to bring in enquiries", "Fast, mobile-first and easy to find on Google"],
+    media: slots("Homepage", "On a phone", "Enquiry form"),
+    points: [
+      { icon: "globe", label: "Custom design" },
+      { icon: "phone", label: "Mobile-first" },
+      { icon: "search", label: "Found on Google (SEO)" },
+      { icon: "chat", label: "Enquiry & booking forms" },
+      { icon: "chart", label: "Visitor tracking" },
+      { icon: "cart", label: "Online shop if you need one" },
+    ],
+    lines: [],
+    extras: [
+      { id: "build", label: "Website design & build (up to 5 pages)", mode: "fixed", unit: 1200, unitLabel: "website", max: 1, oneOff: true },
+      { id: "page", label: "Extra page", mode: "fixed", unit: 150, unitLabel: "page", max: 20, oneOff: true },
+      { id: "shop", label: "Online shop (up to 20 products)", mode: "fixed", unit: 800, unitLabel: "shop", max: 1, oneOff: true },
+      { id: "care", label: "Hosting, security & updates", mode: "fixed", unit: 45, unitLabel: "month", max: 1 },
+      { id: "changes", label: "Website changes each month", mode: "hours", unit: 1, unitLabel: "hour", max: 10 },
+    ],
+    note: "Building the website is paid once, with your first payment. Hosting and changes are monthly. Your domain name is registered in your name (usually £10 to £20 a year, paid by you).",
+  };
 }

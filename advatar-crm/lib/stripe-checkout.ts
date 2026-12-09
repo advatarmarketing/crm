@@ -25,8 +25,11 @@ export function cardPaymentsOn(): boolean {
 
 export async function createCheckout(opts: {
   plan: "monthly" | "upfront";
-  /** In pounds. */
+  /** In pounds: the month (or 3 months upfront), not counting any one-off. */
   amount: number;
+  /** In pounds: charged once with the first payment (a website build), as its own line. */
+  oneOff?: number;
+  oneOffName?: string;
   email: string;
   productName: string;
   description: string;
@@ -51,6 +54,15 @@ export async function createCheckout(opts: {
   f.set("line_items[0][price_data][unit_amount]", String(pence));
   f.set("line_items[0][price_data][product_data][name]", opts.productName.slice(0, 200));
   f.set("line_items[0][price_data][product_data][description]", opts.description.slice(0, 500));
+  // A one-off (a website build) is its own line: on a subscription
+  // Stripe adds it to the first invoice only.
+  const oneOffPence = Math.round((opts.oneOff ?? 0) * 100);
+  if (oneOffPence > 0) {
+    f.set("line_items[1][quantity]", "1");
+    f.set("line_items[1][price_data][currency]", "gbp");
+    f.set("line_items[1][price_data][unit_amount]", String(oneOffPence));
+    f.set("line_items[1][price_data][product_data][name]", (opts.oneOffName || "One-off").slice(0, 200));
+  }
   if (opts.plan === "monthly") {
     f.set("line_items[0][price_data][recurring][interval]", "month");
     f.set("subscription_data[metadata][proposal_id]", opts.proposalId);
