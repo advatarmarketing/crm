@@ -659,12 +659,17 @@ later. The agreement, invoice, email and their billing notes all say the
 same. A commission partnership still applies to both prices.
 
 ### Suggested ad spend
-In **Basics**, tick **Show a suggested ad spend a month on the last page**,
+In **Basics**, tick **Show the suggested ad spend a month at the end**,
 type the amount for each package and a note. It shows as its own box above
 the total ("Suggested ad spend £300/mo, paid by you directly to the
 platforms, not part of our price"), and in the agreement, invoice and
 email. It's never added to your price. When this is on, it replaces the
 budget set on the ads page. Put 0 to hide it for a package.
+
+Untick it to show no ad spend at the end at all (last page, agreement,
+invoice and email), even if the ads pages have a budget. The ads pages
+still show their own budget; to hide that too, untick "Show a suggested
+budget" on that page.
 
 ### Commission partnership
 In **Basics**, tick **Offer a commission deal**. Set:

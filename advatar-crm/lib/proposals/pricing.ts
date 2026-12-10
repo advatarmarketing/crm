@@ -218,9 +218,14 @@ export function totals(content: ProposalContent, choice: Choice): Totals {
   };
 }
 
-/** The ad spend set in the proposal's settings for a package; null when that setting is off. */
+/**
+ * The ad spend shown at the end for a package. 0 when the setting is
+ * switched off (nothing shown at the end). Null only for proposals made
+ * before the setting existed: those still add up the ads pages' budgets.
+ */
 export function adSpendFor(content: ProposalContent, pkg: PackageId): number | null {
-  if (!content.adSpend?.enabled) return null;
+  if (!content.adSpend) return null;
+  if (!content.adSpend.enabled) return 0;
   const n = Number(content.adSpend.amount?.[pkg] ?? 0);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
