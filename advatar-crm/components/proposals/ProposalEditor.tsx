@@ -324,7 +324,7 @@ export function ProposalEditor({
               <label className="pe-switch">
                 <input
                   type="checkbox"
-                  checked={Boolean(content.adSpend?.enabled)}
+                  checked={content.adSpend ? content.adSpend.enabled : content.slides.some((s) => s.enabled && s.budget && PACKAGE_IDS.some((p) => (s.budget![p] ?? 0) > 0))}
                   onChange={(e) =>
                     edit(
                       (c) =>
@@ -339,8 +339,13 @@ export function ProposalEditor({
                     )
                   }
                 />
-                Show a suggested ad spend a month on the last page
+                Show the suggested ad spend a month at the end
               </label>
+              {content.adSpend && !content.adSpend.enabled && (
+                <p className="pe-help">
+                  Off: no ad spend on the last page, the agreement, invoice or email. The ads page still shows its own suggested budget (set on that page).
+                </p>
+              )}
               {content.adSpend?.enabled && (
                 <>
                   <div className="pe-grid">
