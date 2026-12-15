@@ -11,7 +11,8 @@ import { AttentionList, type AttentionItem } from "@/components/AttentionList";
 import { RevenueChart, type PaidInvoice } from "@/components/RevenueChart";
 import { SchedulePanel, type ScheduleEntry, type ClientChoice, type EventCategory } from "@/components/SchedulePanel";
 import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
-import { withTaskPriorities } from "@/lib/tasks";
+import { withTaskExtras, withTaskPriorities } from "@/lib/tasks";
+import { PinnedTodos } from "@/components/PinnedTodos";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { MonthCalendar } from "@/components/MonthCalendar";
 import { BarChart } from "@/components/BarChart";
@@ -346,7 +347,7 @@ export default async function DashboardPage() {
    * forgotten -- putting it in the collapsed half would hide the one
    * item that most needs picking up.
    */
-  const todoEntries = allTodos.filter((t) => !t.assigned_to || t.assigned_to === user?.id);
+  const { tasks: todoEntries, pinsAvailable } = await withTaskExtras(supabase, allTodos.filter((t) => !t.assigned_to || t.assigned_to === user?.id));
 
   const staffTodos = allTodos
     .filter((t) => t.assigned_to && t.assigned_to !== user?.id)
@@ -372,6 +373,8 @@ export default async function DashboardPage() {
 
       {/* 0073: the daily tasks group pinned from To-do > Daily tasks. */}
       <DailyPinned supabase={supabase} />
+      {/* 0074: to-dos pinned from the to-do list. */}
+      <PinnedTodos supabase={supabase} />
 
       <section className="section">
         <div className="section-head">
@@ -439,6 +442,7 @@ export default async function DashboardPage() {
             </div>
             <TodoPanel
               initialTasks={todoEntries}
+              pinsAvailable={pinsAvailable}
               editable
               defaultAssignee={user?.id ?? null}
               clients={clientChoices}

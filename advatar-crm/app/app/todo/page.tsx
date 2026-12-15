@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
-import { withTaskPriorities } from "@/lib/tasks";
+import { withTaskExtras, withTaskPriorities } from "@/lib/tasks";
 import { PersonPicker, type Person } from "@/components/PersonPicker";
 import { StatTile } from "@/components/StatTile";
 import { NoteTodoList } from "@/components/notes/NoteTodoList";
@@ -85,7 +85,7 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
   }));
   const personNameById = new Map(personList.map((p) => [p.id, p.name]));
 
-  const { tasks: entries, priorityAvailable } = await withTaskPriorities<TodoEntry>(
+  const { tasks: prioritised, priorityAvailable } = await withTaskPriorities<TodoEntry>(
     supabase,
     ((tasks ?? []) as unknown as TodoEntry[]).map((t) => ({
       ...t,
@@ -93,6 +93,8 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
       personName: t.assigned_to ? personNameById.get(t.assigned_to) ?? null : null,
     }))
   );
+  // 0074: each to-do's link, and whether you've pinned it to your dashboard.
+  const { tasks: entries, pinsAvailable } = await withTaskExtras(supabase, prioritised);
 
   const open = entries.filter((t) => !t.done);
   const today = startOfToday();
@@ -190,6 +192,7 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
                   showPerson={everyone}
                   showClientLink={showClientLink}
                   priorityAvailable={priorityAvailable}
+                  pinsAvailable={pinsAvailable}
                   emptyMessage={
                     everyone ? "Nothing outstanding anywhere. " : whose ? `${whose} has nothing outstanding.` : "Nothing outstanding. Enjoy it."
                   }

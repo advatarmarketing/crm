@@ -1,7 +1,7 @@
 "use client";
 
 import { NotIncludedBox, ReplyNotes } from "./ReplyChecks";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   addExampleAction,
   deleteExampleAction,
@@ -52,6 +52,17 @@ export function ProfessionalReplier({
   const [current, setCurrent] = useState<ReplierRun | null>(
     (focusRun && ([...initialRuns, ...waiting].find((r) => r.id === focusRun) ?? null)) || null
   );
+  // Opened from a link to one message (the CEO's to-do or notification):
+  // show it and bring it into view, also when already on this page.
+  useEffect(() => {
+    if (!focusRun) return;
+    const r = [...initialRuns, ...waiting].find((x) => x.id === focusRun);
+    if (!r) return;
+    setCurrent(r);
+    const t = setTimeout(() => document.querySelector(`[data-run="${focusRun}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusRun]);
   // Reply to a client's message, or write a new one from scratch (0072).
   const [mode, setMode] = useState<ReplierMode>("reply");
   const compose = mode === "compose";
@@ -281,7 +292,7 @@ function Result({ run, isCeo, mine, clientName, onChange }: { run: ReplierRun; i
   }
 
   return (
-    <section id="pr-result" className="pr-result" aria-labelledby="pr-result-h">
+    <section id="pr-result" className="pr-result" aria-labelledby="pr-result-h" data-run={run.id} style={{ scrollMarginTop: 90 }}>
       <h3 id="pr-result-h" className="sr-only">
         Replies
       </h3>

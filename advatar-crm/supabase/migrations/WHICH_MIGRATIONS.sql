@@ -208,6 +208,10 @@ from (
     (
       '0073', 'Daily tasks (To-do > Daily tasks and Daily data)',
       case when to_regclass('public.daily_checks') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0074', 'To-dos open what they''re about (the Replier''s message), pin to-dos to your dashboard',
+      case when to_regclass('public.task_pins') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;
