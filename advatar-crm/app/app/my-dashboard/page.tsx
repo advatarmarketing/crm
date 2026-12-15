@@ -7,7 +7,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SchedulePanel, type ScheduleEntry, type EventCategory } from "@/components/SchedulePanel";
 import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
-import { withTaskPriorities } from "@/lib/tasks";
+import { withTaskExtras, withTaskPriorities } from "@/lib/tasks";
+import { PinnedTodos } from "@/components/PinnedTodos";
 import { StatTile } from "@/components/StatTile";
 import { UpcomingStrip } from "@/components/UpcomingStrip";
 import { MonthCalendar } from "@/components/MonthCalendar";
@@ -109,7 +110,7 @@ export default async function MyDashboardPage() {
   };
   const myTasks = (tasks ?? []) as unknown as TaskRow[];
 
-  const { tasks: todoEntries, priorityAvailable } = await withTaskPriorities<TodoEntry>(
+  const { tasks: todoBase, priorityAvailable } = await withTaskPriorities<TodoEntry>(
     supabase,
     myTasks.map((t) => ({
       id: t.id,
@@ -121,6 +122,7 @@ export default async function MyDashboardPage() {
       clientName: t.clients?.name ?? null,
     }))
   );
+  const { tasks: todoEntries, pinsAvailable } = await withTaskExtras(supabase, todoBase);
 
   const overdue = myTasks.filter((t) => t.due_date && isPast(t.due_date));
   const dueToday = myTasks.filter(
@@ -218,6 +220,7 @@ export default async function MyDashboardPage() {
 
       {/* 0073: the daily tasks group pinned from To-do > Daily tasks. */}
       <DailyPinned supabase={supabase} />
+      <PinnedTodos supabase={supabase} />
 
       <div className="stat-row">
         <StatTile
@@ -382,6 +385,7 @@ export default async function MyDashboardPage() {
             work, via 0019's "videographer update own" policy. */}
         <TodoPanel
           initialTasks={todoEntries}
+          pinsAvailable={pinsAvailable}
           editable={false}
           priorityAvailable={priorityAvailable}
           emptyMessage="Nothing assigned to you right now."

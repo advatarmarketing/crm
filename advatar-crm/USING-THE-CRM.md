@@ -275,6 +275,26 @@ The CRM is only as good as what goes into it. Three things matter most:
 - The same breakdown is at the top of the client's **Package** tab in the
   CRM, under *What they signed up for*, with a link to the deal.
 
+## Pinning to-dos to your dashboard
+
+Needs database update **0074**.
+- When adding a to-do, press **Pin to dashboard** before **Add** and it
+  also shows on your dashboard under **Pinned**.
+- Any to-do in the list has a small pin on the right: click it to pin or
+  unpin.
+- On the dashboard, tick it done (it leaves Pinned) or click its pin to take
+  it off. Pins are yours alone: pinning something on someone's list only
+  puts it on your own dashboard.
+
+## The Replier's "Decide on" to-dos open the message
+
+When someone's Professional Replier message needs the CEO, the CEO gets a
+to-do ("Decide on Hayaat's message (Adil): ...") and a notification. Both
+now open the drafted message itself: click the notification, or **Open the
+message →** on the to-do. You land on Messages → Professional Replier with
+that message, the drafted replies and the reason it needs you. Ones made
+before this update are fixed by 0074 too.
+
 ## Daily tasks (To-do → Daily tasks and Daily data)
 
 Your own daily habits, private to you: nobody else can see them, the CEO

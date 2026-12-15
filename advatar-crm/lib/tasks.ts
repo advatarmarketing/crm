@@ -96,3 +96,29 @@ export async function withTaskPriorities<T extends { id: string }>(
     priorityAvailable: true,
   };
 }
+
+/**
+ * 0074: each to-do's link (what it's about, e.g. the Replier message a
+ * "Decide on" to-do is for) and whether the signed-in person has pinned
+ * it to their dashboard. Read on their own so that, before 0074, the
+ * to-dos still load (with no links and no pin button).
+ */
+export async function withTaskExtras<T extends { id: string }>(
+  supabase: QueryableClient,
+  entries: T[]
+): Promise<{ tasks: (T & { link: string | null; pinned: boolean })[]; pinsAvailable: boolean }> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any;
+  const ids = entries.map((e) => e.id);
+  const [links, pins] = await Promise.all([
+    ids.length ? db.from("tasks").select("id, link").in("id", ids) : Promise.resolve({ data: [], error: null }),
+    db.from("task_pins").select("task_id"),
+  ]);
+  const linkById = new Map<string, string>();
+  if (!links.error) for (const r of (links.data ?? []) as { id: string; link: string | null }[]) if (r.link && r.link.startsWith("/app/")) linkById.set(r.id, r.link);
+  const pinned = new Set<string>(pins.error ? [] : ((pins.data ?? []) as { task_id: string }[]).map((p) => p.task_id));
+  return {
+    tasks: entries.map((e) => ({ ...e, link: linkById.get(e.id) ?? null, pinned: pinned.has(e.id) })),
+    pinsAvailable: !pins.error,
+  };
+}

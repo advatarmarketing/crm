@@ -18,6 +18,10 @@ export interface TodoEntry {
   personName?: string | null;
   /** 0037. Reads as "normal" everywhere until that migration is run. */
   priority?: TaskPriority | null;
+  /** 0074: where the to-do's about lives (e.g. the Replier message to decide on). */
+  link?: string | null;
+  /** 0074: pinned to the signed-in person's dashboard. */
+  pinned?: boolean;
 }
 
 /**
@@ -44,6 +48,8 @@ export function TodoPanel({
   canEdit,
   priorityAvailable = false,
   fixedClient,
+  pinsAvailable = false,
+  onlyPinned = false,
 }: {
   initialTasks: TodoEntry[];
   editable?: boolean;
@@ -77,6 +83,10 @@ export function TodoPanel({
   priorityAvailable?: boolean;
   /** On one client's page: everything added here is for that client, so there's no picker. */
   fixedClient?: ClientChoice;
+  /** 0074: offer "Pin to dashboard" (task_pins exists). */
+  pinsAvailable?: boolean;
+  /** The dashboard's Pinned list: unpinning takes the to-do off it. */
+  onlyPinned?: boolean;
 }) {
   const [tasks, setTasks] = useState(initialTasks);
   const [text, setText] = useState("");
@@ -85,6 +95,7 @@ export function TodoPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const [pinNew, setPinNew] = useState(false);
   /** The to-do currently open for editing, if any. */
   const [editing, setEditing] = useState<string | null>(null);
 
@@ -92,6 +103,9 @@ export function TodoPanel({
   const router = useRouter();
 
   const mayEdit = canEdit ?? canTick;
+  // task_pins (0074) is newer than the generated table types.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const pins = () => (supabase as any).from("task_pins");
 
   const open = tasks.filter((t) => !t.done);
   const done = tasks.filter((t) => t.done);
@@ -142,12 +156,20 @@ export function TodoPanel({
     }
 
     const clientName = (fixedClient && fixedClient.id === clientId ? fixedClient : clients.find((c) => c.id === clientId))?.name ?? null;
+    // Pinned to the dashboard straight away, if asked (0074).
+    let pinned = false;
+    if (pinNew && pinsAvailable) {
+      const { error: pinError } = await pins().insert({ task_id: (data as TodoEntry).id });
+      if (pinError) setError(`Added, but it couldn't be pinned: ${pinError.message}`);
+      else pinned = true;
+    }
     // `priority` is deliberately not read back: it is left out of the
     // select for the same reason it is left out of every page's, and a
     // new row always starts at the column's default anyway.
-    setTasks((prev) => [...prev, { ...(data as TodoEntry), clientName, priority: "normal" }]);
+    setTasks((prev) => [...prev, { ...(data as TodoEntry), clientName, priority: "normal", pinned }]);
     setText("");
     setDue("");
+    setPinNew(false);
     setClientId(fixedClient?.id ?? "");
     router.refresh();
   }
@@ -174,6 +196,21 @@ export function TodoPanel({
 
     router.refresh();
     return true;
+  }
+
+  /** Pin to (or unpin from) the signed-in person's dashboard (0074). */
+  async function togglePin(id: string, next: boolean) {
+    const prev = tasks;
+    setTasks((ts) => (onlyPinned && !next ? ts.filter((t) => t.id !== id) : ts.map((t) => (t.id === id ? { ...t, pinned: next } : t))));
+    const { error: pinError } = next
+      ? await pins().insert({ task_id: id })
+      : await pins().delete().eq("task_id", id);
+    if (pinError) {
+      setTasks(prev);
+      setError(pinError.message);
+      return;
+    }
+    router.refresh();
   }
 
   async function remove(id: string) {
@@ -265,6 +302,25 @@ export function TodoPanel({
                     </span>
                   )}
 
+                  {t.link && (
+                    <Link href={t.link} className="todo-open" title="Open what this is about">
+                      Open the message →
+                    </Link>
+                  )}
+
+                  {pinsAvailable && (
+                    <button
+                      type="button"
+                      className="todo-pin"
+                      aria-pressed={Boolean(t.pinned)}
+                      onClick={() => togglePin(t.id, !t.pinned)}
+                      aria-label={t.pinned ? `Unpin "${t.text}" from your dashboard` : `Pin "${t.text}" to your dashboard`}
+                      title={t.pinned ? "Pinned to your dashboard (click to unpin)" : "Pin to your dashboard"}
+                    >
+                      <PinGlyph />
+                    </button>
+                  )}
+
                   {editable && (
                     <button
                       type="button"
@@ -336,6 +392,17 @@ export function TodoPanel({
                 </option>
               ))}
             </select>
+          )}
+          {pinsAvailable && (
+            <button
+              type="button"
+              className="todo-pin-new"
+              aria-pressed={pinNew}
+              onClick={() => setPinNew((p) => !p)}
+              title="Also show it on your dashboard"
+            >
+              <PinGlyph /> {pinNew ? "Pinned to dashboard" : "Pin to dashboard"}
+            </button>
           )}
           <button type="button" onClick={add} disabled={busy || !text.trim()} className="btn" style={{ flexShrink: 0 }}>
             {busy ? "Adding…" : "Add"}
@@ -671,3 +738,11 @@ const editorLabel = {
   color: "var(--text-3)",
   marginBottom: 5,
 };
+
+function PinGlyph() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z" />
+    </svg>
+  );
+}

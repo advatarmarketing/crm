@@ -260,6 +260,18 @@ export default async function MessagesPage({ searchParams }: { searchParams?: { 
       supabase.from("replier_playbook").select("needs_ceo, house_style, never_promise, facts, updated_at").maybeSingle(),
       isCeo ? supabase.from("replier_examples").select("id, client_message, reply, note, created_at").order("created_at", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
     ]);
+    // A link to one message (from the CEO's to-do or its notification)
+    // opens it even when it's older than the lists above load.
+    const focus = searchParams?.run && /^[0-9a-f-]{36}$/i.test(searchParams.run) ? searchParams.run : null;
+    const listed = [...((mine.data ?? []) as { id: string }[]), ...((waitingRes.data ?? []) as { id: string }[])];
+    if (focus && !listed.some((r) => r.id === focus)) {
+      const { data: one } = await supabase.from("replier_runs").select(RUN_COLUMNS).eq("id", focus).maybeSingle();
+      const row = one as { id: string; created_by: string } | null;
+      if (row) {
+        if (row.created_by === user.id) mine.data = [row, ...((mine.data ?? []) as unknown[])] as typeof mine.data;
+        else waitingRes.data = [row, ...((waitingRes.data ?? []) as unknown[])] as typeof waitingRes.data;
+      }
+    }
     // 0072: which runs were new messages rather than replies. Read on its
     // own, so before that update the runs still load (as replies).
     const runIds = [...((mine.data ?? []) as { id: string }[]), ...((waitingRes.data ?? []) as { id: string }[])].map((r) => r.id);
