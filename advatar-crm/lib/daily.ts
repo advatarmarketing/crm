@@ -59,7 +59,11 @@ export function addDays(day: string, n: number): string {
 /** "2 pages" from "Read 2 pages of Qur'an": a suggestion for what a tick counts for. */
 export function guessAmount(text: string): { amount: number; unit: string } | null {
   const m = text.match(/(\d+(?:\.\d+)?)\s+([A-Za-z][A-Za-z'-]*)(?:\s+([A-Za-z][A-Za-z'-]*))?/);
-  if (!m) return null;
+  if (!m || m.index === undefined) return null;
+  // A time or a date isn't an amount: "Post at 9 am", "Pay by 5 pm", "Call on 3 June".
+  const before = text.slice(0, m.index).trim().split(/\s+/).pop() ?? "";
+  if (/^(at|by|before|after|until|till|on|from|to|around|about)$/i.test(before)) return null;
+  if (/^(am|pm|o'clock|oclock|hrs?|th|st|nd|rd|jan\w*|feb\w*|mar\w*|apr\w*|may|jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)$/i.test(m[2])) return null;
   const amount = Number(m[1]);
   if (!(amount > 0)) return null;
   // "10 sales calls" -> "sales calls"; "2 pages of Qur'an" -> "pages".
