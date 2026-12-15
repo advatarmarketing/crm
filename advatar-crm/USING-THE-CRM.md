@@ -275,6 +275,33 @@ The CRM is only as good as what goes into it. Three things matter most:
 - The same breakdown is at the top of the client's **Package** tab in the
   CRM, under *What they signed up for*, with a link to the deal.
 
+## Daily tasks (To-do → Daily tasks and Daily data)
+
+Your own daily habits, private to you: nobody else can see them, the CEO
+included. Needs database update **0073**.
+
+**Daily tasks**
+- Make a group (e.g. "December routine") and add what you want to do every
+  day. Typing "Read 2 pages of Qur'an" fills in **Each day counts as 2
+  pages** for you; change it, or leave it empty for a simple yes/no.
+- Tick them off each day. **Yesterday** lets you fill in a day you forgot.
+- Drag the ⋮⋮ handle to change the order (or focus it and use the arrow keys).
+- **Edit** changes a task; Remove hides it, but what you already did still
+  counts on Daily data.
+- **Pin to dashboard** puts the group on your dashboard for ticking there.
+- **+ Start a new group** for a new period or to improve on the last one.
+  You can start with the current tasks and change them. The old group is
+  kept (with everything ticked) under **Past groups** but isn't used any
+  more. **Use again** brings an old group back; the pin moves with it.
+
+**Daily data**
+- Pick a group (or all groups) and a month, or All time.
+- Each task shows its total ("92 pages"), how many days it was done out of
+  how many, the current streak and a strip of the month's days.
+- At the top: how many ticks, days with everything done, and the best streak.
+- Changing a task from 2 pages to 3 later doesn't change what you already
+  did: each day keeps what it counted for at the time.
+
 ## Performance: followers, platforms and growth
 
 On a client's **Performance** tab:

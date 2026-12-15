@@ -204,6 +204,10 @@ from (
     (
       '0072', 'The Professional Replier writes new messages from scratch',
       case when exists (select 1 from pg_constraint where conname = 'replier_runs_mode_check') then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0073', 'Daily tasks (To-do > Daily tasks and Daily data)',
+      case when to_regclass('public.daily_checks') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

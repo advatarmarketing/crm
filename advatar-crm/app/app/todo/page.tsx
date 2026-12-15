@@ -8,6 +8,9 @@ import { NoteTodoList } from "@/components/notes/NoteTodoList";
 import { loadNoteTodos } from "@/lib/notes";
 import { displayName, firstName } from "@/lib/names";
 import type { ProfileRole } from "@/lib/supabase/types";
+import { SectionTabs } from "@/components/SectionTabs";
+import { DailyData, DailyProvider, DailyTasks } from "@/components/daily/Daily";
+import { loadDaily } from "@/lib/daily";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +32,7 @@ const EVERYONE = "all";
  * add to it (prompt 9); everyone else gets their own. As everywhere in
  * this app the limit is enforced by `tasks`' RLS, not by this page.
  */
-export default async function TodoPage({ searchParams }: { searchParams: { person?: string } }) {
+export default async function TodoPage({ searchParams }: { searchParams: { person?: string; tab?: string } }) {
   const supabase = createClient();
 
   const {
@@ -110,6 +113,12 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
   // exists for them; a videographer's is /app/my-clients.
   const showClientLink = role !== "videographer" && role !== "client";
 
+  // Daily tasks (0073): always the signed-in person's own, private.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const daily = await loadDaily(supabase as any).catch(() => ({ ready: false, groups: [], tasks: [], checks: [] }));
+  const activeDaily = daily.groups.find((g) => g.active);
+  const serverDay = new Date().toISOString().slice(0, 10);
+
   return (
     <main className="page">
       <div className="page-head">
@@ -125,77 +134,105 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
         )}
       </div>
 
-      <p style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text-2)", margin: "0 0 24px", maxWidth: "60ch" }}>
-        {everyone
-          ? "Every open job across the team. Pick a name above to work on one person's list."
-          : whose
-            ? `${whose}'s list. Anything you add lands on their to-dos and they are told about it.`
-            : `Everything on your plate, ${firstName(me?.full_name ?? null)}. Ticking something here ticks it wherever else it appears.`}
-      </p>
+      <DailyProvider initial={daily} serverDay={serverDay}>
+        <SectionTabs
+          start={searchParams.tab ?? null}
+          tabs={[
+            {
+              key: "todo",
+              label: "To-do",
+              content: (
+                <>
+              <p style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text-2)", margin: "0 0 24px", maxWidth: "60ch" }}>
+                {everyone
+                  ? "Every open job across the team. Pick a name above to work on one person's list."
+                  : whose
+                    ? `${whose}'s list. Anything you add lands on their to-dos and they are told about it.`
+                    : `Everything on your plate, ${firstName(me?.full_name ?? null)}. Ticking something here ticks it wherever else it appears.`}
+              </p>
 
-      {tasksError && (
-        <p
-          style={{
-            fontFamily: "var(--font-body)",
-            fontSize: 13,
-            color: "var(--danger-fg)",
-            background: "var(--danger-bg)",
-            border: "1px solid var(--danger-border)",
-            borderRadius: "var(--radius-sm)",
-            padding: "12px 14px",
-            margin: "0 0 20px",
-          }}
-        >
-          The to-do list could not be loaded: {tasksError.message}
-        </p>
-      )}
+              {tasksError && (
+                <p
+                  style={{
+                    fontFamily: "var(--font-body)",
+                    fontSize: 13,
+                    color: "var(--danger-fg)",
+                    background: "var(--danger-bg)",
+                    border: "1px solid var(--danger-border)",
+                    borderRadius: "var(--radius-sm)",
+                    padding: "12px 14px",
+                    margin: "0 0 20px",
+                  }}
+                >
+                  The to-do list could not be loaded: {tasksError.message}
+                </p>
+              )}
 
-      <div className="dashboard-widgets" style={{ marginBottom: 28 }}>
-        <StatTile label="Open" value={String(open.length)} tone={open.length === 0 ? "ok" : "neutral"} />
-        <StatTile
-          label="Overdue"
-          value={String(overdue)}
-          tone={overdue > 0 ? "danger" : "ok"}
-          hint={overdue > 0 ? "Past their due date" : "Nothing has slipped"}
+              <div className="dashboard-widgets" style={{ marginBottom: 28 }}>
+                <StatTile label="Open" value={String(open.length)} tone={open.length === 0 ? "ok" : "neutral"} />
+                <StatTile
+                  label="Overdue"
+                  value={String(overdue)}
+                  tone={overdue > 0 ? "danger" : "ok"}
+                  hint={overdue > 0 ? "Past their due date" : "Nothing has slipped"}
+                />
+                <StatTile label="Due today" value={String(dueToday)} tone={dueToday > 0 ? "warn" : "neutral"} />
+              </div>
+
+              <section className="section">
+                <TodoPanel
+                  initialTasks={entries}
+                  // Adding with nobody picked would leave the task unassigned,
+                  // which is how work quietly becomes nobody's.
+                  editable={!everyone}
+                  defaultAssignee={everyone ? null : selectedPerson}
+                  clients={clientChoices}
+                  showPerson={everyone}
+                  showClientLink={showClientLink}
+                  priorityAvailable={priorityAvailable}
+                  emptyMessage={
+                    everyone ? "Nothing outstanding anywhere. " : whose ? `${whose} has nothing outstanding.` : "Nothing outstanding. Enjoy it."
+                  }
+                />
+
+                {everyone && (
+                  <p style={{ fontFamily: "var(--font-body)", fontSize: 12.5, color: "var(--text-3)", marginTop: 12 }}>
+                    Pick a name above to add or tick things off.
+                  </p>
+                )}
+              </section>
+
+              {noteTodos.length > 0 && (
+                <section className="section">
+                  <div className="section-head">
+                    <h2 className="section-title">From your notes</h2>
+                  </div>
+                  <p style={{ fontFamily: "var(--font-body)", fontSize: 12.5, color: "var(--text-3)", margin: "-4px 0 14px", maxWidth: "60ch" }}>
+                    The to-do lists inside your notes. Private to you — ticking one here
+                    ticks it in the note too.
+                  </p>
+                  <NoteTodoList initial={noteTodos} notesHref="/app/notes" />
+                </section>
+              )}
+
+                </>
+              ),
+            },
+            {
+              key: "daily",
+              label: activeDaily ? `Daily tasks · ${daily.tasks.filter((t) => t.group_id === activeDaily.id && !t.removed_at).length}` : "Daily tasks",
+              blurb: "Things you do every day. Private to you: nobody else can see these, the CEO included.",
+              content: <DailyTasks />,
+            },
+            {
+              key: "data",
+              label: "Daily data",
+              blurb: "What your daily tasks add up to, month by month. Private to you.",
+              content: <DailyData />,
+            },
+          ]}
         />
-        <StatTile label="Due today" value={String(dueToday)} tone={dueToday > 0 ? "warn" : "neutral"} />
-      </div>
-
-      <section className="section">
-        <TodoPanel
-          initialTasks={entries}
-          // Adding with nobody picked would leave the task unassigned,
-          // which is how work quietly becomes nobody's.
-          editable={!everyone}
-          defaultAssignee={everyone ? null : selectedPerson}
-          clients={clientChoices}
-          showPerson={everyone}
-          showClientLink={showClientLink}
-          priorityAvailable={priorityAvailable}
-          emptyMessage={
-            everyone ? "Nothing outstanding anywhere. " : whose ? `${whose} has nothing outstanding.` : "Nothing outstanding. Enjoy it."
-          }
-        />
-
-        {everyone && (
-          <p style={{ fontFamily: "var(--font-body)", fontSize: 12.5, color: "var(--text-3)", marginTop: 12 }}>
-            Pick a name above to add or tick things off.
-          </p>
-        )}
-      </section>
-
-      {noteTodos.length > 0 && (
-        <section className="section">
-          <div className="section-head">
-            <h2 className="section-title">From your notes</h2>
-          </div>
-          <p style={{ fontFamily: "var(--font-body)", fontSize: 12.5, color: "var(--text-3)", margin: "-4px 0 14px", maxWidth: "60ch" }}>
-            The to-do lists inside your notes. Private to you — ticking one here
-            ticks it in the note too.
-          </p>
-          <NoteTodoList initial={noteTodos} notesHref="/app/notes" />
-        </section>
-      )}
+      </DailyProvider>
     </main>
   );
 }

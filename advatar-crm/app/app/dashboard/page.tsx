@@ -3,6 +3,7 @@ import { loadClientMeters } from "@/lib/client-work";
 import { internalClientIds } from "@/lib/internal-clients";
 import { DueFromYou } from "@/components/videos/DueFromYou";
 import Link from "next/link";
+import { DailyPinned } from "@/components/daily/DailyPinned";
 import { createClient } from "@/lib/supabase/server";
 import { StatTile } from "@/components/StatTile";
 import { DonutChart } from "@/components/DonutChart";
@@ -368,6 +369,9 @@ export default async function DashboardPage() {
       {/* The video schedule's deadlines, worst first, before anything
           else on the page. RLS scopes it to this person's clients. */}
       <DueFromYou role="team" />
+
+      {/* 0073: the daily tasks group pinned from To-do > Daily tasks. */}
+      <DailyPinned supabase={supabase} />
 
       <section className="section">
         <div className="section-head">

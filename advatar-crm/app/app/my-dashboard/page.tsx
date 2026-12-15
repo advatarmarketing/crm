@@ -2,6 +2,7 @@ import { ClientDeadlines } from "@/components/clientwork/ClientDeadlines";
 import { loadClientMeters } from "@/lib/client-work";
 import { DueFromYou } from "@/components/videos/DueFromYou";
 import Link from "next/link";
+import { DailyPinned } from "@/components/daily/DailyPinned";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SchedulePanel, type ScheduleEntry, type EventCategory } from "@/components/SchedulePanel";
@@ -214,6 +215,9 @@ export default async function MyDashboardPage() {
       </header>
 
       <DueFromYou role="videographer" />
+
+      {/* 0073: the daily tasks group pinned from To-do > Daily tasks. */}
+      <DailyPinned supabase={supabase} />
 
       <div className="stat-row">
         <StatTile
