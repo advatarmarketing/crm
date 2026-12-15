@@ -135,8 +135,7 @@ export function DailyTasks() {
 
 function ActiveGroup({ group, onError }: { group: DailyGroup; onError: (e: string | null) => void }) {
   const { state, today, setTasks, setChecks, refresh } = useDaily();
-  const [day, setDay] = useState<"today" | "yesterday">("today");
-  const date = day === "today" ? today : addDays(today, -1);
+  const date = today;
   const tasks = state.tasks.filter((t) => t.group_id === group.id && !t.removed_at).sort((a, b) => a.position - b.position);
   const doneSet = new Set(state.checks.filter((c) => c.day === date).map((c) => c.task_id));
   const doneCount = tasks.filter((t) => doneSet.has(t.id)).length;
@@ -212,14 +211,7 @@ function ActiveGroup({ group, onError }: { group: DailyGroup; onError: (e: strin
       </header>
 
       <div className="dl-daybar">
-        <div className="dl-seg" role="radiogroup" aria-label="Which day">
-          <button type="button" role="radio" aria-checked={day === "today"} onClick={() => setDay("today")}>
-            Today
-          </button>
-          <button type="button" role="radio" aria-checked={day === "yesterday"} onClick={() => setDay("yesterday")}>
-            Yesterday
-          </button>
-        </div>
+        <span className="dl-today">Today, {niceDate(today)}</span>
         <span className="dl-count">
           {tasks.length === 0 ? "No tasks yet" : doneCount === tasks.length ? `All ${tasks.length} done` : `${doneCount} of ${tasks.length} done`}
         </span>
@@ -349,7 +341,6 @@ function Checklist({
                 )}
               </span>
               <span className="dl-text">{t.text}</span>
-              {showAmount(t) ? <span className="dl-amt">{amountText(t.amount!, t.unit)}</span> : null}
             </button>
             {editable && (
               <button type="button" className="dl-link dl-edit" onClick={() => setEditing(t.id)}>
@@ -366,12 +357,10 @@ function Checklist({
 function EditTask({ task, onClose, onError }: { task: DailyTask; onClose: () => void; onError?: (e: string | null) => void }) {
   const { setTasks, refresh } = useDaily();
   const [text, setText] = useState(task.text);
-  const [amount, setAmount] = useState(task.amount == null ? "" : String(task.amount));
-  const [unit, setUnit] = useState(task.unit ?? "");
   const [busy, setBusy] = useState(false);
   return (
     <li className="dl-editing">
-      <TaskFields text={text} setText={setText} amount={amount} setAmount={setAmount} unit={unit} setUnit={setUnit} />
+      <TaskInput text={text} setText={setText} />
       <div className="dl-row">
         <button
           type="button"
@@ -379,11 +368,11 @@ function EditTask({ task, onClose, onError }: { task: DailyTask; onClose: () => 
           disabled={busy || !text.trim()}
           onClick={async () => {
             setBusy(true);
-            const r = await updateDailyTask(task.id, text, amount, unit);
+            const r = await updateDailyTask(task.id, text);
             setBusy(false);
             if (!r.ok) return onError?.(r.error);
-            const a = Number(amount) > 0 && unit.trim() ? Number(amount) : null;
-            setTasks((all) => all.map((t) => (t.id === task.id ? { ...t, text: text.trim(), amount: a, unit: a ? unit.trim() : null } : t)));
+            const g = guessAmount(text);
+            setTasks((all) => all.map((t) => (t.id === task.id ? { ...t, text: text.trim(), amount: g?.amount ?? null, unit: g?.unit ?? null } : t)));
             onClose();
           }}
         >
@@ -413,109 +402,44 @@ function EditTask({ task, onClose, onError }: { task: DailyTask; onClose: () => 
   );
 }
 
-function TaskFields({
-  text,
-  setText,
-  amount,
-  setAmount,
-  unit,
-  setUnit,
-  onEnter,
-  auto = false,
-}: {
-  text: string;
-  setText: (s: string) => void;
-  amount: string;
-  setAmount: (s: string) => void;
-  unit: string;
-  setUnit: (s: string) => void;
-  onEnter?: () => void;
-  auto?: boolean;
-}) {
-  // While adding, "Read 2 pages of Qur'an" fills in 2 and pages, until you change them.
-  const touched = useRef(false);
+function TaskInput({ text, setText, onEnter }: { text: string; setText: (s: string) => void; onEnter?: () => void }) {
   return (
-    <div className="dl-fields">
-      <input
-        value={text}
-        maxLength={200}
-        placeholder="e.g. Read 2 pages of Qur'an"
-        aria-label="Daily task"
-        onChange={(e) => {
-          setText(e.target.value);
-          if (auto && !touched.current) {
-            const g = guessAmount(e.target.value);
-            setAmount(g ? String(g.amount) : "");
-            setUnit(g ? g.unit : "");
-          }
-        }}
-        onKeyDown={(e) => e.key === "Enter" && onEnter?.()}
-      />
-      <label className="dl-counts">
-        <span>Each day counts as</span>
-        <input
-          type="number"
-          min={0}
-          step="any"
-          inputMode="decimal"
-          value={amount}
-          placeholder="2"
-          aria-label="Amount each day"
-          onChange={(e) => {
-            touched.current = true;
-            setAmount(e.target.value);
-          }}
-          onKeyDown={(e) => e.key === "Enter" && onEnter?.()}
-        />
-        <input
-          value={unit}
-          maxLength={40}
-          placeholder="pages"
-          aria-label="Counted in"
-          onChange={(e) => {
-            touched.current = true;
-            setUnit(e.target.value);
-          }}
-          onKeyDown={(e) => e.key === "Enter" && onEnter?.()}
-        />
-      </label>
-    </div>
+    <input
+      className="dl-input"
+      value={text}
+      maxLength={200}
+      placeholder="Add a daily task, e.g. Have shilajit, Daily team check-up, Read 2 pages of Qur'an"
+      aria-label="Daily task"
+      onChange={(e) => setText(e.target.value)}
+      onKeyDown={(e) => e.key === "Enter" && onEnter?.()}
+    />
   );
 }
 
 function AddTask({ groupId, onError }: { groupId: string; onError: (e: string | null) => void }) {
   const { setTasks } = useDaily();
   const [text, setText] = useState("");
-  const [amount, setAmount] = useState("");
-  const [unit, setUnit] = useState("");
   const [busy, setBusy] = useState(false);
-  const [n, setN] = useState(0);
   const add = async () => {
     if (!text.trim() || busy) return;
     setBusy(true);
-    const r = await addDailyTask(groupId, text, amount, unit);
+    const r = await addDailyTask(groupId, text);
     setBusy(false);
     if (!r.ok) return onError(r.error);
     onError(null);
-    const a = Number(amount) > 0 && unit.trim() ? Number(amount) : null;
+    const g = guessAmount(text);
     setTasks((all) => [
       ...all,
-      { id: r.task.id, group_id: groupId, text: text.trim(), amount: a, unit: a ? unit.trim() : null, position: r.task.position, created_at: r.task.created_at, removed_at: null },
+      { id: r.task.id, group_id: groupId, text: text.trim(), amount: g?.amount ?? null, unit: g?.unit ?? null, position: r.task.position, created_at: r.task.created_at, removed_at: null },
     ]);
     setText("");
-    setAmount("");
-    setUnit("");
-    setN((x) => x + 1);
   };
   return (
     <div className="dl-add">
-      <TaskFields key={n} text={text} setText={setText} amount={amount} setAmount={setAmount} unit={unit} setUnit={setUnit} onEnter={add} auto />
+      <TaskInput text={text} setText={setText} onEnter={add} />
       <button type="button" className="btn btn-primary" onClick={add} disabled={busy || !text.trim()}>
         {busy ? "Adding…" : "Add"}
       </button>
-      <p className="dl-help">
-        &ldquo;Each day counts as&rdquo; is what Daily data adds up: 2 pages a day for 46 days is 92 pages. Leave it empty for a simple yes or no, counted in days.
-      </p>
     </div>
   );
 }
@@ -748,12 +672,6 @@ function niceDate(day: string): string {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-/** The "2 pages" chip, unless the task already says it ("10 sales calls"). */
-function showAmount(t: DailyTask): boolean {
-  if (!t.unit || !t.amount) return false;
-  return !t.text.toLowerCase().includes(`${t.amount} ${t.unit}`.toLowerCase());
-}
-
 function PinIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -824,7 +742,6 @@ function PinnedList({ tasks, doneSet, onTick }: { tasks: DailyTask[]; doneSet: S
                 )}
               </span>
               <span className="dl-text">{t.text}</span>
-              {showAmount(t) ? <span className="dl-amt">{amountText(t.amount!, t.unit)}</span> : null}
             </button>
           </li>
         );

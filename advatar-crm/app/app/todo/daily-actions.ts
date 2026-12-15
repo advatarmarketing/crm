@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { addDays } from "@/lib/daily";
+import { addDays, guessAmount } from "@/lib/daily";
 
 /**
  * Daily tasks (0073). Every row is the signed-in person's own: the
@@ -136,13 +136,18 @@ export async function deleteDailyGroup(id: string): Promise<Res> {
   return { ok: true };
 }
 
-export async function addDailyTask(groupId: string, text: string, amount: unknown, unit: unknown): Promise<Res<{ task: { id: string; position: number; created_at: string } }>> {
+/**
+ * A number in the task ("Read 2 pages of Qur'an") is what each day counts
+ * for on Daily data (2 pages); anything else counts days done.
+ */
+export async function addDailyTask(groupId: string, text: string): Promise<Res<{ task: { id: string; position: number; created_at: string } }>> {
   const { supabase, user } = await me();
   if (!user) return { ok: false, error: "Please sign in again." };
   const t = tidy(text, 200);
   if (!t) return { ok: false, error: "Write the task first." };
-  const a = amountOf(amount);
-  const u = a ? tidy(unit, 40) || null : null;
+  const g = guessAmount(t);
+  const a = g ? amountOf(g.amount) : null;
+  const u = a && g ? tidy(g.unit, 40) || null : null;
   const { data: last } = await supabase.from("daily_tasks").select("position").eq("group_id", groupId).order("position", { ascending: false }).limit(1);
   const position = ((last ?? [])[0]?.position ?? -1) + 1;
   const { data, error } = await supabase
@@ -155,13 +160,14 @@ export async function addDailyTask(groupId: string, text: string, amount: unknow
   return { ok: true, task: data };
 }
 
-export async function updateDailyTask(id: string, text: string, amount: unknown, unit: unknown): Promise<Res> {
+export async function updateDailyTask(id: string, text: string): Promise<Res> {
   const { supabase, user } = await me();
   if (!user) return { ok: false, error: "Please sign in again." };
   const t = tidy(text, 200);
   if (!t) return { ok: false, error: "The task can't be empty." };
-  const a = amountOf(amount);
-  const u = a ? tidy(unit, 40) || null : null;
+  const g = guessAmount(t);
+  const a = g ? amountOf(g.amount) : null;
+  const u = a && g ? tidy(g.unit, 40) || null : null;
   const { error } = await supabase.from("daily_tasks").update({ text: t, amount: u ? a : null, unit: u }).eq("id", id);
   if (error) return { ok: false, error: explain(error.message) };
   done();
@@ -194,16 +200,16 @@ export async function reorderDailyTasks(groupId: string, ids: string[]): Promise
 }
 
 /**
- * Ticks (or unticks) a task for a day. The day comes from the person's
- * browser (their own calendar day); it has to be today, give or take a
- * time zone, or yesterday, so a missed evening can still be filled in.
+ * Ticks (or unticks) a task for today. The day comes from the person's
+ * browser (their own calendar day), so it's checked against today give
+ * or take a time zone.
  */
 export async function tickDailyTask(taskId: string, day: string, done_: boolean): Promise<Res> {
   const { supabase, user } = await me();
   if (!user) return { ok: false, error: "Please sign in again." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { ok: false, error: "That day isn't valid." };
   const utc = new Date().toISOString().slice(0, 10);
-  if (day < addDays(utc, -2) || day > addDays(utc, 1)) return { ok: false, error: "Only today and yesterday can be ticked." };
+  if (day < addDays(utc, -1) || day > addDays(utc, 1)) return { ok: false, error: "Only today can be ticked. Refresh the page." };
   if (done_) {
     const { data: task } = await supabase.from("daily_tasks").select("amount, unit").eq("id", taskId).maybeSingle();
     if (!task) return { ok: false, error: "That task has gone. Refresh the page." };

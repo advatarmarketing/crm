@@ -281,10 +281,10 @@ Your own daily habits, private to you: nobody else can see them, the CEO
 included. Needs database update **0073**.
 
 **Daily tasks**
-- Make a group (e.g. "December routine") and add what you want to do every
-  day. Typing "Read 2 pages of Qur'an" fills in **Each day counts as 2
-  pages** for you; change it, or leave it empty for a simple yes/no.
-- Tick them off each day. **Yesterday** lets you fill in a day you forgot.
+- Make a group (e.g. "December routine") and add anything you do every
+  day: "Have shilajit", "Daily medicine", "Daily team check-up", "Read 2
+  pages of Qur'an". Just type it and press Add.
+- Tick them off each day (today only).
 - Drag the ⋮⋮ handle to change the order (or focus it and use the arrow keys).
 - **Edit** changes a task; Remove hides it, but what you already did still
   counts on Daily data.
@@ -299,6 +299,10 @@ included. Needs database update **0073**.
 - Each task shows its total ("92 pages"), how many days it was done out of
   how many, the current streak and a strip of the month's days.
 - At the top: how many ticks, days with everything done, and the best streak.
+- A task with an amount in it adds that up: "Read 2 pages of Qur'an" ticked
+  46 days shows **92 pages**; "10 sales calls" shows the calls. Everything
+  else shows days done ("Have coffee: 23 days"). Times aren't counted as
+  amounts ("Post at 9 am" counts days).
 - Changing a task from 2 pages to 3 later doesn't change what you already
   did: each day keeps what it counted for at the time.
 

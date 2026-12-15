@@ -6232,3 +6232,5 @@ textarea.vsl-input {
 .dl-fields, .dl-counts, .dl-fields > input { min-width: 0; }
 .dl input:not([type="checkbox"]), .dl select { box-sizing: border-box; max-width: 100%; }
 @media (max-width: 600px) { .dl-counts { flex-wrap: wrap; } .dl-counts span { flex-basis: 100%; } }
+.dl-today { font-family: var(--font-mono); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }
+.dl-add .dl-input { flex: 1 1 260px; }
