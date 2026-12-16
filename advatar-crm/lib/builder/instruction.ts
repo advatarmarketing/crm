@@ -96,7 +96,7 @@ export function buildInstruction(p: InstructionInput): string {
   lines.push("- Mobile first. Fast. Accessible (alt text, contrast, labels on every form field).");
   lines.push("- Search-engine basics: page titles, descriptions, headings and the keywords in the brief, used naturally.");
   if (p.kind !== "crm") {
-    lines.push("- Every enquiry form must work, show a clear thank-you, and send each enquiry to the Advatar CRM (the Advatar connector: ADVATAR_INGEST_URL + ADVATAR_CLIENT_KEY environment variables; if they're not set yet, keep the form working and leave a clearly named function ready for them).");
+    lines.push("- Every enquiry form must work, show a clear thank-you, and send each enquiry to the Advatar CRM through the Advatar connector (ADVATAR_INGEST_URL + ADVATAR_CLIENT_KEY, from server-side code only).");
   }
   if (p.kind !== "website") {
     lines.push("- The CRM gets its own database. Every new lead and every status change (contacted, booked, won, lost and the sale amount) is also sent to the Advatar CRM through the Advatar connector.");

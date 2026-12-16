@@ -220,6 +220,10 @@ from (
     (
       '0076', 'Website & CRM Builder: building, previews, publishing and Setup',
       case when to_regclass('public.build_jobs') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0077', 'Leads from client websites and CRMs (client page → Leads)',
+      case when to_regclass('public.client_leads') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

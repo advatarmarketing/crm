@@ -6,6 +6,8 @@ import {
   addDomainAction,
   checkDomainAction,
   pollBuildAction,
+  connectLeadsAction,
+  notifyLeadsAction,
   publishAction,
   requestEditAction,
   restoreAction,
@@ -54,7 +56,9 @@ export function BuildPanel({
   setSites,
   missing,
   onStatus,
+  clientId,
 }: {
+  clientId: string | null;
   projectId: string;
   status: BuildStatus;
   sites: SiteView[];
@@ -130,7 +134,7 @@ export function BuildPanel({
       )}
 
       {sites.map((site) => (
-        <SiteBlock key={site.id} site={site} projectId={projectId} many={sites.length > 1} pending={pending} run={run} />
+        <SiteBlock key={site.id} site={site} projectId={projectId} clientId={clientId} many={sites.length > 1} pending={pending} run={run} />
       ))}
 
       {error && <p className="dl-error">{error}</p>}
@@ -141,12 +145,14 @@ export function BuildPanel({
 function SiteBlock({
   site,
   projectId,
+  clientId,
   many,
   pending,
   run,
 }: {
   site: SiteView;
   projectId: string;
+  clientId: string | null;
   many: boolean;
   pending: boolean;
   run: Run;
@@ -246,7 +252,56 @@ function SiteBlock({
 
       {site.liveUrl && <DomainBox site={site} projectId={projectId} />}
 
+      {site.repo && <LeadsBox site={site} projectId={projectId} clientId={clientId} pending={pending} run={run} />}
+
       <Versions site={site} projectId={projectId} pending={pending} run={run} />
+    </div>
+  );
+}
+
+/** Whether this site sends its leads to the Advatar CRM, and its key. */
+function LeadsBox({ site, projectId, clientId, pending, run }: { site: SiteView; projectId: string; clientId: string | null; pending: boolean; run: Run }) {
+  const l = site.leads;
+  if (!l.available) {
+    return (
+      <div className="bp-leads">
+        <b>Leads to the Advatar CRM</b>
+        <p className="bd-hint">Run migration 0077 in Supabase to connect this site's leads.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="bp-leads" data-testid="bp-leads">
+      <b>Leads to the Advatar CRM</b>
+      {l.connected ? (
+        <p>
+          <span className="pill pill-ok">Connected</span> {l.count} lead{l.count === 1 ? "" : "s"} so far
+          {clientId && l.count > 0 && (
+            <>
+              {" · "}
+              <Link href={`/app/clients/${clientId}?tab=leads`}>See them →</Link>
+            </>
+          )}
+        </p>
+      ) : (
+        <p className="bd-hint">Not connected yet. Connecting gives this site its own private key, so every enquiry also lands on the client's page here.</p>
+      )}
+      {!clientId && <p className="bd-hint">Pick a client for this build (it has none) so its leads have somewhere to go.</p>}
+      <label className="pe-switch">
+        <input type="checkbox" checked={l.notify} onChange={(e) => run(() => notifyLeadsAction(projectId, site.id, e.target.checked))} disabled={pending} />
+        Tell me about each new lead
+      </label>
+      <div className="bd-build-row">
+        <button
+          type="button"
+          className="btn"
+          disabled={pending}
+          onClick={() => (!l.connected || window.confirm("Make a new key? The old one stops working now; the site uses the new one from its next publish.")) && run(() => connectLeadsAction(projectId, site.id))}
+        >
+          {l.connected ? "Make a new key" : "Connect leads"}
+        </button>
+      </div>
+      {l.connected && <p className="bd-hint">Key ending {l.hint}. Only its fingerprint is kept here; the key itself is in the site's Vercel settings.</p>}
     </div>
   );
 }

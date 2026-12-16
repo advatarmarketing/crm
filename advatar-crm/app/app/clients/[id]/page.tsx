@@ -7,6 +7,9 @@ import { clientGaps, planGaps, type Gap } from "@/lib/onboarding/gaps";
 import type { PlannerContent } from "@/lib/planner/content";
 import { createClient } from "@/lib/supabase/server";
 import { ClientDetailTabs } from "@/components/ClientDetailTabs";
+import { ClientLeadsPanel } from "@/components/leads/ClientLeadsPanel";
+import type { LeadRow } from "@/lib/leads";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { loadClientService } from "@/lib/proposals/service";
 import { ServiceBreakdown } from "@/components/proposals/ServiceBreakdown";
 import { credentialsKeyProblem, currentKeyId, suggestKey } from "@/lib/credentials";
@@ -319,6 +322,35 @@ export default async function ClientDetailPage({
   // client was loaded under the viewer's own rules above, so the
   // service-key read only ever shows a client they can already see.
   const service = await loadClientService(client.id);
+
+  // 0077: leads their website or CRM sends in. For the people who manage
+  // the client (the database only shows them to those people anyway).
+  let leadsPanel: React.ReactNode = null;
+  const leadsClientId = (client as unknown as { id: string }).id;
+  if (canAssign) {
+    const { data: leadRows, error: leadsError } = await (supabase as any)
+      .from("client_leads")
+      .select("id, external_id, name, email, phone, source, utm_source, utm_medium, status, value, currency, from_advatar, won_at, lead_at, message")
+      .eq("client_id", leadsClientId)
+      .order("lead_at", { ascending: false })
+      .limit(500);
+    if (!leadsError) {
+      const admin = createAdminClient() as any;
+      const { data: siteRows } = await admin.from("build_sites").select("id, ingest_key_hash, build_projects!inner(client_id)").eq("build_projects.client_id", leadsClientId);
+      const sitesHere = (siteRows ?? []) as { ingest_key_hash: string | null }[];
+      if ((leadRows ?? []).length || sitesHere.length) {
+        const { data: paid } = await admin.from("proposals").select("content").eq("client_id", leadsClientId).not("paid_at", "is", null).order("paid_at", { ascending: false }).limit(1);
+        const commission = (paid?.[0]?.content as { commission?: { enabled?: boolean; salePct?: number } } | undefined)?.commission;
+        leadsPanel = (
+          <ClientLeadsPanel
+            leads={(leadRows ?? []) as LeadRow[]}
+            salePct={commission?.enabled && Number(commission.salePct) > 0 ? Number(commission.salePct) : null}
+            connected={sitesHere.some((x) => !!x.ingest_key_hash)}
+          />
+        );
+      }
+    }
+  }
   const servicePanel = service ? (
     <section style={{ marginBottom: 28 }}>
       <h2 className="vm-title" style={{ marginBottom: 12 }}>What they signed up for</h2>
@@ -374,6 +406,7 @@ export default async function ClientDetailPage({
         dashboardPanel={dashboardPanel}
         scriptsPanel={scriptsPanel}
         filesPanel={filesPanel}
+        leadsPanel={leadsPanel}
         client={client}
         documents={documents ?? []}
         tasks={tasks ?? []}
@@ -388,6 +421,7 @@ export default async function ClientDetailPage({
           searchParams?.tab === "info" ||
           searchParams?.tab === "scripts" ||
           (searchParams?.tab === "files" && Boolean(filesPanel)) ||
+          (searchParams?.tab === "leads" && Boolean(leadsPanel)) ||
           searchParams?.tab === "calendar" ||
           searchParams?.tab === "activity" ||
           searchParams?.tab === "package" ||

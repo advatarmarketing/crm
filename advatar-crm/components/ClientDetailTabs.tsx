@@ -45,6 +45,8 @@ const TABS = [
   { id: "videos", label: "Videos" },
   // 0046: how the posted videos did, and the reports made from that.
   { id: "performance", label: "Performance" },
+  // 0077: leads their website or CRM sends in (management only).
+  { id: "leads", label: "Leads" },
   { id: "plan", label: "Content Plan" },
   // 0053: the script library; a script can be put on a planned video.
   { id: "scripts", label: "Scripts" },
@@ -73,6 +75,7 @@ export function ClientDetailTabs({
   servicePanel = null,
   dashboardPanel,
   filesPanel,
+  leadsPanel = null,
   scriptsPanel,
   documents,
   tasks,
@@ -182,6 +185,7 @@ export function ClientDetailTabs({
   scriptsPanel?: ReactNode;
   /** The client's Files sections, for the CEO and operations. */
   filesPanel?: ReactNode;
+  leadsPanel?: ReactNode;
   /** 0043: the client-facing account details; null for non-management. */
   account?: { available: boolean; paymentDay: number | null; note: string | null } | null;
   /** Phase 18: the client's payment agreement. CEO-only, so undefined for everyone else. */
@@ -209,7 +213,8 @@ export function ClientDetailTabs({
       (t.id !== "performance" || canEditVideos) &&
       (t.id !== "dashboard" || Boolean(dashboardPanel)) &&
       (t.id !== "scripts" || Boolean(scriptsPanel)) &&
-      (t.id !== "files" || Boolean(filesPanel))
+      (t.id !== "files" || Boolean(filesPanel)) &&
+      (t.id !== "leads" || Boolean(leadsPanel))
   );
 
   return (
@@ -438,6 +443,8 @@ export function ClientDetailTabs({
           editable={canEditPackage}
         />
       )}
+
+      {tab === "leads" && leadsPanel}
 
       {tab === "videos" && (
         <VideoSchedule key={openVideo ?? "videos"} clientId={client.id} editable={canEditVideos} canApprove={canApproveVideos} pkg={clientPackage} initialOpenId={openVideo} />

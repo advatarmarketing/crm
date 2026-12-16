@@ -848,3 +848,13 @@ The accounts the builder uses. Each key goes in **Vercel → the Advatar CRM pro
 The AI's cost per build shows on the build and in Finance → AI spend as "Website & CRM Builder".
 
 **Archive** tucks a build away at the bottom of the list (bring it back any time). **Delete** removes it and its brief.
+
+### Leads from client sites (client page → Leads)
+Needs migration **0077**. Every site and CRM the Builder makes gets **its own private key** and sends each enquiry (and, for a CRM, each new lead, status change and sale) to the Advatar CRM. They appear on that client's page under a new **Leads** tab. Only the CEO and an operations manager on that client can see them.
+- **On the Leads tab:** leads this month (against last month), won this month and the sales total, the conversion rate, where this month's leads came from (Meta ads, Google, the website…), and the list with names, contact details, status and value.
+- **Commission:** if the client's proposal has a commission partnership, **Commission this month** shows what's owed: the commission % of sales from leads marked **Advatar**. A lead counts as Advatar's when it came from paid ads, or from a link tagged with "advatar" in utm_source or utm_campaign. So tag Advatar's ad and content links (e.g. utm_source=advatar).
+- **On the build page,** under the site: whether leads are **Connected** (and how many so far, with a link to them), **Tell me about each new lead** (a notification for each new one), and **Make a new key** (the old key stops working at once; the site uses the new one from its next publish). Sites built before this update show **Connect leads**.
+- New builds connect themselves. Set `NEXT_PUBLIC_SITE_URL` in Vercel (e.g. https://app.advatar.co.uk) so sites know where to send.
+- **Privacy:** these are your clients' customers' personal details. Your client agreements should say you receive and store them (a data processing agreement). Only a fingerprint of each key is kept in the CRM, and the raw message each site sends is cleared after 30 days.
+- **For developers:** sites send from server code only: `POST {ADVATAR_INGEST_URL}/leads` with `Authorization: Bearer {ADVATAR_CLIENT_KEY}` and JSON `{external_id, name, email, phone, source, utm_source, utm_medium, utm_campaign, page, message, created_at}`; status and sales go to `POST {ADVATAR_INGEST_URL}/leads/{external_id}/events` with `{type: "status", status}` or `{type: "sale", value, currency}`. Each site can send up to 120 a minute.
+

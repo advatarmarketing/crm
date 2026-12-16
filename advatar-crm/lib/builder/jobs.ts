@@ -8,6 +8,7 @@ import { seal, open, randomPassword } from "@/lib/builder/crypto";
 import { AGENT_MODEL, loadSettings, readSession, startSession, stopSession } from "@/lib/builder/agent";
 import { buildRubric, buildTask, editRubric, editTask, repoName } from "@/lib/builder/tasks";
 import { buildInstruction } from "@/lib/builder/instruction";
+import { connectSite } from "@/lib/builder/ingest";
 import { slugify } from "@/lib/builder/brief";
 import { toProject, toTemplate, PROJECT_COLUMNS, TEMPLATE_COLUMNS, type BuildProject } from "@/lib/builder/server";
 import type { BuildTemplate } from "@/lib/builder/instruction";
@@ -168,6 +169,9 @@ async function stepHosting(ctx: Ctx): Promise<Result> {
     await setEnv(ctx.site.vercel_project_id as string, vars);
     await openPreviews(ctx.site.vercel_project_id as string);
     await updateSite(ctx, { env_ready: true, db_secret: null });
+    // Its own key for sending leads to the Advatar CRM (0077).
+    const c = await connectSite(ctx.site.id).catch((e) => ({ ok: false as const, error: e instanceof Error ? e.message : "failed" }));
+    if (!c.ok) await log(ctx.db, ctx.job.id, "warn", `Leads aren't connected yet: ${c.error} You can connect them later from this page.`);
   }
   return { next: true, note: `Vercel site ready: ${ctx.site.vercel_project_name}` };
 }
@@ -721,6 +725,8 @@ export interface SiteView {
   unpublished: boolean;
   /** The branch that's live now (null before the first publish). */
   liveBranch: string | null;
+  /** Leads sent to the Advatar CRM (0077). */
+  leads: { available: boolean; connected: boolean; hint: string | null; notify: boolean; count: number };
   job: {
     id: string;
     kind: JobKind;
@@ -757,6 +763,16 @@ export async function loadView(projectId: string): Promise<SiteView[]> {
     db.from("build_jobs").select(JOB_COLUMNS).eq("project_id", projectId).order("started_at", { ascending: false }).limit(200),
   ]);
   const jobList = ((jobs ?? []) as JobRow[]).map((j) => ({ ...j, cost_usd: Number(j.cost_usd ?? 0), detail: j.detail ?? {} }));
+  // Before 0077 these columns don't exist; the rest of the view still works.
+  const { data: keys, error: keysError } = await db.from("build_sites").select("id, ingest_key_hint, notify_leads").eq("project_id", projectId);
+  const keyOf = new Map(((keys ?? []) as { id: string; ingest_key_hint: string | null; notify_leads: boolean }[]).map((k) => [k.id, k]));
+  const leadCount = new Map<string, number>();
+  if (!keysError) {
+    for (const s of (sites ?? []) as SiteRow[]) {
+      const { count } = await db.from("client_leads").select("id", { count: "exact", head: true }).eq("site_id", s.id);
+      leadCount.set(s.id, count ?? 0);
+    }
+  }
   const out: SiteView[] = [];
   for (const s of (sites ?? []) as SiteRow[]) {
     const mine = jobList.filter((j) => j.site_id === s.id);
@@ -780,6 +796,13 @@ export async function loadView(projectId: string): Promise<SiteView[]> {
       domainVerified: s.domain_verified,
       unpublished: !!s.preview_url && (!lastPublish || lastPublish.branch !== s.branch),
       liveBranch: lastPublish?.branch ?? null,
+      leads: {
+        available: !keysError,
+        connected: !!keyOf.get(s.id)?.ingest_key_hint,
+        hint: keyOf.get(s.id)?.ingest_key_hint ?? null,
+        notify: keyOf.get(s.id)?.notify_leads !== false,
+        count: leadCount.get(s.id) ?? 0,
+      },
       job: latest
         ? {
             id: latest.id,

@@ -232,7 +232,7 @@ export function BriefEditor({
           )}
         </>
       )}
-      <BuildPanel projectId={project.id} status={status} sites={siteState} setSites={setSiteState} missing={connectMissing} onStatus={setStatus} />
+      <BuildPanel projectId={project.id} clientId={client?.id ?? null} status={status} sites={siteState} setSites={setSiteState} missing={connectMissing} onStatus={setStatus} />
       <details className="bd-instruction">
         <summary>See the build instruction</summary>
         <button type="button" className="btn bd-copy" onClick={copy}>

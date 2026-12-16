@@ -8,6 +8,7 @@ import { cancelJob, loadView, pollProject, retryJob, startBuild, startEdit, star
 import { addDomain, domainStatus, type DomainStatus } from "@/lib/builder/vercel";
 import { anthropicWhoAmI, ensureAgent } from "@/lib/builder/agent";
 import { githubWhoAmI } from "@/lib/builder/github";
+import { connectSite } from "@/lib/builder/ingest";
 import { vercelWhoAmI } from "@/lib/builder/vercel";
 import { supabaseWhoAmI } from "@/lib/builder/supabase-mgmt";
 
@@ -134,6 +135,34 @@ export async function restoreAction(projectId: string, siteId: string, publishJo
   } catch (e) {
     return { ok: false, error: plain(e) };
   }
+}
+
+async function siteInProject(projectId: string, siteId: string): Promise<boolean> {
+  const { data } = await (createAdminClient() as Db).from("build_sites").select("project_id").eq("id", siteId).maybeSingle();
+  return data?.project_id === projectId;
+}
+
+/** Connects a site's leads (or replaces its key). */
+export async function connectLeadsAction(projectId: string, siteId: string): Promise<{ ok: true; sites: SiteView[] } | { ok: false; error: string }> {
+  const s = await ceoSession();
+  if (!s) return { ok: false, error: CEO_ONLY };
+  if (!(await siteInProject(projectId, siteId))) return { ok: false, error: "That site wasn't found." };
+  try {
+    const res = await connectSite(siteId);
+    if (!res.ok) return res;
+    return { ok: true, sites: await loadView(projectId) };
+  } catch (e) {
+    return { ok: false, error: plain(e) };
+  }
+}
+
+export async function notifyLeadsAction(projectId: string, siteId: string, on: boolean): Promise<{ ok: true; sites: SiteView[] } | { ok: false; error: string }> {
+  const s = await ceoSession();
+  if (!s) return { ok: false, error: CEO_ONLY };
+  if (!(await siteInProject(projectId, siteId))) return { ok: false, error: "That site wasn't found." };
+  const { error } = await (createAdminClient() as Db).from("build_sites").update({ notify_leads: on }).eq("id", siteId);
+  if (error) return { ok: false, error: "Run migration 0077 in Supabase first." };
+  return { ok: true, sites: await loadView(projectId) };
 }
 
 function cleanDomain(input: string): string | null {
