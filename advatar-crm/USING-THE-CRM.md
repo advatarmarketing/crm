@@ -826,6 +826,13 @@ You see each step tick off, what the AI is saying, the time so far and the AI co
 
 **Their own web address:** under the live site, type the domain (e.g. www.example.co.uk) and press **Add**. It shows the exact DNS record to add where the domain was bought (GoDaddy, 123-reg…). Press **Check again** once it's added (it can take up to an hour); when it says Working, the live address becomes their domain.
 
+**Changing it by typing (Ask for a change):** under the preview, type what you'd like, as you'd tell a designer ("Make the main button green", "Add a WhatsApp button to every page"), or tap an example, then **Ask for this change**. The AI makes just that change on top of the latest version and a new preview appears, usually within a few minutes. It knows the earlier changes and the brief. One change at a time works best.
+- **Undo this change** goes straight back to the previous version (no waiting: every version keeps its preview).
+- **Publish this version** puts it live. Nothing you ask for goes live until you press it.
+- **Changes and versions** lists every change (what you asked, what the AI did, when, its AI cost), each with **See it** and **Go back to this version**, and every publish. On an older publish, **Put this version back live** restores that version as the live site (as a new version, so nothing is lost).
+- Database changes (CRMs) happen when the change is made and can't be undone by Undo.
+- If a change goes wrong, the live site isn't affected; it says why, with **Try again**.
+
 **The build instruction** is still under "See the build instruction" with **Copy it**, if you'd rather paste it into Claude Code yourself.
 
 **A built site can't be deleted** from the CRM (its code and hosting exist on GitHub and Vercel). Archive it instead.

@@ -6421,3 +6421,17 @@ textarea.vsl-input {
 .bs-ok { margin: 6px 0 0; font-size: 12.5px; color: var(--ok-fg); }
 .bs-bad { margin: 6px 0 0; font-size: 12.5px; color: var(--danger-fg); }
 @media (max-width: 600px) { .bp-frame-wrap { height: 460px; } .bp-open { margin-left: 0; } }
+
+/* Builder step 3: asking for changes, versions */
+.bp-ask { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.bp-ask textarea { width: 100%; box-sizing: border-box; }
+.bp-history summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.bp-history ol { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.bp-history li { padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.bp-history li[data-kind="publish"] { background: var(--surface-2); }
+.bp-h-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.bp-h-top b { font-size: 13.5px; overflow-wrap: anywhere; }
+.bp-h-top time { flex: none; font-size: 11.5px; color: var(--text-3); }
+.bp-history li p { margin: 0; font-size: 12.5px; color: var(--text-2); line-height: 1.5; }
+.bp-h-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.bp-h-actions a { font-size: 12.5px; color: var(--accent); font-weight: 600; text-decoration: none; }

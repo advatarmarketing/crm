@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ApiError, connections } from "@/lib/builder/config";
 import { ceoSession } from "@/lib/builder/server";
-import { cancelJob, loadView, pollProject, retryJob, startBuild, startEdit, startPublish, type SiteView } from "@/lib/builder/jobs";
+import { cancelJob, loadView, pollProject, retryJob, startBuild, startEdit, startPublish, startRestore, type SiteView } from "@/lib/builder/jobs";
 import { addDomain, domainStatus, type DomainStatus } from "@/lib/builder/vercel";
 import { anthropicWhoAmI, ensureAgent } from "@/lib/builder/agent";
 import { githubWhoAmI } from "@/lib/builder/github";
@@ -110,7 +110,7 @@ export async function requestEditAction(projectId: string, siteId: string, reque
  * rebuilt: every version keeps its own preview on Vercel. Publishing then
  * puts that version live.
  */
-export async function useVersionAction(projectId: string, siteId: string, jobId: string): Promise<{ ok: true; sites: SiteView[] } | { ok: false; error: string }> {
+export async function goBackToVersionAction(projectId: string, siteId: string, jobId: string): Promise<{ ok: true; sites: SiteView[] } | { ok: false; error: string }> {
   const s = await ceoSession();
   if (!s) return { ok: false, error: CEO_ONLY };
   const db = createAdminClient() as Db;
@@ -122,6 +122,18 @@ export async function useVersionAction(projectId: string, siteId: string, jobId:
   if (running?.length) return { ok: false, error: "Wait for the current change to finish first." };
   await db.from("build_sites").update({ branch: job.branch, preview_url: preview }).eq("id", siteId);
   return { ok: true, sites: await loadView(projectId) };
+}
+
+export async function restoreAction(projectId: string, siteId: string, publishJobId: string): Promise<{ ok: true; sites: SiteView[] } | { ok: false; error: string }> {
+  const s = await ceoSession();
+  if (!s) return { ok: false, error: CEO_ONLY };
+  try {
+    const res = await startRestore(projectId, siteId, publishJobId, s.userId);
+    if (!res.ok) return res;
+    return { ok: true, sites: await loadView(projectId) };
+  } catch (e) {
+    return { ok: false, error: plain(e) };
+  }
 }
 
 function cleanDomain(input: string): string | null {

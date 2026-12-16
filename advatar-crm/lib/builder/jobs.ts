@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ApiError, builderEnv, missingFor } from "@/lib/builder/config";
-import { createRepo, branchSha, mergeToMain, migrationFiles, fileText } from "@/lib/builder/github";
+import { createRepo, branchSha, mergeToMain, migrationFiles, fileText, restoreTree } from "@/lib/builder/github";
 import { createProject, setEnv, openPreviews, deployments, buildLog, deploymentAliases } from "@/lib/builder/vercel";
 import { createDatabase, databaseStatus, databaseEnv, runSql } from "@/lib/builder/supabase-mgmt";
 import { seal, open, randomPassword } from "@/lib/builder/crypto";
@@ -339,6 +339,13 @@ async function stepPreview(ctx: Ctx): Promise<Result> {
 
 async function stepMerge(ctx: Ctx): Promise<Result> {
   if (ctx.job.detail.mergeSha) return { next: true };
+  const restoreFrom = ctx.job.detail.restoreFrom as string | undefined;
+  if (restoreFrom) {
+    const sha = await restoreTree(ctx.site.repo_full_name as string, restoreFrom, `Restore an earlier version from the Advatar CRM`);
+    await updateJob(ctx, { detail: { ...ctx.job.detail, mergeSha: sha } });
+    await updateSite(ctx, { branch: "main", preview_url: (ctx.job.detail.previewUrl as string) ?? ctx.site.preview_url });
+    return { next: true, note: "Earlier version put back as the live code." };
+  }
   try {
     const sha = await mergeToMain(ctx.site.repo_full_name as string, ctx.job.branch as string, `Publish ${ctx.job.branch} from the Advatar CRM`);
     await updateJob(ctx, { detail: { ...ctx.job.detail, mergeSha: sha } });
@@ -601,6 +608,36 @@ export async function startPublish(projectId: string, userId: string, siteId?: s
   return { ok: true };
 }
 
+/** Puts an earlier published version live again (as a new version on top). */
+export async function startRestore(projectId: string, siteId: string, publishJobId: string, userId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const db = createAdminClient() as Db;
+  const { data: from } = await db.from("build_jobs").select("id, site_id, project_id, kind, status, detail").eq("id", publishJobId).maybeSingle();
+  if (!from || from.project_id !== projectId || from.site_id !== siteId || from.kind !== "publish" || from.status !== "done" || !from.detail?.mergeSha) {
+    return { ok: false, error: "That version wasn't found." };
+  }
+  const { data: running } = await db.from("build_jobs").select("id").eq("site_id", siteId).eq("status", "running").limit(1);
+  if (running?.length) return { ok: false, error: "Wait for the current change to finish first." };
+  const { data: job } = await db
+    .from("build_jobs")
+    .insert({
+      project_id: projectId,
+      site_id: siteId,
+      kind: "publish",
+      step: "merge",
+      branch: "main",
+      request: "Restore an earlier version",
+      message: STEP_LABEL.merge,
+      created_by: userId,
+      detail: { restoreFrom: from.detail.mergeSha, previewUrl: from.detail.previewUrl ?? null, restoredJob: from.id },
+    })
+    .select("id")
+    .single();
+  if (!job) return { ok: false, error: "Couldn’t start it." };
+  await log(db, job.id, "step", "Putting an earlier version back live.");
+  await advanceJob(job.id);
+  return { ok: true };
+}
+
 export async function startEdit(projectId: string, siteId: string, request: string, userId: string): Promise<{ ok: true; jobId: string } | { ok: false; error: string }> {
   const db = createAdminClient() as Db;
   const { data: site } = await db.from("build_sites").select(SITE_COLUMNS).eq("id", siteId).eq("project_id", projectId).maybeSingle();
@@ -682,6 +719,8 @@ export interface SiteView {
   domainVerified: boolean;
   /** The preview isn't live yet. */
   unpublished: boolean;
+  /** The branch that's live now (null before the first publish). */
+  liveBranch: string | null;
   job: {
     id: string;
     kind: JobKind;
@@ -695,7 +734,20 @@ export interface SiteView {
     finishedAt: string | null;
     events: { id: number; at: string; kind: string; message: string }[];
   } | null;
-  history: { id: string; kind: JobKind; status: string; request: string | null; branch: string | null; previewUrl: string | null; finishedAt: string | null; startedAt: string; costUsd: number; summary: string | null }[];
+  history: {
+    id: string;
+    kind: JobKind;
+    status: string;
+    request: string | null;
+    branch: string | null;
+    previewUrl: string | null;
+    finishedAt: string | null;
+    startedAt: string;
+    costUsd: number;
+    summary: string | null;
+    /** A publish that can be put back live. */
+    restorable: boolean;
+  }[];
 }
 
 export async function loadView(projectId: string): Promise<SiteView[]> {
@@ -727,6 +779,7 @@ export async function loadView(projectId: string): Promise<SiteView[]> {
       customDomain: s.custom_domain,
       domainVerified: s.domain_verified,
       unpublished: !!s.preview_url && (!lastPublish || lastPublish.branch !== s.branch),
+      liveBranch: lastPublish?.branch ?? null,
       job: latest
         ? {
             id: latest.id,
@@ -756,6 +809,7 @@ export async function loadView(projectId: string): Promise<SiteView[]> {
           startedAt: j.started_at,
           costUsd: j.cost_usd,
           summary: (j.detail.lastNote as string) ?? null,
+          restorable: j.kind === "publish" && !!j.detail.mergeSha && j.id !== lastPublish?.id,
         })),
     });
   }
