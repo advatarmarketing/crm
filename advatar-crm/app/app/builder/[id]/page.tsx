@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { BriefEditor } from "@/components/builder/BriefEditor";
 import { builderAiOn } from "@/lib/builder/questions-server";
 import { ceoSession, PROJECT_COLUMNS, TEMPLATE_COLUMNS, toProject, toTemplate } from "@/lib/builder/server";
+import { loadView, type SiteView } from "@/lib/builder/jobs";
+import { missingFor } from "@/lib/builder/config";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,10 @@ export default async function BuildPage({ params }: { params: { id: string } }) 
     project.client_id ? db.from("clients").select("id, name").eq("id", project.client_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const templates = new Map(((tRows ?? []) as Record<string, unknown>[]).map((r) => [String(r.id), toTemplate(r)]));
+  // Before 0076 there's nothing to load: the page still works as the brief.
+  const sites: SiteView[] = await loadView(project.id).catch(() => []);
+  const { data: dbRows } = ids.length ? await db.from("build_templates").select("id, needs_database").in("id", ids) : { data: [] };
+  const needsDb = project.kind !== "website" || ((dbRows ?? []) as { needs_database?: boolean }[]).some((t) => t.needs_database);
 
   return (
     <main className="page">
@@ -37,6 +43,8 @@ export default async function BuildPage({ params }: { params: { id: string } }) 
         crmTemplate={project.crm_template_id ? templates.get(project.crm_template_id) ?? null : null}
         client={client ? { id: client.id, name: client.name } : null}
         aiOn={builderAiOn()}
+        sites={sites}
+        connectMissing={missingFor(needsDb)}
       />
     </main>
   );
