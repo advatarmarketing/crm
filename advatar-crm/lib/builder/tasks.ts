@@ -17,6 +17,15 @@ export const DB_ENV_NAMES = [
 
 const MOUNT = "/workspace/site";
 
+/** How a site or CRM sends its leads to the Advatar CRM. */
+export const CONNECTOR_SPEC = `## The Advatar connector (sending leads to the Advatar CRM)
+The hosting has two settings: ADVATAR_INGEST_URL and ADVATAR_CLIENT_KEY. Use them only in server-side code (an API route, server action or serverless function), never in the browser, because the key is secret. If they aren't set, skip sending without breaking anything.
+- New lead: POST {ADVATAR_INGEST_URL}/leads with headers "Authorization: Bearer {ADVATAR_CLIENT_KEY}" and "Content-Type: application/json", body:
+  {"external_id": "<your own unique id for the lead>", "name": "...", "email": "...", "phone": "...", "source": "<e.g. Website form, Meta ads>", "utm_source": "...", "utm_medium": "...", "utm_campaign": "...", "page": "<page path>", "message": "...", "created_at": "<ISO time>"}
+  Only external_id is required. Pass on the utm_* values from the visitor's landing URL (keep them from the first page they landed on).
+- Status change or sale: POST {ADVATAR_INGEST_URL}/leads/{external_id}/events with the same headers, body {"type": "status", "status": "contacted|booked|won|lost"} or {"type": "sale", "value": 250, "currency": "GBP"}.
+- Put this in one small module (e.g. lib/advatar.ts) with sendLead() and sendLeadEvent(). Never make the visitor wait for it or show them an error from it; retry a failed send a few times in the background.`;
+
 export interface BuildTaskInput {
   role: "site" | "crm";
   templateName: string;
@@ -72,6 +81,8 @@ export function buildTask(t: BuildTaskInput): string {
     lines.push(t.retryNote.trim().slice(0, 6000));
   }
   lines.push("");
+  lines.push(CONNECTOR_SPEC);
+  lines.push("");
   lines.push("## Build instruction");
   lines.push(t.instruction.trim());
   return lines.join("\n");
@@ -120,6 +131,8 @@ export function editTask(t: EditTaskInput): string {
     lines.push(t.retryNote.trim().slice(0, 6000));
   }
   lines.push("");
+  lines.push(CONNECTOR_SPEC);
+  lines.push("");
   lines.push("## The original brief (for context)");
   lines.push(t.brief.trim().slice(0, 12000));
   return lines.join("\n");
@@ -147,8 +160,9 @@ export function buildRubric(t: { role: "site" | "crm"; branch: string; needsData
     "No passwords, keys or tokens appear anywhere in the code.",
     "The template's licence file is still there.",
   ];
-  if (t.role === "site") rows.push("Every enquiry form works, shows a clear thank-you and calls one clearly named function that sends the lead to the Advatar connector.");
+  if (t.role === "site") rows.push("Every enquiry form works, shows a clear thank-you, and sends the lead to the Advatar connector from server-side code, as the connector section describes.");
   if (t.role === "crm") rows.push("Logins and roles match the brief, and each role sees only what the brief allows.");
+  if (t.role === "crm") rows.push("Every new lead, status change and sale is sent to the Advatar connector from server-side code, as the connector section describes.");
   if (t.needsDatabase) rows.push("Every database change is in supabase/migrations as plain .sql files, in order.");
   return `# Checklist for this build\n${rows.map((r) => `- ${r}`).join("\n")}\n`;
 }

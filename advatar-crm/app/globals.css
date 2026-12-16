@@ -6435,3 +6435,27 @@ textarea.vsl-input {
 .bp-history li p { margin: 0; font-size: 12.5px; color: var(--text-2); line-height: 1.5; }
 .bp-h-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .bp-h-actions a { font-size: 12.5px; color: var(--accent); font-weight: 600; text-decoration: none; }
+.bp-leads { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.bp-leads > b { font-size: 13.5px; }
+.bp-leads p { margin: 0; font-size: 13px; color: var(--text-2); }
+.bp-leads a { color: var(--accent); font-weight: 600; text-decoration: none; }
+
+/* 0077: a client's Leads tab */
+.cl { display: flex; flex-direction: column; gap: 20px; }
+.cl-intro { margin: 0; font-size: 13px; color: var(--text-2); max-width: 64ch; line-height: 1.5; }
+.cl-sources h3 { margin: 0 0 10px; font-size: 14px; }
+.cl-sources ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-width: 560px; }
+.cl-sources li { display: grid; grid-template-columns: 120px 1fr 32px; gap: 10px; align-items: center; font-size: 13px; }
+.cl-src { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.cl-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.cl-sources li b { text-align: right; font-variant-numeric: tabular-nums; }
+.cl-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.cl-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cl-table th { text-align: left; font-size: 11.5px; color: var(--text-3); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.cl-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.cl-table tr:last-child td { border-bottom: 0; }
+.cl-msg { display: block; font-size: 12px; color: var(--text-3); margin-top: 2px; max-width: 280px; }
+.cl-contact a { display: block; color: var(--accent); text-decoration: none; white-space: nowrap; }
+.cl-adv { margin-left: 6px; }
+@media (max-width: 600px) { .cl-sources li { grid-template-columns: 90px 1fr 28px; } }
