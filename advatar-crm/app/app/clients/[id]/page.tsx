@@ -16,6 +16,8 @@ import { siteUrl } from "@/lib/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadClientService } from "@/lib/proposals/service";
 import { ServiceBreakdown } from "@/components/proposals/ServiceBreakdown";
+import { ServiceSetup, type SetupOption } from "@/components/service/ServiceSetup";
+import { loadService, serviceOptions, suggestFor } from "@/lib/client-service";
 import { credentialsKeyProblem, currentKeyId, suggestKey } from "@/lib/credentials";
 import type { CredentialSummary } from "./credential-actions";
 import { packageFromRow, type ClientPackage, type PackagePreset } from "@/lib/packages";
@@ -365,12 +367,61 @@ export default async function ClientDetailPage({
     const web = await loadWebsite(supabase, leadsClientId, { range: searchParams?.wr, site: searchParams?.ws }).catch(() => null);
     if (web) websitePanel = <WebsitePanel data={web} basePath={`/app/clients/${leadsClientId}?tab=website`} trackerTag={trackerTag(siteUrl(), web.site.publicId)} />;
   }
-  const servicePanel = service ? (
-    <section style={{ marginBottom: 28 }}>
-      <h2 className="vm-title" style={{ marginBottom: 12 }}>What they signed up for</h2>
-      <ServiceBreakdown service={service} audience="team" />
-    </section>
-  ) : null;
+  // 0080: what the client sees under "Your service" (no prices), and
+  // every way to set it up, for the people who manage the client.
+  const me = client as unknown as { id: string; name: string };
+  const clientView = await loadService(me.id);
+  let proposalOpts: SetupOption[] = [];
+  let templateOpts: SetupOption[] = [];
+  if (canAssign) {
+    const opts = await serviceOptions(supabase).catch(() => ({ proposals: [], templates: [] }));
+    const likely = new Set(suggestFor(me, opts.proposals).map((o) => o.id));
+    const status = (s: string) => (s === "paid" ? "Paid" : s === "draft" ? "Draft" : s.startsWith("awaiting") ? "Accepted" : "Sent");
+    const day = (d: string) => (d ? new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
+    proposalOpts = opts.proposals
+      .filter((o) => o.packages.length)
+      .map((o) => ({
+        id: o.id,
+        title: o.business,
+        sub: [`v${o.version}`, status(o.status), day(o.date), o.packages.map((x) => x.name).join(" / ")].filter(Boolean).join(" · "),
+        packages: o.packages,
+        chosen: o.chosen,
+        suggested: likely.has(o.id),
+      }));
+    templateOpts = opts.templates.filter((t) => t.packages.length).map((t) => ({ id: t.id, title: t.name, sub: t.packages.map((x) => x.name).join(" / "), packages: t.packages, chosen: null }));
+  }
+  const sourceLabel =
+    clientView.origin === "paid"
+      ? "Made automatically from the proposal they paid."
+      : clientView.saved?.source === "proposal"
+        ? "Set up from a proposal."
+        : clientView.saved?.source === "template"
+          ? "Set up from a template."
+          : clientView.saved
+            ? "Typed in by the team."
+            : "";
+  const servicePanel = (
+    <>
+      <ServiceSetup
+        clientId={me.id}
+        clientName={me.name}
+        available={clientView.available}
+        canEdit={canAssign}
+        deliverables={clientView.deliverables}
+        origin={clientView.origin}
+        shown={clientView.shown}
+        sourceLabel={sourceLabel}
+        proposals={proposalOpts}
+        templates={templateOpts}
+      />
+      {service && (
+        <section style={{ marginBottom: 28 }}>
+          <h2 className="vm-title" style={{ marginBottom: 12 }}>What they signed up for (team only, with prices)</h2>
+          <ServiceBreakdown service={service} audience="team" />
+        </section>
+      )}
+    </>
+  );
 
   const socialPanel =
     showsPerformance && client ? (

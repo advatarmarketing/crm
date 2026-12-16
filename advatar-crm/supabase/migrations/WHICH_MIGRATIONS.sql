@@ -232,6 +232,10 @@ from (
     (
       '0079', 'Website visitor numbers (client page → Website), CRM stages and batch leads',
       case when to_regclass('public.site_daily') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0080', '"Your service" for every client: what we deliver, no prices (client page → Package)',
+      case when to_regclass('public.client_service') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

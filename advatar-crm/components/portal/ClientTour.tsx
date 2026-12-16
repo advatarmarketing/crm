@@ -80,9 +80,9 @@ const ALL_STEPS: Step[] = [
   },
   {
     path: "/app/portal/service",
-    selector: ".svc, main",
+    selector: ".ys, main",
     title: "Your service",
-    body: "Everything we provide you, what’s in your package and the agreement you signed, in one place.",
+    body: "Everything we do for you, area by area: what’s in your package and how much of each, in one place.",
   },
   {
     path: "/app/portal/account",
