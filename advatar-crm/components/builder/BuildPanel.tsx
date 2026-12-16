@@ -7,7 +7,10 @@ import {
   checkDomainAction,
   pollBuildAction,
   publishAction,
+  requestEditAction,
+  restoreAction,
   retryAction,
+  goBackToVersionAction,
   startBuildAction,
   stopAction,
 } from "@/app/app/builder/build-actions";
@@ -27,6 +30,8 @@ const STEP_TEXT: Record<string, string> = {
 };
 
 const ROLE: Record<string, string> = { site: "Website", crm: "CRM" };
+
+type Run = (fn: () => Promise<{ ok: true; sites: SiteView[] } | { ok: false; error: string }>, next?: BuildStatus, onOk?: () => void) => void;
 
 function since(iso: string) {
   const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -83,7 +88,7 @@ export function BuildPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, projectId]);
 
-  function run(fn: () => Promise<{ ok: true; sites: SiteView[] } | { ok: false; error: string }>, nextStatus?: BuildStatus) {
+  function run(fn: () => Promise<{ ok: true; sites: SiteView[] } | { ok: false; error: string }>, nextStatus?: BuildStatus, onOk?: () => void) {
     setError(null);
     start(async () => {
       const res = await fn();
@@ -93,6 +98,7 @@ export function BuildPanel({
       }
       setSites(res.sites);
       if (nextStatus) onStatus(nextStatus);
+      onOk?.();
     });
   }
 
@@ -143,10 +149,13 @@ function SiteBlock({
   projectId: string;
   many: boolean;
   pending: boolean;
-  run: (fn: () => Promise<{ ok: true; sites: SiteView[] } | { ok: false; error: string }>, next?: BuildStatus) => void;
+  run: Run;
 }) {
   const job = site.job;
   const [showLog, setShowLog] = useState(false);
+  const versions = site.history.filter((h) => h.kind !== "publish" && h.previewUrl);
+  const currentIdx = versions.findIndex((h) => h.branch === site.branch);
+  const previous = currentIdx >= 0 ? versions[currentIdx + 1] ?? null : null;
   if (!job && !site.previewUrl) return null;
 
   return (
@@ -204,6 +213,11 @@ function SiteBlock({
           label={site.unpublished ? "Preview (not live yet)" : "Preview (same as live)"}
           footer={
             <div className="bd-build-row">
+              {site.unpublished && job?.status !== "running" && previous && (
+                <button type="button" className="btn" onClick={() => run(() => goBackToVersionAction(projectId, site.id, previous.id))} disabled={pending}>
+                  Undo this change
+                </button>
+              )}
               {site.unpublished && job?.status !== "running" && (
                 <button type="button" className="btn btn-primary" onClick={() => window.confirm("Put this version live?") && run(() => publishAction(projectId, site.id), "building")} disabled={pending}>
                   {site.liveUrl ? "Publish this version" : "Publish (put it live)"}
@@ -219,6 +233,8 @@ function SiteBlock({
         />
       )}
 
+      {(site.previewUrl || site.liveUrl) && job?.status !== "running" && <ChangeBox site={site} projectId={projectId} pending={pending} run={run} />}
+
       {site.liveUrl && (
         <div className="bp-live">
           <span className="pill pill-ok">Live</span>
@@ -229,7 +245,98 @@ function SiteBlock({
       )}
 
       {site.liveUrl && <DomainBox site={site} projectId={projectId} />}
+
+      <Versions site={site} projectId={projectId} pending={pending} run={run} />
     </div>
+  );
+}
+
+const EXAMPLES: Record<string, string[]> = {
+  site: ["Make the main button green", "Add a WhatsApp button to every page", "Change the opening hours to 9am–6pm, Monday to Saturday"],
+  crm: ["Add a 'How they found us' field to each lead", "Email me when a new lead comes in", "Rename the stage 'Won' to 'Booked'"],
+};
+
+/** Ask for a change in plain words; the AI makes it and a new preview. */
+function ChangeBox({ site, projectId, pending, run }: { site: SiteView; projectId: string; pending: boolean; run: Run }) {
+  const [text, setText] = useState("");
+  const id = `bp-ask-${site.id}`;
+  return (
+    <div className="bp-ask">
+      <label className="bd-label" htmlFor={id}>
+        Ask for a change{site.role === "crm" ? " to the CRM" : ""}
+      </label>
+      <textarea id={id} rows={3} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Say what you'd like, as you'd tell a designer. One change at a time works best." />
+      <div className="bd-chips">
+        {EXAMPLES[site.role].map((e) => (
+          <button key={e} type="button" className="bd-chip" onClick={() => setText(e)}>
+            {e}
+          </button>
+        ))}
+      </div>
+      <div className="bd-build-row">
+        <button type="button" className="btn btn-primary" disabled={pending || text.trim().length < 3} onClick={() => run(() => requestEditAction(projectId, site.id, text), "building", () => setText(""))}>
+          Ask for this change
+        </button>
+      </div>
+      <p className="bd-hint">The AI makes the change and a new preview, usually in a few minutes. Nothing goes live until you publish, and you can undo it. Database changes can't be undone.</p>
+    </div>
+  );
+}
+
+function when(iso: string | null) {
+  if (!iso) return "";
+  return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+/** Every version: go back to an unpublished one, or put an older live one back. */
+function Versions({ site, projectId, pending, run }: { site: SiteView; projectId: string; pending: boolean; run: Run }) {
+  if (!site.history.length) return null;
+  return (
+    <details className="bp-history">
+      <summary>Changes and versions · {site.history.length}</summary>
+      <ol>
+        {site.history.map((h) => {
+          const version = h.kind !== "publish";
+          const current = version && h.branch === site.branch;
+          const live = version && !!site.liveUrl && h.branch === site.liveBranch;
+          const title = h.kind === "build" ? "First build" : h.kind === "edit" ? `“${h.request ?? "Change"}”` : h.request ? "Earlier version put back live" : "Published";
+          return (
+            <li key={h.id} data-kind={h.kind}>
+              <div className="bp-h-top">
+                <b>{title}</b>
+                <time>{when(h.finishedAt ?? h.startedAt)}</time>
+              </div>
+              {version && h.summary && <p>{h.summary}</p>}
+              <div className="bp-h-actions">
+                {current && <span className="pill pill-info">Current preview</span>}
+                {live && <span className="pill pill-ok">Live</span>}
+                {version && !current && h.previewUrl && (
+                  <button type="button" className="btn" onClick={() => run(() => goBackToVersionAction(projectId, site.id, h.id))} disabled={pending}>
+                    Go back to this version
+                  </button>
+                )}
+                {version && h.previewUrl && (
+                  <a href={h.previewUrl} target="_blank" rel="noreferrer">
+                    See it ↗
+                  </a>
+                )}
+                {h.restorable && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => window.confirm("Put this version back live? Database changes made since then aren't undone.") && run(() => restoreAction(projectId, site.id, h.id), "building")}
+                    disabled={pending}
+                  >
+                    Put this version back live
+                  </button>
+                )}
+                {h.costUsd > 0 && <span className="bd-hint">AI cost ${h.costUsd.toFixed(2)}</span>}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </details>
   );
 }
 

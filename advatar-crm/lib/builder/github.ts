@@ -62,6 +62,24 @@ export async function mergeToMain(repo: string, branch: string, message: string)
   return data.sha;
 }
 
+/**
+ * Puts an earlier version back as the live code without rewriting
+ * history: a new commit on top of main whose files are exactly that
+ * version's. Every version stays in the history.
+ */
+export async function restoreTree(repo: string, versionSha: string, message: string): Promise<string> {
+  const { call } = gh();
+  const { data: old } = await call<{ tree: { sha: string } }>(`/repos/${repo}/git/commits/${versionSha}`);
+  const main = await branchSha(repo, "main");
+  if (!main) throw new ApiError("GitHub", 404, "The main branch is missing.");
+  const { data: commit } = await call<{ sha: string }>(`/repos/${repo}/git/commits`, {
+    method: "POST",
+    body: { message: message.slice(0, 200), tree: old.tree.sha, parents: [main] },
+  });
+  await call(`/repos/${repo}/git/refs/heads/main`, { method: "PATCH", body: { sha: commit.sha, force: false } });
+  return commit.sha;
+}
+
 /** The .sql files in supabase/migrations at a branch or commit, by name. */
 export async function migrationFiles(repo: string, ref: string): Promise<{ name: string; path: string }[]> {
   const { call } = gh();
