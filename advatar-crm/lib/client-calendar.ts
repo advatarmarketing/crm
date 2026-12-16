@@ -44,14 +44,22 @@ export function videoDay(v: Pick<ContentVideo, "publish_on" | "posted_at">): str
 export function clientVideoMarkers(
   videos: ContentVideo[],
   uploads: Map<string, LinkedUpload>,
-  opts: { events?: ScheduleEntry[]; categories?: EventCategory[]; videoHref?: (v: ContentVideo) => string | null } = {}
+  opts: {
+    events?: ScheduleEntry[];
+    categories?: EventCategory[];
+    videoHref?: (v: ContentVideo) => string | null;
+    /** 0081: what the team has taken off this client's calendar ('shoot:DAY', 'video:ID'). */
+    hidden?: Set<string>;
+  } = {}
 ): CalendarMarker[] {
+  const hidden = opts.hidden ?? new Set<string>();
   const markers: CalendarMarker[] = [];
   // Planned, or posted (a posted video sits on the day it went out, even
   // with no planned date).
   const dated = videos.filter((v) => v.publish_on || v.posted_at);
 
   for (const v of dated) {
+    if (v.posted_at && hidden.has(`video:${v.id}`)) continue;
     const stage = videoStage(v, v.submission_id ? uploads.get(v.submission_id) : null);
     // Once it has gone out, the day it actually went out: a video
     // posted on another day than planned shows on the day it was posted.
@@ -62,6 +70,7 @@ export function clientVideoMarkers(
       title: `${v.posted_at ? "Posted" : "Posting"}: ${videoLabel(v)}`,
       detail: [v.title && v.pillar ? v.pillar : null, STAGE_LABEL[stage].client].filter(Boolean).join(" · "),
       href: opts.videoHref ? opts.videoHref(v) : null,
+      ref: { type: "video", id: v.id, posted: Boolean(v.posted_at) },
     });
   }
 
@@ -76,7 +85,7 @@ export function clientVideoMarkers(
     const stage = videoStage(v, v.submission_id ? uploads.get(v.submission_id) : null);
     if (stage !== "planned") continue;
     const day = stepDue(v.publish_on!, "film");
-    if (booked.has(day)) continue;
+    if (booked.has(day) || hidden.has(`shoot:${day}`)) continue;
     byDay.set(day, [...(byDay.get(day) ?? []), v]);
   }
   for (const [day, list] of byDay) {
@@ -87,7 +96,20 @@ export function clientVideoMarkers(
       title: list.length === 1 ? "Shoot day" : `Shoot day · ${list.length} videos`,
       detail: list.map((v) => videoLabel(v)).join(", "),
       href: null,
+      ref: { type: "shoot", day },
     });
   }
   return markers;
+}
+
+/** 0081: what's been taken off a client's calendar. Nothing before 0081 runs. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function loadHidden(supabase: any, clientId: string): Promise<Set<string>> {
+  try {
+    const { data, error } = await supabase.from("client_calendar_hidden").select("item").eq("client_id", clientId);
+    if (error) return new Set();
+    return new Set(((data ?? []) as { item: string }[]).map((r) => r.item));
+  } catch {
+    return new Set();
+  }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { EventCategory, ScheduleEntry } from "./SchedulePanel";
 
@@ -22,6 +22,33 @@ export interface CalendarMarker {
   movable?: boolean;
   /** Something is wrong with it (late, overdue). */
   alert?: boolean;
+  /** What it stands for, so it can be moved or taken off a client's calendar. */
+  ref?: { type: "video"; id: string; posted: boolean } | { type: "shoot"; day: string };
+}
+
+/** One thing you can do to an item from the day's list. */
+export interface MarkerAction {
+  label: string;
+  /** "move" asks for a day first. */
+  kind: "remove" | "move";
+  confirm?: string;
+  testId: string;
+  run: (day?: string) => Promise<string | null>;
+}
+
+/**
+ * Lets the calendar change things: any day opens with "+ Add to this
+ * day", and every item in the day's list gets its buttons. Each call
+ * returns an error message, or null once it has saved.
+ */
+export interface CalendarEditor {
+  categories: EventCategory[];
+  addEntry: (day: string, input: { title: string; time: string; categoryId: string | null; location: string }) => Promise<string | null>;
+  removeEntry: (e: ScheduleEntry) => Promise<string | null>;
+  moveEntry: (e: ScheduleEntry, day: string) => Promise<string | null>;
+  markerActions: (m: CalendarMarker) => MarkerAction[];
+  /** Under the day's list, e.g. a way to put removed items back. */
+  footer?: ReactNode;
 }
 
 const MARKER_COLOUR: Record<CalendarMarker["kind"], string> = {
@@ -67,6 +94,7 @@ export function MonthCalendar({
   markers = NO_MARKERS,
   videoToggle = false,
   onMoveMarker,
+  editor,
 }: {
   events: ScheduleEntry[];
   categories: EventCategory[];
@@ -79,6 +107,8 @@ export function MonthCalendar({
   videoToggle?: boolean;
   /** Returns an error message, or null once the move has saved. */
   onMoveMarker?: (id: string, date: string) => Promise<string | null>;
+  /** Add and remove from the calendar itself. */
+  editor?: CalendarEditor;
 }) {
   const today = startOfDay(new Date());
   const opening = initialMonth ? new Date(initialMonth) : today;
@@ -261,7 +291,7 @@ export function MonthCalendar({
           const dayMarkers = markersByDay.get(key) ?? [];
           const total = dayEvents.length + dayMarkers.length;
           const isToday = cell.date.getTime() === today.getTime();
-          const open = () => setSelected(total > 0 ? (selected === key ? null : key) : null);
+          const open = () => setSelected(total > 0 || editor ? (selected === key ? null : key) : null);
 
           return (
             // A div, not a button: a draggable video inside a <button>
@@ -300,7 +330,7 @@ export function MonthCalendar({
                 background: cell.inMonth ? "var(--surface)" : "var(--surface-2)",
                 opacity: cell.inMonth ? 1 : 0.45,
                 transition: "border-color 0.15s ease, box-shadow 0.15s ease",
-                cursor: total > 0 ? "pointer" : "default",
+                cursor: total > 0 || editor ? "pointer" : "default",
                 display: "flex",
                 flexDirection: "column",
                 gap: 3,
@@ -397,8 +427,9 @@ export function MonthCalendar({
       {/* Tapping a day opens its full list — three entries fit in a
           cell on a laptop, fewer on a phone, and a shoot day can
           easily have more. */}
-      {selected && selectedEvents.length + selectedMarkers.length > 0 && (
+      {selected && (selectedEvents.length + selectedMarkers.length > 0 || editor) && (
         <div
+          data-testid="cal-day"
           style={{
             marginTop: 24,
             padding: "20px 22px",
@@ -446,6 +477,7 @@ export function MonthCalendar({
                       {m.detail}
                     </span>
                   )}
+                  {editor && <ItemActions day={selected} actions={editor.markerActions(m)} />}
                 </span>
               </li>
             ))}
@@ -472,11 +504,160 @@ export function MonthCalendar({
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
+                  {editor && (
+                    <ItemActions
+                      day={selected}
+                      actions={[
+                        { label: "Move to another day", kind: "move", testId: "cal-move", run: (d) => editor.moveEntry(e, d!) },
+                        { label: "Remove", kind: "remove", testId: "cal-remove", confirm: `Remove "${e.title}" from the calendar?`, run: () => editor.removeEntry(e) },
+                      ]}
+                    />
+                  )}
                 </span>
               </li>
             ))}
           </ul>
+          {editor && selectedEvents.length + selectedMarkers.length === 0 && (
+            <p style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text-3)", margin: "0 0 4px" }}>Nothing on this day yet.</p>
+          )}
+          {editor && <AddToDay key={selected} day={selected} editor={editor} />}
+          {editor?.footer}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** The buttons under one item in the day's list. */
+function ItemActions({ day, actions }: { day: string; actions: MarkerAction[] }) {
+  const [moving, setMoving] = useState<MarkerAction | null>(null);
+  const [to, setTo] = useState(day);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!actions.length) return null;
+
+  async function go(a: MarkerAction, d?: string) {
+    if (a.confirm && !window.confirm(a.confirm)) return;
+    setBusy(true);
+    setError(null);
+    const err = await a.run(d);
+    setBusy(false);
+    if (err) setError(err);
+    else setMoving(null);
+  }
+
+  return (
+    <span className="cal-actions">
+      {moving ? (
+        <span className="cal-move">
+          <input type="date" aria-label="New day" value={to} onChange={(e) => setTo(e.target.value)} data-testid="cal-move-day" />
+          <button type="button" className="btn btn-primary cal-btn" disabled={busy || !to || to === day} onClick={() => go(moving, to)} data-testid="cal-move-save">
+            {busy ? "Moving…" : "Move"}
+          </button>
+          <button type="button" className="btn cal-btn" onClick={() => setMoving(null)}>
+            Cancel
+          </button>
+        </span>
+      ) : (
+        actions.map((a) => (
+          <button
+            key={a.label}
+            type="button"
+            className={`btn cal-btn${a.kind === "remove" ? " cal-btn-remove" : ""}`}
+            disabled={busy}
+            data-testid={a.testId}
+            onClick={(ev) => {
+              ev.stopPropagation();
+              if (a.kind === "move") {
+                setTo(day);
+                setMoving(a);
+              } else go(a);
+            }}
+          >
+            {a.label}
+          </button>
+        ))
+      )}
+      {error && (
+        <span role="alert" className="cal-err">
+          {error}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** "+ Add to this day": a booking on the selected day. */
+function AddToDay({ day, editor }: { day: string; editor: CalendarEditor }) {
+  const [open, setOpen] = useState(false);
+  const [categoryId, setCategoryId] = useState(editor.categories[0]?.id ?? "");
+  const [title, setTitle] = useState("");
+  const [time, setTime] = useState("");
+  const [location, setLocation] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const catName = editor.categories.find((c) => c.id === categoryId)?.name ?? "";
+
+  if (!open) {
+    return (
+      <button type="button" className="btn btn-primary" style={{ marginTop: 14 }} onClick={() => setOpen(true)} data-testid="cal-add">
+        + Add to this day
+      </button>
+    );
+  }
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    const err = await editor.addEntry(day, { title: title.trim() || catName || "Booking", time, categoryId: categoryId || null, location });
+    setBusy(false);
+    if (err) setError(err);
+    else {
+      setOpen(false);
+      setTitle("");
+      setTime("");
+      setLocation("");
+    }
+  }
+
+  return (
+    <div className="cal-add" data-testid="cal-add-form">
+      <div className="cal-add-row">
+        <label>
+          <span>What kind</span>
+          <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} data-testid="cal-add-kind">
+            {editor.categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>Name</span>
+          <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder={catName || "e.g. Strategy call"} data-testid="cal-add-title" />
+        </label>
+        <label>
+          <span>Time (leave empty for all day)</span>
+          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} data-testid="cal-add-time" />
+        </label>
+        <label>
+          <span>Where or a short note (optional)</span>
+          <input value={location} maxLength={200} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. At their shop, or Zoom" />
+        </label>
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={save} data-testid="cal-add-save">
+          {busy ? "Adding…" : "Add"}
+        </button>
+        <button type="button" className="btn" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="cal-err" style={{ margin: 0 }}>
+          {error}
+        </p>
       )}
     </div>
   );

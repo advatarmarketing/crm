@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MonthCalendar, type CalendarMarker } from "@/components/MonthCalendar";
 import { loadVideos, todayKey, videoStage } from "@/lib/videos";
-import { clientCategories, clientEvents, clientVideoMarkers } from "@/lib/client-calendar";
+import { clientCategories, clientEvents, clientVideoMarkers, loadHidden } from "@/lib/client-calendar";
 import { loadClientAccount, paymentDates } from "@/lib/account";
 import { SchedulePanel, type ScheduleEntry, type EventCategory } from "@/components/SchedulePanel";
 import { StatTile } from "@/components/StatTile";
@@ -67,9 +67,13 @@ export default async function PortalCalendarPage() {
   // goes out that day" even before anything is filmed. RLS returns
   // only their own; before the migration this is simply empty.
   const { videos, uploads } = await loadVideos(supabase, { from: todayKey(from), to: todayKey(to), withPosted: true });
+  // 0081: anything the team took off their calendar.
+  const { data: own } = await supabase.from("profiles").select("client_id").eq("id", user.id).maybeSingle();
+  const hidden = await loadHidden(supabase, (own as { client_id?: string | null } | null)?.client_id ?? "");
   const markers: CalendarMarker[] = clientVideoMarkers(videos, uploads, {
     events: entries,
     categories: allCategories,
+    hidden,
     videoHref: (v) => {
       const stage = videoStage(v, v.submission_id ? uploads.get(v.submission_id) : null);
       return stage === "planned" || stage === "editing" ? null : `/app/portal/videos#video-${v.id}`;
