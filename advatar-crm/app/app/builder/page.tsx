@@ -44,12 +44,22 @@ export default async function BuilderPage({ searchParams }: { searchParams: { ta
   const conns = connections();
   const setupGaps = conns.filter((c) => !c.ready && !c.optional).length;
   const archived = projects.filter((p) => p.status === "archived");
+  // How each was made (0078): automatic, with Claude Code, or a linked site.
+  const { data: modeRows } = await db.from("build_projects").select("id, mode");
+  const modeOf = new Map<string, string>(((modeRows ?? []) as { id: string; mode: string }[]).map((r) => [r.id, r.mode]));
 
   const card = (p: BuildProject) => {
     const missing = missingRequired(p.kind, p.brief).length;
     const open = unanswered(p.questions).length;
+    const mode = modeOf.get(p.id) ?? "auto";
     const next =
-      p.status === "building"
+      mode === "linked" && p.status === "live"
+        ? p.live_url
+          ? p.live_url.replace(/^https?:\/\//, "")
+          : "Linked site"
+        : p.status === "building" && mode === "manual"
+          ? "Building with Claude Code"
+          : p.status === "building"
         ? "Building now"
         : p.status === "preview"
           ? "Preview ready to check and publish"
@@ -68,7 +78,10 @@ export default async function BuilderPage({ searchParams }: { searchParams: { ta
       <Link key={p.id} href={`/app/builder/${p.id}`} className="card card-link bd-proj">
         <div className="bd-proj-top">
           <span className={TONE[p.status]}>{STATUS_LABEL[p.status]}</span>
-          <span className="bd-proj-kind">{KIND_LABEL[p.kind]}</span>
+          <span className="bd-proj-kind">
+            {KIND_LABEL[p.kind]}
+            {mode === "linked" ? " · linked" : mode === "manual" ? " · Claude Code" : ""}
+          </span>
         </div>
         <h3>{p.name}</h3>
         <p className="bd-proj-meta">
@@ -91,14 +104,19 @@ export default async function BuilderPage({ searchParams }: { searchParams: { ta
       <div className="page-head">
         <h1 className="page-title page-title-accent">Builder</h1>
         {!missingTable && (
-          <Link href="/app/builder/new" className="btn btn-primary">
-            New build
-          </Link>
+          <div className="bd-head-actions">
+            <Link href="/app/builder/link" className="btn">
+              Link an existing site
+            </Link>
+            <Link href="/app/builder/new" className="btn btn-primary">
+              New build
+            </Link>
+          </div>
         )}
       </div>
       <p className="bd-intro">
-        Websites and CRMs for clients. Pick a template, fill in the brief, and the builder tells you what else it needs before
-        it builds. Only you can see this.
+        Websites and CRMs for clients. Pick a template, fill in the brief, and the builder tells you what else it needs. Then build it with Claude Code
+        (step by step, with a ready prompt) or automatically. Sites built elsewhere can be linked too. Only you can see this.
       </p>
 
       {missingTable ? (

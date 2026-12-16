@@ -158,6 +158,12 @@ export default async function PortalOverviewPage() {
     });
   }
 
+  // Their own website / CRM (0078): just a button to it. Before 0078 the
+  // function doesn't exist and nothing shows.
+  // (An error, e.g. before 0078, comes back as data: null; it doesn't throw.)
+  const { data: siteRows } = await (supabase as unknown as { rpc: (fn: string) => PromiseLike<{ data: unknown }> }).rpc("portal_sites");
+  const ownSites = (Array.isArray(siteRows) ? siteRows : []) as { id: string; role: "site" | "crm"; name: string; url: string }[];
+
   const who = firstNameOf(profile.full_name, client?.name ?? "there");
   const serverHour = new Date().getHours();
 
@@ -227,6 +233,22 @@ export default async function PortalOverviewPage() {
         {!schedule.available && <StatTile label="Documents" value={String(documentCount ?? 0)} tone="info" hint="in your Files" />}
         {!schedule.available && <StatTile label="Messages" value={String(messageCount)} tone="violet" hint="in your thread" />}
       </div>
+
+      {ownSites.length > 0 && (
+        <section className="section" aria-label="Your website">
+          <div className="card-grid">
+            {ownSites.map((site) => (
+              <a key={site.id} href={site.url} target="_blank" rel="noreferrer" className="card card-link card-pad-sm portal-site" data-testid="portal-site">
+                <span className="portal-site-text">
+                  <span className="portal-site-kind">{site.role === "crm" ? "Your CRM" : "Your website"}</span>
+                  <span className="portal-site-host">{site.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}</span>
+                </span>
+                <span className="btn portal-site-open">Open ↗</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       {goingOut.length > 0 && (
         <section className="section">

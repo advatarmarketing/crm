@@ -11,6 +11,7 @@ import {
   isFilled,
   missingRequired,
   sectionsFor,
+  slugify,
   unanswered,
   type Brief,
   type BriefField,
@@ -21,6 +22,7 @@ import { buildInstruction, type BuildTemplate } from "@/lib/builder/instruction"
 import type { BuildProject } from "@/lib/builder/server";
 import type { SiteView } from "@/lib/builder/jobs";
 import { BuildPanel } from "@/components/builder/BuildPanel";
+import type { ManualCtx } from "@/components/builder/ManualSite";
 
 type SaveState = "idle" | "waiting" | "saving" | "saved" | "error";
 
@@ -47,7 +49,12 @@ export function BriefEditor({
   aiOn,
   sites,
   connectMissing,
+  mode: startMode,
+  origin,
 }: {
+  mode: "auto" | "manual" | "linked";
+  /** The CRM's own address, for the Advatar connection in Claude Code prompts. */
+  origin: string | null;
   sites: SiteView[];
   connectMissing: string[];
   project: BuildProject;
@@ -72,6 +79,7 @@ export function BriefEditor({
   const [copied, setCopied] = useState(false);
   const [checks, setChecks] = useState(0);
   const [siteState, setSiteState] = useState<SiteView[]>(sites);
+  const [mode, setMode] = useState(startMode);
   const wasBuilt = useRef(sites.some((x) => x.job) || ["building", "preview", "live"].includes(project.status));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const firstRender = useRef(true);
@@ -96,6 +104,24 @@ export function BriefEditor({
         planSummary: summary,
       }),
     [name, kind, client, template, crmTemplate, brief, notes, questions, summary]
+  );
+
+  const manualCtx: ManualCtx = useMemo(
+    () => ({
+      name,
+      clientName: client?.name ?? null,
+      clientId: client?.id ?? null,
+      instruction,
+      summary,
+      origin,
+      templates: {
+        site: template && project.kind !== "crm" ? { name: template.name, repo: template.source_repo } : null,
+        crm: project.kind === "crm" && template ? { name: template.name, repo: template.source_repo } : crmTemplate ? { name: crmTemplate.name, repo: crmTemplate.source_repo } : null,
+      },
+      slug: slugify(client?.name || name.replace(/\b(website|web site|site|crm)\b/gi, " ").replace(/\+/g, " ")),
+      linked: false,
+    }),
+    [name, client, instruction, summary, origin, template, crmTemplate, project.kind]
   );
 
   // Save a moment after the last change.
@@ -194,7 +220,9 @@ export function BriefEditor({
     saveState === "saving" ? "Saving…" : saveState === "waiting" ? "Unsaved changes" : saveState === "saved" ? "Saved" : saveState === "error" ? "Not saved" : "All saved";
 
   const nextStep =
-    status === "building"
+    status === "building" && mode === "manual"
+      ? "Building with Claude Code: follow the steps at the top of the page."
+      : status === "building"
       ? "Building now. Progress is at the top of the page."
       : status === "preview"
         ? "Preview ready: check it, then publish."
@@ -222,7 +250,11 @@ export function BriefEditor({
       <h2>{builtOnce ? "The site" : "Build"}</h2>
       {!builtOnce && status !== "ready" && status !== "failed" && (
         <>
-          <p className="bd-help">Fill in the needed boxes{aiOn ? " and answer the builder's questions" : ""}, then you can build.</p>
+          <p className="bd-help">
+            {missing.length
+              ? `Fill in the needed boxes${aiOn ? " and answer the builder's questions" : ""}, then you can build.`
+              : `You can build it with Claude Code now.${aiOn ? " To build it automatically, answer the builder's questions first." : ""}`}
+          </p>
           {missing.length > 0 && (
             <ul className="bd-missing">
               {missing.slice(0, 8).map((m) => (
@@ -232,7 +264,19 @@ export function BriefEditor({
           )}
         </>
       )}
-      <BuildPanel projectId={project.id} clientId={client?.id ?? null} status={status} sites={siteState} setSites={setSiteState} missing={connectMissing} onStatus={setStatus} />
+      <BuildPanel
+        projectId={project.id}
+        clientId={client?.id ?? null}
+        status={status}
+        sites={siteState}
+        setSites={setSiteState}
+        missing={connectMissing}
+        onStatus={setStatus}
+        mode={mode}
+        onMode={setMode}
+        manual={manualCtx}
+        briefReady={missing.length === 0}
+      />
       <details className="bd-instruction">
         <summary>See the build instruction</summary>
         <button type="button" className="btn bd-copy" onClick={copy}>

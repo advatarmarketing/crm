@@ -12,6 +12,7 @@ import { connectSite } from "@/lib/builder/ingest";
 import { slugify } from "@/lib/builder/brief";
 import { toProject, toTemplate, PROJECT_COLUMNS, TEMPLATE_COLUMNS, type BuildProject } from "@/lib/builder/server";
 import type { BuildTemplate } from "@/lib/builder/instruction";
+import { loadExtras, NO_EXTRAS, type ManualExtras } from "@/lib/builder/manual-view";
 
 /**
  * The build runner. A build, publish or edit is a job made of steps; each
@@ -523,7 +524,7 @@ export async function recomputeProject(db: Db, projectId: string): Promise<void>
 // -----------------------------------------------------------------
 
 /** The parts a project is made of: one site, or a website and a CRM. */
-async function ensureSites(db: Db, project: BuildProject): Promise<SiteRow[]> {
+export async function ensureSites(db: Db, project: BuildProject): Promise<SiteRow[]> {
   const want: { role: "site" | "crm"; template: string | null }[] = [];
   if (project.kind === "crm") want.push({ role: "crm", template: project.template_id });
   else {
@@ -727,6 +728,8 @@ export interface SiteView {
   liveBranch: string | null;
   /** Leads sent to the Advatar CRM (0077). */
   leads: { available: boolean; connected: boolean; hint: string | null; notify: boolean; count: number };
+  /** Manual and linked sites (0078). */
+  manual: ManualExtras;
   job: {
     id: string;
     kind: JobKind;
@@ -773,6 +776,7 @@ export async function loadView(projectId: string): Promise<SiteView[]> {
       leadCount.set(s.id, count ?? 0);
     }
   }
+  const extras = await loadExtras(db, projectId);
   const out: SiteView[] = [];
   for (const s of (sites ?? []) as SiteRow[]) {
     const mine = jobList.filter((j) => j.site_id === s.id);
@@ -803,6 +807,7 @@ export async function loadView(projectId: string): Promise<SiteView[]> {
         notify: keyOf.get(s.id)?.notify_leads !== false,
         count: leadCount.get(s.id) ?? 0,
       },
+      manual: extras.get(s.id) ?? NO_EXTRAS,
       job: latest
         ? {
             id: latest.id,

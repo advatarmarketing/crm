@@ -833,9 +833,43 @@ You see each step tick off, what the AI is saying, the time so far and the AI co
 - Database changes (CRMs) happen when the change is made and can't be undone by Undo.
 - If a change goes wrong, the live site isn't affected; it says why, with **Try again**.
 
-**The build instruction** is still under "See the build instruction" with **Copy it**, if you'd rather paste it into Claude Code yourself.
+**The build instruction** is still under "See the build instruction" with **Copy it**. For a ready-to-paste Claude Code prompt with the connection built in, use **Build it with Claude Code** (below).
 
 **A built site can't be deleted** from the CRM (its code and hosting exist on GitHub and Vercel). Archive it instead.
+
+### Building it yourself with Claude Code (manual)
+Needs migration **0078**. No Setup is needed: it works with your own GitHub, Vercel and Supabase logins. Once the brief's needed boxes are filled, the Build section shows two ways: **Build it with Claude Code** (this) and **Build it automatically** (above). Press **Build it with Claude Code** and each part (the website, and the CRM if separate) gets a numbered checklist. Tick each step off as you go; the page remembers where you are.
+1. **Make its code store on GitHub:** the name to use (with Copy) and **Open GitHub**. Private, no README.
+2. **Start a new Claude Code chat with it:** **Open Claude Code**, pick the new repository.
+3. **Paste the build prompt:** **Copy the prompt** and paste it in. It has the whole brief, the template, and the Advatar connection (visitor tracker, leads, heartbeat). It never contains the secret key. Answer anything Claude Code asks.
+4. **Merge its work:** it gives you a pull request link; press Merge.
+5. **Make its database on Supabase** (CRMs only): new project, then run the **PASTE** SQL Claude Code gave you, then its **VERIFY** SQL (every line OK).
+6. **Put it online with Vercel:** import the repository and add the settings shown in the table, each with Copy. **Make the key** shows the site's private key **once**: paste it into Vercel straight away (if lost, make a new one). For a CRM, the Supabase settings say where in Supabase to find each value.
+7. **Link it back here:** paste the **hand-back block** Claude Code prints at the end (it fills in the code store), add the live address from Vercel, and press **Save and check the connection**.
+
+**Connection to the Advatar CRM** (under the live site, **Check connection** any time):
+- **Online:** the site answers.
+- **Visitor tracker:** the tracker tag is on the site, and it has reported in from a visit (when, and from which address).
+- **Leads connection:** the CRM asks the site to say hello with its key (its `/api/advatar/ping`). If it fails it says exactly what to fix (usually the key in Vercel, then redeploy).
+
+When every part is linked the build becomes **Live**.
+
+**Ask for a change** (Claude Code version): type the change, press **Make the prompt**, then **Copy the prompt** into Claude Code in that site's repository. It includes the earlier changes and the rules that keep the connection working. When it's live, paste its "WHAT CHANGED" line (optional) and press **Done: it's live** (or **Not doing it**). **Changes made** keeps the history.
+
+**Client's portal:** **Show a button to this website/CRM on the client's portal** (on by default) gives the client a card on their portal home that opens it in a new tab. Nothing else about the site is shown to them.
+
+**Leads, key and settings:** lead count, **Tell me about each new lead**, the Vercel settings again (with **Make a new key**), and changing the live address or code store.
+
+A build made with Claude Code can be deleted from here (it only removes it from the CRM; nothing on GitHub or Vercel is touched). Archiving and bringing back keeps it Live.
+
+### Linking a site that already exists (Builder → Link an existing site)
+For a website or CRM built before, by us or anyone else (e.g. a charity's site). Give it a name, the client, website or CRM, its address, and whether we have its code:
+- **On GitHub** (e.g. built with Claude Code): you get the connect steps: open Claude Code with its repository, paste the **connect prompt** (adds the visitor tracker, sends its forms' enquiries to the CRM, and adds any missing Google basics like a sitemap and descriptions, without changing how it looks), merge, then add the two settings in its Vercel project and redeploy. Then **Check connection**. Change prompts work the same as above.
+- **On Wix, WordPress, Squarespace, Shopify or Webflow:** you get the one-line tracker tag with Copy, and where to paste it on each of those. Form leads need the code version.
+
+Linked sites show in the Builder list marked "linked", get the same connection check and portal button, and can be renamed, moved to another client or switched to "we have its code" at the top of their page. **Remove from the CRM** removes only the record here; the site and its leads stay.
+
+**The visitor tracker** is one script from the CRM (`/t.js`). It sets no cookies and stores nothing on visitors' devices. Today it records that the tracker is working; visitor numbers build on it next.
 
 ### Builder → Setup (one time)
 The accounts the builder uses. Each key goes in **Vercel → the Advatar CRM project → Settings → Environment Variables**, then redeploy. Never paste keys into a chat or email. The Setup tab only shows whether each is there, and **Test the connections** checks each one works.
@@ -856,5 +890,5 @@ Needs migration **0077**. Every site and CRM the Builder makes gets **its own pr
 - **On the build page,** under the site: whether leads are **Connected** (and how many so far, with a link to them), **Tell me about each new lead** (a notification for each new one), and **Make a new key** (the old key stops working at once; the site uses the new one from its next publish). Sites built before this update show **Connect leads**.
 - New builds connect themselves. Set `NEXT_PUBLIC_SITE_URL` in Vercel (e.g. https://app.advatar.co.uk) so sites know where to send.
 - **Privacy:** these are your clients' customers' personal details. Your client agreements should say you receive and store them (a data processing agreement). Only a fingerprint of each key is kept in the CRM, and the raw message each site sends is cleared after 30 days.
-- **For developers:** sites send from server code only: `POST {ADVATAR_INGEST_URL}/leads` with `Authorization: Bearer {ADVATAR_CLIENT_KEY}` and JSON `{external_id, name, email, phone, source, utm_source, utm_medium, utm_campaign, page, message, created_at}`; status and sales go to `POST {ADVATAR_INGEST_URL}/leads/{external_id}/events` with `{type: "status", status}` or `{type: "sale", value, currency}`. Each site can send up to 120 a minute.
+- **For developers:** sites send from server code only (a daily `POST {ADVATAR_INGEST_URL}/heartbeat` with the key says the site is alive): `POST {ADVATAR_INGEST_URL}/leads` with `Authorization: Bearer {ADVATAR_CLIENT_KEY}` and JSON `{external_id, name, email, phone, source, utm_source, utm_medium, utm_campaign, page, message, created_at}`; status and sales go to `POST {ADVATAR_INGEST_URL}/leads/{external_id}/events` with `{type: "status", status}` or `{type: "sale", value, currency}`. Each site can send up to 120 a minute.
 
