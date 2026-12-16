@@ -808,6 +808,36 @@ Each card says what it's best for and its main features, with **See the demo** (
 
 **Statuses:** Brief in progress → Questions to answer → **Ready to build** (every needed box filled and every question answered). Emptying a needed box takes it back.
 
-**Build:** automatic building and hosting (new GitHub code + Vercel, then editing by typing requests) is the next step of the builder and isn't switched on yet. Until then, **Copy the build instruction**: it has the template, the whole brief, the answers and the build rules, ready to paste into Claude Code.
+**Build it** (needs migration **0076** and the accounts in **Setup**): when the brief says Ready to build, press **Build it**. For each part (the website, and the CRM if it's a separate template) the CRM:
+1. makes a **private code store** on GitHub (e.g. bright-smiles-clinic-site);
+2. makes **its own database** on Supabase, if the template needs one (CRMs and sites with logins). It's never the Advatar CRM's database;
+3. makes a **Vercel site** linked to the code, with the database settings in it;
+4. starts **the AI builder** (Claude, on Anthropic's Managed Agents), which copies the template in, builds the brief, checks its own work against a checklist and saves it. Usually 10–30 minutes;
+5. runs the AI's database changes on the client's database;
+6. waits for Vercel to make the **preview**.
+
+You see each step tick off, what the AI is saying, the time so far and the AI cost so far. You can leave the page: it carries on from where it was when you come back. **Stop** stops it; **Try again** carries on.
+
+**If it stops:** it says why in plain words. If the AI's code didn't build on Vercel or a database change failed, **Try again** sends the AI back with the error to fix, on the same work. If it reached the spending cap, raise it in Setup and press Try again.
+
+**Preview:** shows inside the page, with **Computer** / **Phone** sizes and **Open in a new tab**. Nothing is live yet.
+
+**Publish (put it live):** makes the preview the live site (its address is shown, e.g. bright-smiles-clinic-site.vercel.app). Status becomes **Live**.
+
+**Their own web address:** under the live site, type the domain (e.g. www.example.co.uk) and press **Add**. It shows the exact DNS record to add where the domain was bought (GoDaddy, 123-reg…). Press **Check again** once it's added (it can take up to an hour); when it says Working, the live address becomes their domain.
+
+**The build instruction** is still under "See the build instruction" with **Copy it**, if you'd rather paste it into Claude Code yourself.
+
+**A built site can't be deleted** from the CRM (its code and hosting exist on GitHub and Vercel). Archive it instead.
+
+### Builder → Setup (one time)
+The accounts the builder uses. Each key goes in **Vercel → the Advatar CRM project → Settings → Environment Variables**, then redeploy. Never paste keys into a chat or email. The Setup tab only shows whether each is there, and **Test the connections** checks each one works.
+- **GitHub:** `BUILDER_GITHUB_TOKEN` (a fine-grained token for your GitHub organisation with Administration and Contents set to read and write, on all repositories) and `BUILDER_GITHUB_OWNER` (the organisation's name).
+- **Vercel:** `BUILDER_VERCEL_TOKEN` (Vercel → Account Settings → Tokens, scoped to your team) and `BUILDER_VERCEL_TEAM_ID` (Team Settings → General). In Vercel, connect GitHub to the team (Settings → Git) and let it see your organisation. Client sites need a paid Vercel team (the free plan isn't for client work).
+- **Anthropic:** `ANTHROPIC_API_KEY` (already there for the Replier). Then press **Set up the AI builder** once (it also sets itself up on the first build). Builds run on Claude Managed Agents, a beta service billed for the AI's work plus the computer's running time.
+- **Supabase** (only for CRMs and sites with logins): `BUILDER_SUPABASE_TOKEN` (supabase.com → Account → Access Tokens) and `BUILDER_SUPABASE_ORG_ID` (your organisation's ID from its settings). Optional: `BUILDER_SUPABASE_REGION` (default eu-west-2, London). Each client database may be a paid Supabase project.
+- **Spending cap per build:** the most the AI may spend on one build or change (default $15). At the cap it pauses and says so.
+
+The AI's cost per build shows on the build and in Finance → AI spend as "Website & CRM Builder".
 
 **Archive** tucks a build away at the bottom of the list (bring it back any time). **Delete** removes it and its brief.

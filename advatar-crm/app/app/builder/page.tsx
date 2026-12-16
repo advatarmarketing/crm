@@ -4,6 +4,8 @@ import { SectionTabs } from "@/components/SectionTabs";
 import { TemplateCard } from "@/components/builder/TemplateCard";
 import { KIND_LABEL, STATUS_LABEL, missingRequired, unanswered, type BuildStatus } from "@/lib/builder/brief";
 import { ceoSession, loadTemplates, notRunYet, PROJECT_COLUMNS, toProject, type BuildProject } from "@/lib/builder/server";
+import { SetupPanel } from "@/components/builder/SetupPanel";
+import { connections } from "@/lib/builder/config";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +14,7 @@ const TONE: Record<BuildStatus, string> = {
   needs_info: "pill pill-warn",
   ready: "pill pill-ok",
   building: "pill pill-info",
+  preview: "pill pill-info",
   live: "pill pill-ok",
   failed: "pill pill-danger",
   archived: "pill",
@@ -36,13 +39,25 @@ export default async function BuilderPage({ searchParams }: { searchParams: { ta
   const clientName = new Map<string, string>((clients ?? []).map((c: { id: string; name: string }) => [c.id, c.name]));
   const templateName = new Map(templates.map((t) => [t.id, t.name]));
   const current = projects.filter((p) => p.status !== "archived");
+  // Builder → Setup (0076). Before 0076 runs, the tab says so.
+  const { data: settings, error: settingsError } = await db.from("builder_settings").select("agent_id, budget_usd").eq("id", true).maybeSingle();
+  const conns = connections();
+  const setupGaps = conns.filter((c) => !c.ready && !c.optional).length;
   const archived = projects.filter((p) => p.status === "archived");
 
   const card = (p: BuildProject) => {
     const missing = missingRequired(p.kind, p.brief).length;
     const open = unanswered(p.questions).length;
     const next =
-      p.status === "ready"
+      p.status === "building"
+        ? "Building now"
+        : p.status === "preview"
+          ? "Preview ready to check and publish"
+          : p.status === "live"
+            ? "Live"
+            : p.status === "failed"
+              ? "Stopped: open it to try again"
+              : p.status === "ready"
         ? "Ready to build"
         : missing
           ? `${missing} needed ${missing === 1 ? "box" : "boxes"} to fill`
@@ -120,6 +135,19 @@ export default async function BuilderPage({ searchParams }: { searchParams: { ta
                     </details>
                   )}
                 </>
+              ),
+            },
+            {
+              key: "setup",
+              label: setupGaps ? `Setup · ${setupGaps}` : "Setup",
+              blurb: "The accounts the builder uses to build and host sites. A one-time job.",
+              content: (
+                <SetupPanel
+                  conns={conns.map((c) => ({ key: c.key, label: c.label, ready: c.ready, needs: c.needs, why: c.why, optional: c.optional }))}
+                  agentReady={!!settings?.agent_id}
+                  budget={Number(settings?.budget_usd ?? 15)}
+                  tablesReady={!settingsError}
+                />
               ),
             },
             {

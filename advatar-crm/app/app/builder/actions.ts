@@ -226,7 +226,11 @@ export async function deleteBuild(id: string): Promise<{ ok: true } | { ok: fals
   if (!session) return { ok: false, error: CEO_ONLY };
   const project = await loadOwn(session.db, id);
   if (!project) return { ok: false, error: "That build wasn't found." };
-  if (project.status === "live" || project.status === "building") return { ok: false, error: "A live or building site can't be deleted from here." };
+  if (project.status === "live" || project.status === "building") return { ok: false, error: "A live or building site can't be deleted from here. Archive it instead." };
+  const { data: sites } = await session.db.from("build_sites").select("repo_full_name").eq("project_id", id);
+  if ((sites ?? []).some((s: { repo_full_name: string | null }) => s.repo_full_name)) {
+    return { ok: false, error: "This build already has its code on GitHub and hosting on Vercel. Archive it instead, or delete those there first." };
+  }
   const { error } = await session.db.from("build_projects").delete().eq("id", id);
   if (error) return { ok: false, error: "Couldn’t delete it. Try again." };
   revalidatePath("/app/builder");

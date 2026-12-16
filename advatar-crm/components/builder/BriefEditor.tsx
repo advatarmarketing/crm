@@ -19,6 +19,8 @@ import {
 } from "@/lib/builder/brief";
 import { buildInstruction, type BuildTemplate } from "@/lib/builder/instruction";
 import type { BuildProject } from "@/lib/builder/server";
+import type { SiteView } from "@/lib/builder/jobs";
+import { BuildPanel } from "@/components/builder/BuildPanel";
 
 type SaveState = "idle" | "waiting" | "saving" | "saved" | "error";
 
@@ -27,6 +29,7 @@ const STATUS_TONE: Record<BuildStatus, string> = {
   needs_info: "pill pill-warn",
   ready: "pill pill-ok",
   building: "pill pill-info",
+  preview: "pill pill-info",
   live: "pill pill-ok",
   failed: "pill pill-danger",
   archived: "pill",
@@ -42,7 +45,11 @@ export function BriefEditor({
   crmTemplate,
   client,
   aiOn,
+  sites,
+  connectMissing,
 }: {
+  sites: SiteView[];
+  connectMissing: string[];
   project: BuildProject;
   template: BuildTemplate | null;
   crmTemplate: BuildTemplate | null;
@@ -64,6 +71,8 @@ export function BriefEditor({
   const [busy, startBusy] = useTransition();
   const [copied, setCopied] = useState(false);
   const [checks, setChecks] = useState(0);
+  const [siteState, setSiteState] = useState<SiteView[]>(sites);
+  const wasBuilt = useRef(sites.some((x) => x.job) || ["building", "preview", "live"].includes(project.status));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const firstRender = useRef(true);
 
@@ -185,7 +194,13 @@ export function BriefEditor({
     saveState === "saving" ? "Saving…" : saveState === "waiting" ? "Unsaved changes" : saveState === "saved" ? "Saved" : saveState === "error" ? "Not saved" : "All saved";
 
   const nextStep =
-    status === "ready"
+    status === "building"
+      ? "Building now. Progress is at the top of the page."
+      : status === "preview"
+        ? "Preview ready: check it, then publish."
+        : status === "live"
+          ? "Live. Changes to the brief don't change the site."
+          : status === "ready"
       ? "Everything the builder needs is in."
       : missing.length
         ? `${missing.length} needed ${missing.length === 1 ? "box" : "boxes"} still empty.`
@@ -194,6 +209,39 @@ export function BriefEditor({
           : aiOn
             ? "Ask the builder what else it needs to know."
             : "Ready once the needed boxes are filled.";
+
+  const builtOnce = siteState.some((x) => x.job) || ["building", "preview", "live"].includes(status);
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  useEffect(() => {
+    if (builtOnce && !wasBuilt.current) document.getElementById("bd-build")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    wasBuilt.current = builtOnce;
+  }, [builtOnce]);
+
+  const buildSection = (
+    <section className="bd-card" id="bd-build">
+      <h2>{builtOnce ? "The site" : "Build"}</h2>
+      {!builtOnce && status !== "ready" && status !== "failed" && (
+        <>
+          <p className="bd-help">Fill in the needed boxes{aiOn ? " and answer the builder's questions" : ""}, then you can build.</p>
+          {missing.length > 0 && (
+            <ul className="bd-missing">
+              {missing.slice(0, 8).map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      <BuildPanel projectId={project.id} status={status} sites={siteState} setSites={setSiteState} missing={connectMissing} onStatus={setStatus} />
+      <details className="bd-instruction">
+        <summary>See the build instruction</summary>
+        <button type="button" className="btn bd-copy" onClick={copy}>
+          {copied ? "Copied ✓" : "Copy it"}
+        </button>
+        <pre>{instruction}</pre>
+      </details>
+    </section>
+  );
 
   return (
     <div className="bd-edit">
@@ -229,7 +277,7 @@ export function BriefEditor({
           <p className="bd-next" data-testid="bd-next">
             {nextStep}
           </p>
-          {aiOn ? (
+          {builtOnce ? null : aiOn ? (
             <button type="button" className="btn btn-primary bd-check" onClick={check} disabled={checking || status === "archived"}>
               {checking ? "Reading the brief…" : questions.length ? "Check again" : "What else do you need to know?"}
             </button>
@@ -258,6 +306,7 @@ export function BriefEditor({
       </aside>
 
       <div className="bd-main">
+        {builtOnce && buildSection}
         <section className="bd-card">
           <label className="pe-field">
             <span className="bd-label">Name of the build</span>
@@ -323,38 +372,7 @@ export function BriefEditor({
           <textarea rows={5} value={notes} maxLength={8000} onChange={(e) => setNotes(e.target.value)} placeholder="Swap the pricing table for a ‘Get a quote’ form. Bigger photos on the home page. Remove the blog." />
         </section>
 
-        <section className="bd-card" id="bd-build">
-          <h2>Build</h2>
-          {status === "ready" ? (
-            <p className="bd-help">
-              The brief is complete. Automatic building and hosting is the next step of the builder and isn't switched on yet. Until then,
-              copy the build instruction below and paste it into Claude Code.
-            </p>
-          ) : (
-            <>
-              <p className="bd-help">Fill in the needed boxes{aiOn ? " and answer the builder's questions" : ""}, then you can build.</p>
-              {missing.length > 0 && (
-                <ul className="bd-missing">
-                  {missing.slice(0, 8).map((m) => (
-                    <li key={m}>{m}</li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-          <div className="bd-build-row">
-            <button type="button" className="btn btn-primary" disabled title="Automatic building comes in the next step">
-              Build and put it live
-            </button>
-            <button type="button" className="btn" onClick={copy}>
-              {copied ? "Copied ✓" : "Copy the build instruction"}
-            </button>
-          </div>
-          <details className="bd-instruction" open={status === "ready"}>
-            <summary>See the build instruction</summary>
-            <pre>{instruction}</pre>
-          </details>
-        </section>
+        {!builtOnce && buildSection}
 
         <div className="bd-danger">
           {status === "archived" ? (

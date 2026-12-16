@@ -216,6 +216,10 @@ from (
     (
       '0075', 'Website & CRM Builder: template gallery and briefs',
       case when to_regclass('public.build_projects') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0076', 'Website & CRM Builder: building, previews, publishing and Setup',
+      case when to_regclass('public.build_jobs') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

@@ -10,7 +10,7 @@
  */
 
 export type BuildKind = "website" | "crm" | "both";
-export type BuildStatus = "draft" | "needs_info" | "ready" | "building" | "live" | "failed" | "archived";
+export type BuildStatus = "draft" | "needs_info" | "ready" | "building" | "preview" | "live" | "failed" | "archived";
 
 export const KIND_LABEL: Record<BuildKind, string> = { website: "Website", crm: "CRM", both: "Website + CRM" };
 
@@ -19,6 +19,7 @@ export const STATUS_LABEL: Record<BuildStatus, string> = {
   needs_info: "Questions to answer",
   ready: "Ready to build",
   building: "Building",
+  preview: "Preview ready",
   live: "Live",
   failed: "Build failed",
   archived: "Archived",
@@ -233,7 +234,7 @@ export function unanswered(questions: BuildQuestion[]): BuildQuestion[] {
 
 /** What the status should be after a save, given the brief and questions. */
 export function statusAfter(kind: BuildKind, brief: Brief, questions: BuildQuestion[], checked: boolean, current: BuildStatus): BuildStatus {
-  if (current === "building" || current === "live" || current === "failed" || current === "archived") return current;
+  if (current === "building" || current === "preview" || current === "live" || current === "failed" || current === "archived") return current;
   if (missingRequired(kind, brief).length || unanswered(questions).length) return questions.length || checked ? "needs_info" : "draft";
   return checked ? "ready" : "draft";
 }
