@@ -20,6 +20,7 @@ const FEATURE: Record<string, string> = {
   screenshot: "Screenshot reader",
   replier: "Professional Replier",
   caption: "Caption writer",
+  builder: "Website & CRM Builder",
 };
 
 export async function AiSpendPanel() {

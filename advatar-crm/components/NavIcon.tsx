@@ -31,6 +31,7 @@ export type NavIconName =
   | "finance"
   | "week"
   | "tools"
+  | "builder"
   | "messages"
   | "payments"
   | "logins"
@@ -149,6 +150,15 @@ const PATHS: Record<NavIconName, JSX.Element> = {
       <path d="M12 6.5C10.4 5.2 8.4 4.5 5.5 4.5H3v13h2.5c2.9 0 4.9.7 6.5 2" />
       <path d="M12 6.5c1.6-1.3 3.6-2 6.5-2H21v13h-2.5c-2.9 0-4.9.7-6.5 2z" />
       <path d="M12 6.5v15" />
+    </>
+  ),
+  // A browser window with a page being laid out in it.
+  builder: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 8.5h18" />
+      <path d="M7 12.5h5M7 16h3" />
+      <rect x="14.5" y="12" width="3" height="4.5" rx="0.6" />
     </>
   ),
   messages: <path d="M21 11.5a7.7 7.7 0 0 1-8.5 7.7 8.6 8.6 0 0 1-2.6-.6L4 20.5l1.5-4.6A7.5 7.5 0 0 1 12.3 4a7.7 7.7 0 0 1 8.7 7.5z" />,

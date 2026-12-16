@@ -212,6 +212,10 @@ from (
     (
       '0074', 'To-dos open what they''re about (the Replier''s message), pin to-dos to your dashboard',
       case when to_regclass('public.task_pins') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0075', 'Website & CRM Builder: template gallery and briefs',
+      case when to_regclass('public.build_projects') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

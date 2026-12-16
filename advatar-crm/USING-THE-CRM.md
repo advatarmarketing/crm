@@ -785,3 +785,29 @@ Every new notification, for everyone (enquiries, uploads, client feedback and ap
 - **Several waiting:** they come one at a time ("1 of 3") with **Next**, and **Dismiss all**.
 - **It stays until you choose.** If the tab is in the background, its title flashes until you look.
 - **Each one pops up once per device:** when it arrives, or the next time you log in (anything from the last 3 days). After that it's in the bell.
+
+## Website & CRM Builder (Builder)
+
+Websites and CRMs for clients, made from free top-quality templates. **CEO only**: nobody else sees the Builder tab or the builds (the database blocks them too). Needs migration **0075**.
+
+**Templates tab:** the gallery. Ten to start with, each one's licence checked (all MIT, so building paid client work on them is allowed):
+- websites: AstroWind, Bigspring, Simple landing page, Personal brand, Content & blog, Online shop;
+- website + logins: Website + client login with payments, Website + dashboard;
+- CRMs: Atomic CRM, Custom CRM foundation.
+
+Each card says what it's best for and its main features, with **See the demo** (or **See it on GitHub** when there's no demo) and **Use this**. A template with a licence that doesn't allow client work can't be added.
+
+**Starting a build (New build):**
+1. Say what you're building: **Website**, **CRM** or **Website + CRM**. Only templates that suit it are shown.
+2. Pick a template. For Website + CRM, pick a website template and a CRM template, or one template that has both.
+3. Pick the client (or "No client yet") and name the build. The client's name, email, phone and brand kit (colours, fonts, logo, tone of voice) fill the brief for you.
+
+**The brief:** preset boxes in sections: the business, the website, look and feel, the CRM, contact details and domain, being found on Google, plus **Changes to the template** in your own words. The boxes marked **Needed** must be filled. It saves itself a moment after you stop typing.
+
+**What else do you need to know?** The builder (Claude Opus 5.5) reads the brief and the template and asks only what's still missing to build something excellent, e.g. "Do they have a privacy policy we can use?", each with why it matters. Answer by tapping a choice or typing. You also get a short summary of what will be built and how ready the brief is (e.g. "72% ready"). **Check again** after changes; answered questions are kept. Its cost shows in Finance → AI spend as "Website & CRM Builder".
+
+**Statuses:** Brief in progress → Questions to answer → **Ready to build** (every needed box filled and every question answered). Emptying a needed box takes it back.
+
+**Build:** automatic building and hosting (new GitHub code + Vercel, then editing by typing requests) is the next step of the builder and isn't switched on yet. Until then, **Copy the build instruction**: it has the template, the whole brief, the answers and the build rules, ready to paste into Claude Code.
+
+**Archive** tucks a build away at the bottom of the list (bring it back any time). **Delete** removes it and its brief.

@@ -39,6 +39,8 @@ const NAV_BY_ROLE: Record<ProfileRole, { href: string; label: string; icon: NavI
     { href: "/app/videographers", label: "Videographers", icon: "videographers" },
     { href: "/app/leads", label: "Leads", icon: "leads" },
     { href: "/app/prospects", label: "Prospects", icon: "prospects" },
+    // 0075: websites and CRMs for clients. CEO only (the page checks too).
+    { href: "/app/builder", label: "Builder", icon: "builder" },
     { href: "/app/finance", label: "Finance", icon: "finance" },
     { href: "/app/summary", label: "This week", icon: "week" },
     { href: "/app/tools", label: "Tools", icon: "tools" },
