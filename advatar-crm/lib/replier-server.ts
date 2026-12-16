@@ -7,6 +7,7 @@ import { MEETING_KEY_ENV } from "@/lib/onboarding/meeting";
 import { loadClientWork } from "@/lib/client-work";
 import { REVISION_LABELS, describePackage, describePosting, packageFromRow, type PackageSettings } from "@/lib/packages";
 import { loadClientService } from "@/lib/proposals/service";
+import { loadService } from "@/lib/client-service";
 import { addDays, todayKey } from "@/lib/videos";
 import { CHANNELS, REPLYING_AS, type Channel, type Playbook, type ReplierExample, type ReplierMode, type ReplierResult, type ReplyingAs } from "@/lib/replier";
 
@@ -167,6 +168,17 @@ export async function clientContext(supabase: Db, clientId: string | null): Prom
     }
   } catch {
     // No proposal behind this client: the package above is what's known.
+  }
+  // 0080: the deliverables the team set up for their "Your service" page.
+  try {
+    const view = await loadService(clientId);
+    if (view.origin === "saved" && view.deliverables) {
+      const d = view.deliverables;
+      const lines = d.sections.flatMap((s) => s.items.map((i) => `- ${s.title}: ${i.label}${i.detail ? ` (${i.detail})` : ""}${i.tag === "extra" ? " [extra]" : i.tag === "one-off" ? " [one-off]" : ""}`));
+      out.push(`What we deliver (their "Your service" page, set up by the team): ${d.name}\n${lines.join("\n")}${d.note ? `\nNote: ${d.note}` : ""}`);
+    }
+  } catch {
+    // Before 0080, or nothing set up.
   }
 
   // The team's notes: they override everything else.

@@ -20,7 +20,7 @@ const LINKS = [
   // Results sit right beside the plan: what we're making, then how
   // it's doing.
   { href: "/app/portal/content", label: "Content Hub" },
-  // What we provide them, from the proposal they went ahead with.
+  // Everything we deliver for them, with no prices (0080).
   { href: "/app/portal/service", label: "Your service" },
   { href: "/app/portal/account", label: "Account" },
   { href: "/app/portal/messages", label: "Messages" },

@@ -8,6 +8,9 @@ import { Greeting } from "@/components/Greeting";
 import { firstName as firstNameOf } from "@/lib/names";
 import { addDays, loadVideos, monthBounds, prettyDay, todayKey, videoLabel, videoStage } from "@/lib/videos";
 import { loadClientAccount, money } from "@/lib/account";
+import { loadService } from "@/lib/client-service";
+import { itemCount } from "@/lib/service-view";
+import { PIcon } from "@/components/proposals/PIcon";
 
 // Same order as PortalNav.
 const JUMP_LINKS = [
@@ -180,6 +183,9 @@ export default async function PortalOverviewPage() {
     ownSites = await readSites();
   }
 
+  // 0080: what we deliver for them, with no prices.
+  const { deliverables } = await loadService(clientId, { forClient: true }).catch(() => ({ deliverables: null }));
+
   const who = firstNameOf(profile.full_name, client?.name ?? "there");
   const serverHour = new Date().getHours();
 
@@ -268,6 +274,34 @@ export default async function PortalOverviewPage() {
               </a>
             ))}
           </div>
+        </section>
+      )}
+
+      {deliverables && (
+        <section className="section" aria-label="Your service" data-testid="portal-service">
+          <div className="section-head">
+            <h2 className="section-title">Your service</h2>
+            <Link href="/app/portal/service" className="section-sub">
+              See everything →
+            </Link>
+          </div>
+          <Link href="/app/portal/service" className="card card-link card-pad portal-svc">
+            <span className="portal-svc-name">
+              {deliverables.name}
+              <span className="portal-svc-count">
+                {deliverables.sections.length} {deliverables.sections.length === 1 ? "area" : "areas"} · {itemCount(deliverables)} things we deliver
+              </span>
+            </span>
+            <span className="portal-svc-areas">
+              {deliverables.sections.slice(0, 6).map((s) => (
+                <span key={s.id} className="portal-svc-area">
+                  <PIcon name={s.icon} size={16} />
+                  {s.title}
+                </span>
+              ))}
+              {deliverables.sections.length > 6 && <span className="portal-svc-area">+{deliverables.sections.length - 6} more</span>}
+            </span>
+          </Link>
         </section>
       )}
 

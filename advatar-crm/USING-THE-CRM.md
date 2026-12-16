@@ -267,13 +267,56 @@ The CRM is only as good as what goes into it. Three things matter most:
   the client record (name, contact, email, package), a paid invoice, their
   billing and **their login**, and emails them the login if email is set
   up (otherwise use **Get login details** on the deal).
-- **"Your service"** appears in their portal menu: their package, every
-  item with its quantity and price, extras, the monthly price, how they
-  pay, and the agreement they accepted, with *Print or save as PDF*. It
-  never says "proposal". Clients who didn't come through a proposal don't
-  get the tab.
-- The same breakdown is at the top of the client's **Package** tab in the
-  CRM, under *What they signed up for*, with a link to the deal.
+- **"Your service"** appears in their portal menu (see below): everything
+  we deliver, area by area, **with no prices**. It never says "proposal".
+- The priced breakdown (prices, plan and the agreement they accepted) is
+  on the client's **Package** tab for the team only, under *What they
+  signed up for*, with a link to the deal.
+
+### "Your service" for every client (client page → Package)
+
+Needs database update **0080**. Every client can see everything we deliver
+for them, laid out by area (Strategy, Shoots, Editing, Social media
+management, Meta ads…) with how much of each ("16 hours a month · we
+expect 20–25 videos", "2 shoots a month"). **No prices are ever shown** on
+it: not per line, not a total, not the payment plan.
+
+Where the client sees it:
+- a **Your service** tab in their portal menu, with *Print or save as PDF*;
+- a **Your service** card on their Overview with the package name and its
+  areas.
+
+Setting it up (CEO, or an operations manager on that client): open the
+client, then the **Package** tab. The box at the top, *What the client
+sees*, says whether it's set up and shows a preview. Press **Set it up**
+and choose one of:
+- **From a proposal**: every proposal is listed, *whatever business name it
+  was made under*, with a search box. Ones that look like this client's are
+  marked **Looks like theirs** and listed first. Pick it, then the package
+  they're on (the package and extras they chose are picked for you). This
+  also connects the proposal's deal to the client and, if it was paid, the
+  proposal itself (so commission and the Replier know about it).
+- **From a template**: any saved proposal template, then the package.
+- **Type it in**: for clients who never had a proposal. Give the package a
+  name, add sections (a heading, which area it sits under, an icon) and
+  lines (what it is, and how much).
+
+Then:
+- **Edit what they see** changes any line, adds or removes sections and
+  lines, sets the start date and adds notes. A line can be marked *Added
+  extra* or *One-off*. If you type a price anywhere (£, $, €, GBP…) it
+  won't save and tells you which line has it.
+- **Hide from client** takes the tab and card away until you press **Show
+  to client**.
+- **Remove** clears it. A client who paid through a proposal then goes back
+  to the automatic list from that proposal.
+- **Use a different proposal** replaces it with another proposal, package
+  or template.
+
+Clients who paid through a proposal get it automatically, with nothing to
+do. On **Clients**, a yellow box lists every active client who hasn't got
+it yet, each with a link straight to setting it up. The box goes away once
+every active client is done.
 
 ## Pinning to-dos to your dashboard
 

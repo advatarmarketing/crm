@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ClientsBrowser, type BrowsableClient } from "@/components/ClientsBrowser";
 import { YouButton } from "@/components/you/YouButton";
 import { internalClientIds } from "@/lib/internal-clients";
+import { clientsWithoutService } from "@/lib/client-service";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,11 @@ export default async function ClientsPage() {
     new Set((clients ?? []).map((c) => c.service).filter((s): s is string => !!s))
   ).sort();
 
+  // 0080: every active client should have "Your service" set up.
+  const active = (clients as unknown as { id: string; name: string; stage: string | null }[]).filter((c) => c.stage === "active");
+  const missing = canAddClient ? await clientsWithoutService(active.map((c) => c.id)).catch(() => null) : null;
+  const notSetUp = missing?.available ? active.filter((c) => missing.ids.has(c.id)) : [];
+
   return (
     <main className="page">
       <div className="page-head">
@@ -71,6 +77,26 @@ export default async function ClientsPage() {
           </Link>
         )}
       </div>
+
+      {notSetUp.length > 0 && (
+        <details className="card card-pad ss-warn clients-svc-missing" data-testid="clients-service-missing" style={{ marginBottom: 18 }}>
+          <summary style={{ cursor: "pointer" }}>
+            <strong>
+              {notSetUp.length} {notSetUp.length === 1 ? "client hasn't" : "clients haven't"} got &ldquo;Your service&rdquo; set up
+            </strong>{" "}
+            <span className="vm-hint">(what we deliver, shown in their portal without prices)</span>
+          </summary>
+          <ul style={{ margin: "12px 0 0", paddingLeft: 18, display: "grid", gap: 6 }}>
+            {notSetUp.map((c) => (
+              <li key={c.id}>
+                <Link className="vm-link" href={`/app/clients/${c.id}?tab=package`}>
+                  {c.name} → set it up
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       <ClientsBrowser clients={rows} services={services} />
     </main>
