@@ -53,6 +53,18 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // is genuinely theirs.
   const isPreview = headers().get(VIEW_AS_HEADER) !== null;
 
+  // A client is never greeted with pop-ups about things that happened
+  // before they first signed in (videos shared while their login was
+  // being set up, say): those wait in the bell. Their first visit is
+  // when the welcome tour first opened (0048's tour_seen_at); on that
+  // very first visit it's now. Read on its own, so a database without
+  // the column keeps the old behaviour.
+  let popupsFrom: string | null = null;
+  if ((profile as { role?: string }).role === "client") {
+    const { data: seenRow, error: seenError } = await supabase.from("profiles").select("tour_seen_at").eq("id", user.id).maybeSingle();
+    if (!seenError) popupsFrom = (seenRow as { tour_seen_at?: string | null } | null)?.tour_seen_at ?? new Date().toISOString();
+  }
+
   // Staff whose Logins switch is off (0044) have nothing behind Passwords.
   const access = await loadMyAccess(supabase, user.id, (profile as { role?: string }).role);
   const hiddenLinks = access.logins ? [] : ["/app/passwords"];
@@ -73,7 +85,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <AppNav role={profile.role as ProfileRole} notifications={(notifications ?? []) as AppNotification[]} hidden={hiddenLinks} />
       {/* Not while previewing somebody else's login: their toasts are
           not yours to dismiss. */}
-      {!isPreview && <NotificationToasts userId={user.id} />}
+      {!isPreview && <NotificationToasts userId={user.id} from={popupsFrom} />}
       {children}
       {tour && (
         <Suspense fallback={null}>

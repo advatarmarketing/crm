@@ -21,6 +21,9 @@ import type { AppNotification } from "@/components/NotificationBell";
  *     carries the table (0043 adds it), and otherwise within a minute,
  *     because this also checks quietly in the background.
  *
+ * `from`: nothing created before this pops up (a client's first sign-in:
+ * what happened before they ever logged in waits in the bell instead).
+ *
  * The bell keeps the full list; this is the nudge, not the record.
  */
 
@@ -67,7 +70,7 @@ function lookFor(kind: string): Look {
   return { label: "New notification", icon: "🔔", tone: "orange", action: "Open it" };
 }
 
-export function NotificationToasts({ userId }: { userId: string }) {
+export function NotificationToasts({ userId, from = null }: { userId: string; from?: string | null }) {
   const router = useRouter();
   const supabase = useRef(createClient()).current;
   const [queue, setQueue] = useState<AppNotification[]>([]);
@@ -75,7 +78,7 @@ export function NotificationToasts({ userId }: { userId: string }) {
   const openBtn = useRef<HTMLButtonElement>(null);
 
   const push = useCallback((items: AppNotification[]) => {
-    const fresh = items.filter((n) => !n.read && !seen.current.has(n.id));
+    const fresh = items.filter((n) => !n.read && !seen.current.has(n.id) && (!from || (n.created_at ?? "") >= from));
     if (fresh.length === 0) return;
     for (const n of fresh) seen.current.add(n.id);
     writeSeen(seen.current);
@@ -91,10 +94,11 @@ export function NotificationToasts({ userId }: { userId: string }) {
     } catch {
       /* not on this device */
     }
-  }, []);
+  }, [from]);
 
   const check = useCallback(async () => {
-    const since = new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString();
+    const recent = new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString();
+    const since = from && from > recent ? from : recent;
     const { data } = await supabase
       .from("notifications")
       .select("id, kind, title, body, href, read, created_at")

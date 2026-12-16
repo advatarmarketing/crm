@@ -854,6 +854,7 @@ Every new notification, for everyone (enquiries, uploads, client feedback and ap
 - **Several waiting:** they come one at a time ("1 of 3") with **Next**, and **Dismiss all**.
 - **It stays until you choose.** If the tab is in the background, its title flashes until you look.
 - **Each one pops up once per device:** when it arrives, or the next time you log in (anything from the last 3 days). After that it's in the bell.
+- **A client's first login is quiet:** clients never get pop-ups about anything from before they first logged in (for example videos shared while their login was being set up). Those wait in the bell. From their first login on, anything new pops up as normal.
 
 ## Website & CRM Builder (Builder)
 
