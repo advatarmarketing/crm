@@ -5,6 +5,9 @@ import { builderAiOn } from "@/lib/builder/questions-server";
 import { ceoSession, PROJECT_COLUMNS, TEMPLATE_COLUMNS, toProject, toTemplate } from "@/lib/builder/server";
 import { loadView, type SiteView } from "@/lib/builder/jobs";
 import { missingFor } from "@/lib/builder/config";
+import { projectMode } from "@/lib/builder/manual-server";
+import { siteUrl } from "@/lib/site-url";
+import { LinkedView } from "@/components/builder/LinkedView";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +31,28 @@ export default async function BuildPage({ params }: { params: { id: string } }) 
   const sites: SiteView[] = await loadView(project.id).catch(() => []);
   const { data: dbRows } = ids.length ? await db.from("build_templates").select("id, needs_database").in("id", ids) : { data: [] };
   const needsDb = project.kind !== "website" || ((dbRows ?? []) as { needs_database?: boolean }[]).some((t) => t.needs_database);
+  const mode = await projectMode(db, project.id);
+
+  if (mode === "linked") {
+    const { data: clients } = await db.from("clients").select("id, name").order("name");
+    return (
+      <main className="page">
+        <div className="page-head">
+          <h1 className="page-title page-title-accent">{project.name}</h1>
+          <Link href="/app/builder" className="btn">
+            All builds
+          </Link>
+        </div>
+        <LinkedView
+          project={{ id: project.id, name: project.name, kind: project.kind, status: project.status, clientId: project.client_id }}
+          client={client ? { id: client.id, name: client.name } : null}
+          clients={((clients ?? []) as { id: string; name: string }[]).map((c) => ({ id: c.id, name: c.name }))}
+          sites={sites}
+          origin={siteUrl()}
+        />
+      </main>
+    );
+  }
 
   return (
     <main className="page">
@@ -45,6 +70,8 @@ export default async function BuildPage({ params }: { params: { id: string } }) 
         aiOn={builderAiOn()}
         sites={sites}
         connectMissing={missingFor(needsDb)}
+        mode={mode}
+        origin={siteUrl()}
       />
     </main>
   );

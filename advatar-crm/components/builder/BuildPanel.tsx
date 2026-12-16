@@ -19,6 +19,8 @@ import {
 import type { SiteView } from "@/lib/builder/jobs";
 import type { BuildStatus } from "@/lib/builder/brief";
 import type { DomainStatus } from "@/lib/builder/vercel";
+import { startManualAction } from "@/app/app/builder/manual-actions";
+import { ManualSite, type ManualCtx } from "@/components/builder/ManualSite";
 
 const STEP_TEXT: Record<string, string> = {
   repo: "Code store on GitHub",
@@ -57,8 +59,17 @@ export function BuildPanel({
   missing,
   onStatus,
   clientId,
+  mode,
+  onMode,
+  manual,
+  briefReady,
 }: {
   clientId: string | null;
+  mode: "auto" | "manual" | "linked";
+  onMode: (m: "auto" | "manual" | "linked") => void;
+  manual: ManualCtx;
+  /** All the needed boxes are filled (enough to build with Claude Code). */
+  briefReady: boolean;
   projectId: string;
   status: BuildStatus;
   sites: SiteView[];
@@ -106,36 +117,72 @@ export function BuildPanel({
     });
   }
 
-  const neverBuilt = sites.length === 0 || sites.every((s) => !s.job);
+  const neverBuilt = mode === "auto" && (sites.length === 0 || sites.every((s) => !s.job));
   const canBuild = (status === "ready" || status === "failed") && missing.length === 0;
+  const canBuildManually = briefReady && !["building", "preview", "live", "archived"].includes(status);
+  const patch = (next: SiteView) => setSites(sites.map((s) => (s.id === next.id ? next : s)));
+  const roles = new Set(sites.map((s) => s.role));
 
   return (
     <div className="bp">
       {neverBuilt && (
         <>
-          {status === "ready" || status === "failed" ? (
-            missing.length ? (
-              <div className="bp-warn">
-                <b>One thing first:</b> connect {missing.join(", ")} in <Link href="/app/builder?tab=setup">Builder → Setup</Link>. It's a one-time job.
-              </div>
-            ) : (
+          <div className="bp-ways">
+            <div className="bp-way" data-testid="bp-way-manual">
+              <b>Build it with Claude Code</b>
               <p className="bd-help">
-                Pressing Build makes a private code store on GitHub, a Vercel site and, if it needs one, its own database. Then the AI builds it, usually in
-                10–30 minutes. You get a preview to check; nothing goes live until you press Publish.
+                You get step-by-step instructions and one ready prompt to paste into a new Claude Code chat, with the Advatar connection already in it. No setup
+                needed here.
               </p>
-            )
-          ) : null}
-          <div className="bd-build-row">
-            <button type="button" className="btn btn-primary" onClick={() => run(() => startBuildAction(projectId), "building")} disabled={!canBuild || pending}>
-              {pending ? "Starting…" : "Build it"}
-            </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => run(() => startManualAction(projectId), "building", () => onMode("manual"))}
+                disabled={!canBuildManually || pending}
+              >
+                {pending ? "Starting…" : "Build it with Claude Code"}
+              </button>
+            </div>
+            <div className="bp-way">
+              <b>Build it automatically</b>
+              {status === "ready" || status === "failed" ? (
+                missing.length ? (
+                  <p className="bd-help">
+                    Needs a one-time setup first: connect {missing.join(", ")} in <Link href="/app/builder?tab=setup">Builder → Setup</Link>.
+                  </p>
+                ) : (
+                  <p className="bd-help">
+                    Makes a private code store on GitHub, a Vercel site and, if it needs one, its own database. Then the AI builds it, usually in 10–30 minutes. You
+                    get a preview to check; nothing goes live until you press Publish.
+                  </p>
+                )
+              ) : (
+                <p className="bd-help">The AI builds and hosts it for you, once the brief says Ready to build and Setup is done.</p>
+              )}
+              <button type="button" className="btn" onClick={() => run(() => startBuildAction(projectId), "building")} disabled={!canBuild || pending}>
+                {pending ? "Starting…" : "Build it"}
+              </button>
+            </div>
           </div>
         </>
       )}
 
-      {sites.map((site) => (
-        <SiteBlock key={site.id} site={site} projectId={projectId} clientId={clientId} many={sites.length > 1} pending={pending} run={run} />
-      ))}
+      {sites.map((site) =>
+        mode === "manual" || mode === "linked" ? (
+          <ManualSite
+            key={site.id}
+            site={site}
+            projectId={projectId}
+            ctx={manual}
+            otherPart={roles.size > 1 ? (site.role === "crm" ? "site" : "crm") : null}
+            many={sites.length > 1}
+            patch={patch}
+            onStatus={onStatus}
+          />
+        ) : (
+          <SiteBlock key={site.id} site={site} projectId={projectId} clientId={clientId} many={sites.length > 1} pending={pending} run={run} />
+        )
+      )}
 
       {error && <p className="dl-error">{error}</p>}
     </div>

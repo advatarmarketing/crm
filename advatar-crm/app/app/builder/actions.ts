@@ -212,9 +212,19 @@ export async function archiveBuild(id: string, archived: boolean): Promise<{ ok:
   const project = await loadOwn(session.db, id);
   if (!project) return { ok: false, error: "That build wasn't found." };
   if (!archived && project.status !== "archived") return { ok: true, status: project.status };
+  // Brought back: a site that's live (or being built) goes back to that,
+  // not to the brief.
+  const { data: siteRows } = archived ? { data: [] } : await session.db.from("build_sites").select("live_url, preview_url").eq("project_id", id);
+  const parts = (siteRows ?? []) as { live_url: string | null; preview_url: string | null }[];
   const status: BuildStatus = archived
     ? "archived"
-    : statusAfter(project.kind, project.brief, project.questions, checkedOrNoAi(project), "draft");
+    : parts.some((p) => p.live_url)
+      ? "live"
+      : parts.some((p) => p.preview_url)
+        ? "preview"
+        : parts.length
+          ? "building"
+          : statusAfter(project.kind, project.brief, project.questions, checkedOrNoAi(project), "draft");
   const { error } = await session.db.from("build_projects").update({ status }).eq("id", id);
   if (error) return { ok: false, error: "Couldn’t update it. Try again." };
   revalidatePath("/app/builder");
@@ -226,7 +236,11 @@ export async function deleteBuild(id: string): Promise<{ ok: true } | { ok: fals
   if (!session) return { ok: false, error: CEO_ONLY };
   const project = await loadOwn(session.db, id);
   if (!project) return { ok: false, error: "That build wasn't found." };
-  if (project.status === "live" || project.status === "building") return { ok: false, error: "A live or building site can't be deleted from here. Archive it instead." };
+  // Manual and linked builds made nothing on GitHub or Vercel themselves,
+  // so deleting one only removes it from here (0078).
+  const { data: modeRow } = await session.db.from("build_projects").select("mode").eq("id", id).maybeSingle();
+  const handMade = modeRow?.mode === "manual" || modeRow?.mode === "linked";
+  if (!handMade && (project.status === "live" || project.status === "building")) return { ok: false, error: "A live or building site can't be deleted from here. Archive it instead." };
   const { data: sites } = await session.db.from("build_sites").select("repo_full_name").eq("project_id", id);
   if ((sites ?? []).some((s: { repo_full_name: string | null }) => s.repo_full_name)) {
     return { ok: false, error: "This build already has its code on GitHub and hosting on Vercel. Archive it instead, or delete those there first." };

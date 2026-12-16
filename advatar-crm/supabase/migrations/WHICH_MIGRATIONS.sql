@@ -224,6 +224,10 @@ from (
     (
       '0077', 'Leads from client websites and CRMs (client page → Leads)',
       case when to_regclass('public.client_leads') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0078', 'Builder manual mode: build with Claude Code, link existing sites, portal buttons',
+      case when to_regclass('public.build_changes') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

@@ -38,7 +38,29 @@ async function authorise(req: Request): Promise<{ ok: true; site: KeySite & { cl
   if (!site) return { ok: false, res: err(401, "Unknown key.") };
   if (!site.clientId) return { ok: false, res: err(409, "This site isn't linked to a client in the Advatar CRM yet.") };
   if (!(await underLimit(site.id))) return { ok: false, res: err(429, "Too many requests. Slow down and retry.") };
+  await touchSite(site.id);
   return { ok: true, site: site as KeySite & { clientId: string } };
+}
+
+/** The site reported in with its key (0078; before that the column is missing and this does nothing). */
+async function touchSite(siteId: string) {
+  await (createAdminClient() as Db).from("build_sites").update({ last_seen_at: new Date().toISOString() }).eq("id", siteId);
+}
+
+/**
+ * POST /api/ingest/v1/heartbeat: the site says it's alive (daily, and
+ * whenever the CRM's "Check connection" calls its /api/advatar/ping).
+ * Works before the site is linked to a client, so the link can be
+ * checked first.
+ */
+export async function postHeartbeat(req: Request): Promise<NextResponse> {
+  const header = req.headers.get("authorization") ?? "";
+  const key = header.replace(/^Bearer\s+/i, "").trim();
+  const site = key ? await siteForKey(key).catch(() => null) : null;
+  if (!site) return err(401, "Unknown key.");
+  if (!(await underLimit(site.id))) return err(429, "Too many requests. Slow down and retry.");
+  await touchSite(site.id);
+  return NextResponse.json({ ok: true, linked: !!site.clientId }, { headers: { "cache-control": "no-store" } });
 }
 
 async function tellCeo(db: Db, site: KeySite & { clientId: string }, title: string, body: string) {
