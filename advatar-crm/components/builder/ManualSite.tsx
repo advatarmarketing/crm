@@ -9,6 +9,7 @@ import {
   makeKeyAction,
   packStepAction,
   portalButtonAction,
+  portalStatsAction,
   saveLinksAction,
 } from "@/app/app/builder/manual-actions";
 import { notifyLeadsAction } from "@/app/app/builder/build-actions";
@@ -327,7 +328,7 @@ export function ManualSite({
             <summary>Leads, key and settings</summary>
             <LeadsAndKey site={site} projectId={projectId} clientId={ctx.clientId} origin={ctx.origin} patch={patch} />
             <div className="mp-links-again">
-              <b>Change the live address or code store</b>
+              <b>Change the live address{site.role === "crm" ? ", code store or lead link" : " or code store"}</b>
               <LinksForm site={site} projectId={projectId} patch={patch} onStatus={onStatus} />
             </div>
           </details>
@@ -414,6 +415,7 @@ function EnvTable({ site, projectId, origin, needsDatabase }: { site: SiteView; 
 function LinksForm({ site, projectId, patch, onStatus }: { site: SiteView; projectId: string; patch: (s: SiteView) => void; onStatus?: (s: BuildStatus) => void }) {
   const [url, setUrl] = useState(site.liveUrl ?? "");
   const [repo, setRepo] = useState(site.manual.repoUrl ?? "");
+  const [lead, setLead] = useState(site.manual.leadLink ?? "");
   const [block, setBlock] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -425,13 +427,15 @@ function LinksForm({ site, projectId, patch, onStatus }: { site: SiteView; proje
     const h = parseHandback(text, process.env.NODE_ENV !== "production");
     if (h.siteUrl) setUrl(h.siteUrl);
     if (h.repo) setRepo(h.repo);
-    setNote(h.siteUrl || h.repo ? `Read it: ${[h.siteUrl && "live address", h.repo && "code store"].filter(Boolean).join(" and ")} filled in below.` : text.trim() ? "Couldn't find site_url or repo in that. Type them in below instead." : null);
+    if (h.leadUrl) setLead(h.leadUrl);
+    const got = [h.siteUrl && "live address", h.repo && "code store", h.leadUrl && "lead link"].filter(Boolean) as string[];
+    setNote(got.length ? `Read it: ${got.join(", ").replace(/, ([^,]*)$/, " and $1")} filled in below.` : text.trim() ? "Couldn't find site_url or repo in that. Type them in below instead." : null);
   }
 
   function save() {
     setError(null);
     start(async () => {
-      const res = await saveLinksAction(projectId, site.id, url, repo);
+      const res = await saveLinksAction(projectId, site.id, url, repo, site.manual.phase2 || lead.trim() ? lead : undefined);
       if (!res.ok) return setError(res.error);
       const next = res.sites.find((s) => s.id === site.id);
       if (next) patch(next);
@@ -458,6 +462,13 @@ function LinksForm({ site, projectId, patch, onStatus }: { site: SiteView; proje
           <input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="https://github.com/owner/name" data-testid="mp-repo" />
         </label>
       </div>
+      {site.role === "crm" && (
+        <label className="pe-field">
+          <span className="bd-label">Link to one lead in their CRM (optional)</span>
+          <input value={lead} onChange={(e) => setLead(e.target.value)} placeholder="https://their-crm.vercel.app/leads/{external_id}" data-testid="mp-lead-url" />
+          <span className="bd-hint">Adds “View in their CRM” to each lead on the client’s Leads tab. {"{external_id}"} is swapped for the lead’s id.</span>
+        </label>
+      )}
       <p className="bd-hint">The live address is in Vercel, on the project's page under Domains.</p>
       <div className="bd-build-row">
         <button type="button" className="btn btn-primary" onClick={save} disabled={pending || !url.trim()}>
@@ -539,6 +550,7 @@ function ConnectionBox({ site, projectId, patch }: { site: SiteView; projectId: 
 
 function PortalSwitch({ site, projectId, clientName, clientId }: { site: SiteView; projectId: string; clientName: string | null; clientId: string | null }) {
   const [on, setOn] = useState(site.manual.portalButton);
+  const [stats, setStats] = useState(site.manual.portalStats);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (!clientId) return <p className="bd-hint">Link this to a client to give them a button to it on their portal.</p>;
@@ -564,7 +576,32 @@ function PortalSwitch({ site, projectId, clientName, clientId }: { site: SiteVie
         />
         Show a button to this {WHAT[site.role]} on {clientName ? `${clientName}'s` : "the client's"} portal
       </label>
-      <p className="bd-hint">They get a card on their home page that opens it in a new tab. Nothing else about it.</p>
+      <p className="bd-hint">They get a card on their home page that opens it in a new tab.</p>
+      {on && (
+        <>
+          <label className="pe-switch">
+            <input
+              type="checkbox"
+              checked={stats}
+              disabled={pending || !site.manual.phase2}
+              data-testid="mp-portal-stats"
+              onChange={(e) => {
+                const v = e.target.checked;
+                setStats(v);
+                start(async () => {
+                  const res = await portalStatsAction(projectId, site.id, v);
+                  if (!res.ok) {
+                    setStats(!v);
+                    setError(res.error);
+                  }
+                });
+              }}
+            />
+            Also show this month’s visitors and leads on that card
+          </label>
+          <p className="bd-hint">{site.manual.phase2 ? "Just the two numbers. Off unless you turn it on." : "Needs the 0079 database update."}</p>
+        </>
+      )}
       {error && <p className="dl-error">{error}</p>}
     </div>
   );

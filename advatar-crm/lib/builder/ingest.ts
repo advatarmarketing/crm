@@ -54,6 +54,7 @@ export interface KeySite {
   clientId: string | null;
   notify: boolean;
   projectName: string;
+  role: string;
 }
 
 /** The site a key belongs to, or null. */
@@ -62,12 +63,12 @@ export async function siteForKey(key: string): Promise<KeySite | null> {
   const db = createAdminClient() as Db;
   const { data } = await db
     .from("build_sites")
-    .select("id, notify_leads, build_projects!inner(client_id, name)")
+    .select("id, role, notify_leads, build_projects!inner(client_id, name)")
     .eq("ingest_key_hash", hashKey(key))
     .maybeSingle();
   if (!data) return null;
   const p = Array.isArray(data.build_projects) ? data.build_projects[0] : data.build_projects;
-  return { id: data.id, clientId: p?.client_id ?? null, notify: data.notify_leads !== false, projectName: p?.name ?? "" };
+  return { id: data.id, clientId: p?.client_id ?? null, notify: data.notify_leads !== false, projectName: p?.name ?? "", role: data.role ?? "site" };
 }
 
 /** At most `limit` requests a minute per site. */

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { ukDay } from "@/lib/builder/tracker-clean";
 import { StatTile } from "@/components/StatTile";
 import { Greeting } from "@/components/Greeting";
 import { firstName as firstNameOf } from "@/lib/names";
@@ -161,8 +163,22 @@ export default async function PortalOverviewPage() {
   // Their own website / CRM (0078): just a button to it. Before 0078 the
   // function doesn't exist and nothing shows.
   // (An error, e.g. before 0078, comes back as data: null; it doesn't throw.)
-  const { data: siteRows } = await (supabase as unknown as { rpc: (fn: string) => PromiseLike<{ data: unknown }> }).rpc("portal_sites");
-  const ownSites = (Array.isArray(siteRows) ? siteRows : []) as { id: string; role: "site" | "crm"; name: string; url: string }[];
+  type OwnSite = { id: string; role: "site" | "crm"; name: string; url: string; visitors_month?: number | null; leads_month?: number | null };
+  const readSites = async () => {
+    const { data } = await (supabase as unknown as { rpc: (fn: string) => PromiseLike<{ data: unknown }> }).rpc("portal_sites");
+    return (Array.isArray(data) ? data : []) as OwnSite[];
+  };
+  let ownSites = await readSites();
+  // 0079: where the CEO switched on visitor numbers, bring today's up to date first.
+  const withStats = ownSites.filter((x) => typeof x.visitors_month === "number");
+  if (withStats.length) {
+    const today = ukDay();
+    const yesterday = ukDay(new Date(Date.now() - 86_400_000));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const admin = createAdminClient() as any;
+    await Promise.all(withStats.map((x) => admin.rpc("site_refresh", { p_site: x.id, p_from: yesterday, p_to: today })));
+    ownSites = await readSites();
+  }
 
   const who = firstNameOf(profile.full_name, client?.name ?? "there");
   const serverHour = new Date().getHours();
@@ -242,6 +258,11 @@ export default async function PortalOverviewPage() {
                 <span className="portal-site-text">
                   <span className="portal-site-kind">{site.role === "crm" ? "Your CRM" : "Your website"}</span>
                   <span className="portal-site-host">{site.url.replace(/^https?:\/\//, "").replace(/\/$/, "")}</span>
+                  {typeof site.visitors_month === "number" && (
+                    <span className="portal-site-stats" data-testid="portal-site-stats">
+                      {site.visitors_month} visitor{site.visitors_month === 1 ? "" : "s"} · {site.leads_month ?? 0} lead{site.leads_month === 1 ? "" : "s"} this month
+                    </span>
+                  )}
                 </span>
                 <span className="btn portal-site-open">Open ↗</span>
               </a>

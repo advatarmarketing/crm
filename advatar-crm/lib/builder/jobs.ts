@@ -13,6 +13,7 @@ import { slugify } from "@/lib/builder/brief";
 import { toProject, toTemplate, PROJECT_COLUMNS, TEMPLATE_COLUMNS, type BuildProject } from "@/lib/builder/server";
 import type { BuildTemplate } from "@/lib/builder/instruction";
 import { loadExtras, NO_EXTRAS, type ManualExtras } from "@/lib/builder/manual-view";
+import { siteUrl } from "@/lib/site-url";
 
 /**
  * The build runner. A build, publish or edit is a job made of steps; each
@@ -209,6 +210,9 @@ async function stepAgent(ctx: Ctx): Promise<Result> {
       planSummary: ctx.project.plan_summary,
     });
     const s = await loadSettings(ctx.db);
+    // The site's tracker ID (0078); without it the leads-only connector text is used.
+    const { data: pub } = await ctx.db.from("build_sites").select("public_id").eq("id", ctx.site.id).maybeSingle();
+    const connector = pub?.public_id ? { origin: siteUrl(), publicId: pub.public_id as string, role: ctx.site.role as "site" | "crm" } : null;
     let description: string;
     let rubric: string;
     let checkout: string;
@@ -225,6 +229,7 @@ async function stepAgent(ctx: Ctx): Promise<Result> {
         history: await history(ctx),
         brief: instruction,
         retryNote: ctx.job.retry_note,
+        connector,
       });
       rubric = editRubric({ branch, request: ctx.job.request ?? "" });
     } else {
@@ -239,6 +244,7 @@ async function stepAgent(ctx: Ctx): Promise<Result> {
         instruction,
         retryNote: ctx.job.retry_note,
         otherPart: ctx.project.crm_template_id ? (ctx.site.role === "site" ? "crm" : "site") : null,
+        connector,
       });
       rubric = buildRubric({ role: ctx.site.role, branch, needsDatabase: ctx.site.needs_database });
     }

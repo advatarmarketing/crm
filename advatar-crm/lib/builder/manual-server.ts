@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ensureSites } from "@/lib/builder/jobs";
 import { missingRequired } from "@/lib/builder/brief";
 import { newKey } from "@/lib/builder/ingest";
-import { cleanRepoUrl, cleanSiteUrl } from "@/lib/builder/manual";
+import { cleanLeadLink, cleanRepoUrl, cleanSiteUrl } from "@/lib/builder/manual";
 import { toProject, PROJECT_COLUMNS } from "@/lib/builder/server";
 import { toChange, type ChangeRow, type CheckResult } from "@/lib/builder/manual-view";
 
@@ -65,7 +65,7 @@ async function recompute(db: Db, projectId: string) {
 }
 
 /** Saves the live address and code store (from the hand-back block or typed in). */
-export async function saveLinks(projectId: string, siteId: string, siteUrl: string, repoUrl: string): Promise<R<{ liveUrl: string; repoUrl: string | null }>> {
+export async function saveLinks(projectId: string, siteId: string, siteUrl: string, repoUrl: string, leadUrl?: string): Promise<R<{ liveUrl: string; repoUrl: string | null }>> {
   const db = createAdminClient() as Db;
   const found = await siteOf(db, projectId, siteId);
   if ("error" in found) return { ok: false, error: found.error! };
@@ -78,6 +78,12 @@ export async function saveLinks(projectId: string, siteId: string, siteUrl: stri
   }
   const { error } = await db.from("build_sites").update({ live_url: live, repo_url: repo }).eq("id", siteId);
   if (error) return { ok: false, error: "Couldn’t save it. Try again." };
+  if (leadUrl !== undefined) {
+    const link = leadUrl.trim() ? cleanLeadLink(leadUrl, allowLocal()) : null;
+    if (leadUrl.trim() && !link) return { ok: false, error: "The lead link doesn't look right. It should look like https://their-crm.vercel.app/leads/{external_id}." };
+    const saved = await db.from("build_sites").update({ lead_link: link }).eq("id", siteId);
+    if (saved.error && link) return { ok: false, error: "Saving the lead link needs the 0079 database update. The rest is saved." };
+  }
   await recompute(db, projectId);
   return { ok: true, liveUrl: live, repoUrl: repo };
 }
@@ -105,6 +111,13 @@ export async function setPackStep(projectId: string, siteId: string, step: strin
   const packDone = PACK_STEPS.filter((s) => set.has(s));
   await db.from("build_sites").update({ pack_done: packDone }).eq("id", siteId);
   return { ok: true, packDone };
+}
+
+/** 0079: show this month's visitors and leads on the client's portal card. */
+export async function setPortalStats(projectId: string, siteId: string, on: boolean): Promise<R> {
+  const db = createAdminClient() as Db;
+  const { error } = await db.from("build_sites").update({ portal_stats: on }).eq("id", siteId).eq("project_id", projectId);
+  return error ? { ok: false, error: NEED_0078 } : { ok: true };
 }
 
 export async function setPortalButton(projectId: string, siteId: string, on: boolean): Promise<R> {

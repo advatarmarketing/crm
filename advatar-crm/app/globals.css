@@ -95,6 +95,8 @@
   --chart-5: #d9a520;
   --chart-6: #0ea5a4;
   --chart-grid: rgba(22, 22, 48, 0.08);
+  --series-1: #257de0;
+  --series-prev: #8a8a99;
   --chart-track: rgba(22, 22, 48, 0.08);
 
   --overlay: rgba(20, 20, 40, 0.32);
@@ -209,6 +211,10 @@
     --chart-5: #ecc266;
     --chart-6: #2dd4bf;
     --chart-grid: rgba(255, 255, 255, 0.08);
+  --series-1: #338ced;
+  --series-prev: #8d8d9c;
+    --series-1: #338ced;
+    --series-prev: #8d8d9c;
     --chart-track: rgba(255, 255, 255, 0.1);
 
     --overlay: rgba(4, 4, 10, 0.62);
@@ -6532,3 +6538,71 @@ textarea.vsl-input {
 .mp .pe-switch { align-self: flex-start; display: flex; align-items: flex-start; gap: 8px; text-align: left; line-height: 1.45; }
 .mp .pe-switch input { flex: 0 0 auto; width: auto; margin-top: 2px; }
 .mp-more[open] > div + div { margin-top: 14px; }
+
+/* ---- Leads tab: pipeline and Advatar split (0079) ---- */
+.cl-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.cl-funnel, .cl-split { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); padding: 14px 16px; }
+.cl-funnel h3, .cl-split h3 { margin: 0 0 4px; font-size: 14px; }
+.cl-sub { margin: 0 0 10px; font-size: 12px; color: var(--text-3); }
+.cl-funnel ol { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cl-funnel li { display: grid; grid-template-columns: 84px 1fr 34px 40px; gap: 8px; align-items: center; font-size: 13px; }
+.cl-funnel li b { text-align: right; font-variant-numeric: tabular-nums; }
+.cl-step { font-size: 11.5px; color: var(--text-3); text-align: right; font-variant-numeric: tabular-nums; }
+.cl-split dl { margin: 6px 0 0; display: flex; flex-direction: column; gap: 10px; }
+.cl-split dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; flex-wrap: wrap; }
+.cl-split dt { color: var(--text-2); }
+.cl-split dd { margin: 0; font-variant-numeric: tabular-nums; }
+.cl-stage { display: block; font-size: 11.5px; color: var(--text-3); margin-top: 3px; }
+.cl-open { font-size: 12.5px; white-space: nowrap; }
+.cl-ext { font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
+
+/* ---- Website tab (0079) ---- */
+.ws { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.ws-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.ws-head .sh-range { max-width: 100%; overflow-x: auto; }
+.ws-sites { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; min-width: 0; }
+.ws-site-name { font-size: 15px; }
+.ws-open { font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
+.dashboard-widgets.ws-tiles { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.ws-tiles .stat-tile { min-width: 0 !important; }
+@media (max-width: 560px) { .dashboard-widgets.ws-tiles { grid-template-columns: 1fr 1fr; gap: 10px; } }
+.ws-card { padding: 14px 16px; min-width: 0; }
+.ws-card h3 { margin: 0 0 8px; font-size: 14px; }
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.ws-note { margin: 0 0 8px; font-size: 12px; color: var(--text-3); line-height: 1.45; }
+.ws-empty { margin: 0; font-size: 13px; color: var(--text-3); }
+.ws-table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+.ws-table th, .ws-table td { padding: 6px 0; border-bottom: 1px solid var(--border); text-align: left; font-weight: 400; }
+.ws-table thead th { font-size: 11.5px; color: var(--text-3); padding-top: 0; }
+.ws-table .num { text-align: right; width: 64px; font-variant-numeric: tabular-nums; }
+.ws-table tbody th { padding-right: 10px; }
+.ws-table tr:last-child th, .ws-table tr:last-child td { border-bottom: 0; }
+.ws-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-bar { display: block; height: 4px; margin-top: 4px; border-radius: 999px; background: var(--chart-track); overflow: hidden; }
+.ws-bar i { display: block; height: 100%; background: var(--series-1); border-radius: inherit; }
+.ws-vitals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.ws-vitals li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; font-size: 13px; }
+.ws-vitals li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ws-vitals .ws-note { margin: 0; }
+.ws-vital-val { font-variant-numeric: tabular-nums; font-weight: 600; }
+.ws-setup h2 { margin: 0 0 6px; font-size: 16px; }
+.ws-setup p { font-size: 13px; color: var(--text-2); }
+.ws-tag { display: block; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 12px; overflow-wrap: anywhere; margin: 8px 0; }
+.wc { position: relative; width: 100%; }
+.wc svg { display: block; touch-action: pan-y; }
+.wc-legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-2); margin-bottom: 6px; flex-wrap: wrap; }
+.wc-legend span, .wc-tip span { display: inline-flex; align-items: center; gap: 6px; }
+.wc-key-bar { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--series-1); }
+.wc-key-line { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--series-prev); }
+.wc-grid { stroke: var(--chart-grid); stroke-width: 1; }
+.wc-axis { fill: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.wc-bar { fill: var(--series-1); opacity: 0.88; }
+.wc-bar.is-on { opacity: 1; }
+.wc-prev { fill: none; stroke: var(--series-prev); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.wc-hair { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+.wc-tip { position: absolute; top: 26px; transform: translateX(-50%); background: var(--pop); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-md); padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; pointer-events: none; white-space: nowrap; color: var(--text-1); }
+.wc-table { margin-top: 8px; font-size: 12.5px; }
+.wc-table summary { cursor: pointer; color: var(--text-2); }
+.wc-table table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.wc-table th, .wc-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.portal-site-stats { display: block; font-size: 12px; color: var(--text-3); margin-top: 2px; }

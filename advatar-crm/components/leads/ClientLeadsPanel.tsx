@@ -1,5 +1,5 @@
 import { StatTile } from "@/components/StatTile";
-import { STATUS_LABEL, leadStats, sourceLabel, type LeadRow } from "@/lib/leads";
+import { STATUS_LABEL, leadStats, leadUrl, sourceLabel, type LeadRow } from "@/lib/leads";
 
 const TONE: Record<string, string> = { new: "pill pill-info", contacted: "pill", booked: "pill pill-violet", won: "pill pill-ok", lost: "pill pill-danger" };
 
@@ -13,8 +13,9 @@ function money(n: number, currency = "GBP") {
  * commission owed on sales from Advatar's own leads when they have a
  * commission deal.
  */
-export function ClientLeadsPanel({ leads, salePct, connected }: { leads: LeadRow[]; salePct: number | null; connected: boolean }) {
+export function ClientLeadsPanel({ leads, salePct, connected, leadLinks = {} }: { leads: LeadRow[]; salePct: number | null; connected: boolean; leadLinks?: Record<string, string> }) {
   const s = leadStats(leads, salePct);
+  const top = Math.max(1, s.funnel[0]?.count ?? 0);
   const max = Math.max(1, ...s.bySource.map((x) => x.count));
   const delta = s.lastMonth ? Math.round(((s.thisMonth - s.lastMonth) / s.lastMonth) * 100) : null;
   return (
@@ -36,6 +37,49 @@ export function ClientLeadsPanel({ leads, salePct, connected }: { leads: LeadRow
             {s.commissionThisMonth !== null && (
               <StatTile label="Commission this month" value={money(s.commissionThisMonth)} hint={`${salePct}% of ${money(s.advatarSalesThisMonth)} from Advatar's leads`} tone={s.commissionThisMonth ? "ok" : "neutral"} />
             )}
+          </div>
+
+          <div className="cl-two">
+            <div className="cl-funnel" data-testid="cl-funnel">
+              <h3>Pipeline</h3>
+              <p className="cl-sub">All {s.allTime} leads so far: how many got at least this far.</p>
+              <ol>
+                {s.funnel.map((f, i) => (
+                  <li key={f.status}>
+                    <span className="cl-src">{f.label}</span>
+                    <span className="cl-bar" aria-hidden="true">
+                      <i style={{ width: `${(f.count / top) * 100}%` }} />
+                    </span>
+                    <b>{f.count}</b>
+                    <span className="cl-step">{i === 0 ? "" : s.funnel[i - 1].count ? `${Math.round((f.count / s.funnel[i - 1].count) * 100)}%` : "—"}</span>
+                  </li>
+                ))}
+              </ol>
+              {s.lost > 0 && <p className="cl-sub">{s.lost} lost along the way.</p>}
+            </div>
+            <div className="cl-split" data-testid="cl-split">
+              <h3>Advatar’s leads and the rest, this month</h3>
+              <dl>
+                <div>
+                  <dt>From Advatar</dt>
+                  <dd>
+                    <b>{s.advatarThisMonth}</b> leads · {money(s.advatarSalesThisMonth)} sales
+                  </dd>
+                </div>
+                <div>
+                  <dt>Everything else</dt>
+                  <dd>
+                    <b>{s.otherThisMonth}</b> leads · {money(s.otherSalesThisMonth)} sales
+                  </dd>
+                </div>
+                <div>
+                  <dt>All sales so far</dt>
+                  <dd>
+                    <b>{money(s.salesAllTime)}</b>
+                  </dd>
+                </div>
+              </dl>
+            </div>
           </div>
 
           {s.bySource.length > 0 && (
@@ -65,6 +109,9 @@ export function ClientLeadsPanel({ leads, salePct, connected }: { leads: LeadRow
                   <th>From</th>
                   <th>Status</th>
                   <th>Value</th>
+                  <th>
+                    <span className="sr-only">Open</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -85,8 +132,21 @@ export function ClientLeadsPanel({ leads, salePct, connected }: { leads: LeadRow
                     </td>
                     <td>
                       <span className={TONE[l.status] ?? "pill"}>{STATUS_LABEL[l.status]}</span>
+                      {l.stage && l.stage.toLowerCase() !== STATUS_LABEL[l.status].toLowerCase() && <span className="cl-stage">{l.stage}</span>}
                     </td>
                     <td>{l.value !== null ? money(Number(l.value), l.currency) : ""}</td>
+                    <td>
+                      {(() => {
+                        const url = l.site_id ? leadUrl(leadLinks[l.site_id], l.external_id) : null;
+                        return url ? (
+                          <a className="cl-open" href={url} target="_blank" rel="noopener noreferrer" data-testid="cl-open">
+                            View in their CRM ↗
+                          </a>
+                        ) : (
+                          <span className="cl-ext" title="The lead's number in their system">#{l.external_id.slice(0, 24)}</span>
+                        );
+                      })()}
+                    </td>
                   </tr>
                 ))}
               </tbody>

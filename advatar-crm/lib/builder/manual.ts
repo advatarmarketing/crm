@@ -44,18 +44,25 @@ export function connectorSpec(c: Connector): string {
   lines.push("   ```html");
   lines.push(`   ${trackerTag(c.origin, c.publicId)}`);
   lines.push("   ```");
-  lines.push('   In Next.js use `next/script` with `strategy="afterInteractive"` and keep the `data-site` attribute. It sets no cookies and stores nothing on the visitor\'s device.');
-  lines.push('   Mark the main actions so they can be counted: `data-advatar-goal="enquiry"` on the main contact or booking buttons, `"call"` on phone links, `"email"` on email links, and a short name of your own for anything else important (e.g. `"donate"`, `"book"`).');
+  lines.push('   In Next.js use `next/script` with `strategy="afterInteractive"` and keep the `data-site` attribute. It sets no cookies and stores nothing on the visitor\'s device, so it needs no cookie banner. It counts page views (also in single-page navigation), time on page, scrolling, clicks, forms started and sent, and loading speed by itself.');
+  lines.push('   Mark the main actions so they can be counted as goals: `data-advatar-goal="enquiry"` on the main contact or booking buttons, `"call"` on phone links, `"email"` on email links, and a short name of your own for anything else important (e.g. `"donate"`, `"book"`). For something that isn\'t a click (e.g. a booking confirmed in a widget), call `window.advatar?.goal("book")`.');
+  lines.push('   Give each form a short name with `data-advatar-form="contact"` (or `"booking"`, `"newsletter"`…). On the page-not-found page (Next.js `app/not-found.tsx`) add `<meta name="advatar:404" />` so broken links show up.');
   lines.push("2. **Settings.** The hosting has two settings: `ADVATAR_INGEST_URL` and `ADVATAR_CLIENT_KEY`. Use them only in server-side code (API routes, server actions), never in the browser. Never print, log or commit the key, and never ask me for it. If they aren't set (e.g. on your machine), skip sending without breaking anything.");
-  lines.push("3. **`lib/advatar.ts`** with `sendLead()`, `sendLeadEvent()` and `sendHeartbeat()`. Every call sends the headers `Authorization: Bearer {ADVATAR_CLIENT_KEY}` and `Content-Type: application/json`:");
-  lines.push('   - New lead: `POST {ADVATAR_INGEST_URL}/leads` with `{"external_id": "<your own unique id for the lead>", "name": "...", "email": "...", "phone": "...", "source": "<e.g. Website form, Instagram DM, Meta ads>", "utm_source": "...", "utm_medium": "...", "utm_campaign": "...", "page": "<page path>", "message": "...", "created_at": "<ISO time>"}`. Only `external_id` is required. Pass on the utm_* values from the page the visitor first landed on (carry them through hidden form fields).');
-  lines.push('   - Status change or sale: `POST {ADVATAR_INGEST_URL}/leads/{external_id}/events` with `{"type": "status", "status": "contacted|booked|won|lost"}` or `{"type": "sale", "value": 250, "currency": "GBP"}`.');
+  lines.push("3. **`lib/advatar.ts`** with `sendLead()`, `sendLeads()`, `sendLeadEvent()` and `sendHeartbeat()`. Every call sends the headers `Authorization: Bearer {ADVATAR_CLIENT_KEY}` and `Content-Type: application/json`:");
+  lines.push('   - New lead: `POST {ADVATAR_INGEST_URL}/leads` with `{"external_id": "<your own unique id for the lead>", "name": "...", "email": "...", "phone": "...", "source": "<e.g. Website form, Instagram DM, Meta ads>", "utm_source": "...", "utm_medium": "...", "utm_campaign": "...", "page": "<page path>", "message": "...", "created_at": "<ISO time>", "status": "new|contacted|booked|won|lost", "stage": "<your own stage name>", "value": 0, "extra": {"<field>": "<value>"}}`. Only `external_id` is required. `extra` holds up to 30 short business fields of your own (text, numbers or true/false; under 4KB), e.g. `{"ring_size": "M", "budget": 2500}`. Sending the same `external_id` again updates the lead; where it first came from is kept.');
+  lines.push("   - Where leads came from: when a visitor first lands with `utm_source`, `utm_medium` or `utm_campaign` in the address, keep them (sessionStorage, first visit wins) and send them with any lead they make, through hidden form fields.");
+  lines.push('   - Many at once: `POST {ADVATAR_INGEST_URL}/leads/batch` with `{"leads": [ … up to 100 leads … ]}`. The answer lists how each one went.');
+  lines.push('   - Status change or sale: `POST {ADVATAR_INGEST_URL}/leads/{external_id}/events` with `{"type": "status", "status": "contacted|booked|won|lost", "stage": "<your own stage name>"}` (send `stage` alone when only the stage name changed) or `{"type": "sale", "value": 250, "currency": "GBP"}`.');
   lines.push(`   - Heartbeat: \`POST {ADVATAR_INGEST_URL}/heartbeat\` with \`{"kind": "${c.role === "crm" ? "crm" : "website"}"}\`.`);
   lines.push("   - Never make a visitor wait for these or show them an error from them. Retry a failed send a few times in the background. Sending the same lead again is safe.");
   lines.push('4. **`GET /api/advatar/ping`**: calls `sendHeartbeat()` and returns `{"ok": true}` only if Advatar answered with a 2xx, otherwise `{"ok": false}`. Never return the key or error details. Add a daily Vercel cron for it in vercel.json (e.g. `"0 6 * * *"`). The Advatar CRM calls this route to check the connection.');
   if (c.role === "crm") {
     lines.push("");
-    lines.push("In the CRM: send every new lead (including ones typed in by hand, e.g. from an Instagram DM) with `sendLead`, every move to a new stage with a status event (map the CRM's own stages onto contacted, booked, won or lost), and every sale with its amount.");
+    lines.push("In the CRM:");
+    lines.push("- Send every new lead with `sendLead`, every move to a new stage with a status event (map the CRM's own stages onto contacted, booked, won or lost, and send the stage's own name as `stage`), and every sale with its amount.");
+    lines.push("- Add a quick **Add a lead** form for leads that arrive by Instagram or Facebook DM, WhatsApp, phone or walk-in: name, handle or phone, where they came from (a list: Instagram DM, Facebook DM, TikTok, WhatsApp, Phone, Walk-in, Referral, Other) and a note. It saves the lead and sends it with `sendLead` with that as `source`.");
+    lines.push("- Nightly catch-up: `GET /api/advatar/sync` (protected by Vercel's `CRON_SECRET`) sends every lead created or changed in the last 48 hours with `sendLeads` (100 at a time), so nothing is missed if a send failed. Add a daily cron for it in vercel.json (e.g. `\"30 2 * * *\"`).");
+    lines.push("- Each lead has its own page at a stable address (e.g. `/leads/{id}`), so the Advatar CRM can link straight to it.");
   } else {
     lines.push("");
     lines.push("On the website: every enquiry, contact, booking or sign-up form sends each submission with `sendLead` (from the server), as well as whatever else it does.");
@@ -70,6 +77,7 @@ function handbackBlock(role: Role): string {
     `role: ${role === "crm" ? "crm" : "website"}`,
     "site_url: <its live address if you know it, otherwise: add after Vercel>",
     "repo: https://github.com/<owner>/<name>",
+    ...(role === "crm" ? ["lead_url: <the address of one lead's page, with {external_id} where the lead's id goes, e.g. https://…/leads/{external_id}>"] : []),
     "END",
     "```",
   ].join("\n");
@@ -175,7 +183,7 @@ export function changePrompt(p: ChangePromptInput): string {
   }
   lines.push("");
   lines.push("## Rules");
-  lines.push(`- Keep the Advatar connection working: the tracker tag (\`data-site="${p.connector.publicId}"\`), \`lib/advatar.ts\`, \`/api/advatar/ping\` and its daily cron, and the ADVATAR_* settings. If the change adds a form, send its submissions with \`sendLead\`. If the connection is missing, add it as described below.`);
+  lines.push(`- Keep the Advatar connection working: the tracker tag (\`data-site="${p.connector.publicId}"\`), \`lib/advatar.ts\`, \`/api/advatar/ping\`${p.role === "crm" ? ", \`/api/advatar/sync\`" : ""} and their daily crons, the goal and form markers, and the ADVATAR_* settings. If the change adds a form, give it a \`data-advatar-form\` name and send its submissions with \`sendLead\`; mark new main buttons with \`data-advatar-goal\`. If any part of the connection below is missing, add it.`);
   lines.push("- Don't change any settings' values and never ask me for keys.");
   lines.push("- UK English. Phone first. Accessible. Keep page titles and descriptions good for search.");
   if (p.hasDatabase !== false) {
@@ -213,7 +221,7 @@ export function connectPrompt(p: ConnectPromptInput): string {
       "3. Search basics: only add what's missing, and don't change any wording visitors see. A unique page title and meta description on every page, one main heading (H1) per page, alt text on images, sitemap.xml, a robots.txt that points to it, canonical tags, Open Graph tags for sharing, and JSON-LD structured data describing the organisation (Organization, NGO, LocalBusiness or a more specific type, whichever fits)."
     );
   } else {
-    lines.push("3. Send the leads it already holds too: a one-off script or route that sends every existing lead with `sendLead` (safe to repeat), and tell me how to run it.");
+    lines.push("3. Send the leads it already holds too: a one-off script or route that sends every existing lead with `sendLeads` (100 at a time; safe to repeat), and tell me how to run it.");
   }
   lines.push("4. Run the project's build, lint and type checks and fix every error.");
   lines.push("5. Commit, push, open a pull request into main and give me its link to merge.");
@@ -267,6 +275,27 @@ export function cleanSiteUrl(input: string, allowLocal = false): string | null {
   return `${u.protocol}//${u.host}${path}`;
 }
 
+/**
+ * How to open one lead in the client's own CRM, e.g.
+ * https://their-crm.vercel.app/leads/{external_id}. Without the
+ * {external_id} placeholder the lead's id is added on the end.
+ */
+export function cleanLeadLink(input: string, allowLocal = false): string | null {
+  const s = input.trim().replace(/[)>.,;]+$/, "");
+  if (!s || s.length > 300) return null;
+  let u: URL;
+  try {
+    u = new URL(s.split("{external_id}").join("x"));
+  } catch {
+    return null;
+  }
+  const local = /^(localhost|127\.0\.0\.1)$/.test(u.hostname);
+  if (u.protocol !== "https:" && !(allowLocal && local && u.protocol === "http:")) return null;
+  if (u.username || u.password) return null;
+  if (!local && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname)) return null;
+  return s;
+}
+
 /** A GitHub repository as https://github.com/owner/name; null if it isn't one. */
 export function cleanRepoUrl(input: string): string | null {
   const s = input.trim().replace(/[)>.,;]+$/, "").replace(/\.git$/, "");
@@ -276,7 +305,7 @@ export function cleanRepoUrl(input: string): string | null {
 }
 
 /** Reads Claude Code's hand-back block (or any text with site_url:/repo: lines). */
-export function parseHandback(text: string, allowLocal = false): { siteUrl: string | null; repo: string | null; role: Role | null } {
+export function parseHandback(text: string, allowLocal = false): { siteUrl: string | null; repo: string | null; role: Role | null; leadUrl: string | null } {
   const field = (name: string) => {
     const m = text.match(new RegExp(`^\\s*[-*]?\\s*${name}\\s*:\\s*(.+?)\\s*$`, "im"));
     return m ? m[1].replace(/^[`<"']+|[`>"']+$/g, "") : null;
@@ -284,7 +313,9 @@ export function parseHandback(text: string, allowLocal = false): { siteUrl: stri
   const site = field("site_url");
   const repo = field("repo");
   const role = field("role");
+  const lead = field("lead_url");
   return {
+    leadUrl: lead && !/^(none|n\/a|-)$/i.test(lead) ? cleanLeadLink(lead, allowLocal) : null,
     siteUrl: site ? cleanSiteUrl(site, allowLocal) : null,
     repo: repo ? cleanRepoUrl(repo) : null,
     role: role ? (/crm/i.test(role) ? "crm" : /web|site/i.test(role) ? "site" : null) : null,

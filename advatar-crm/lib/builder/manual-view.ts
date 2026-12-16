@@ -43,6 +43,12 @@ export interface ManualExtras {
   packDone: string[];
   portalButton: boolean;
   changes: ChangeRow[];
+  /** 0079: visitor numbers and leads on the client's portal card. */
+  portalStats: boolean;
+  /** 0079: how to open a lead in the client's own CRM ({external_id} filled in). */
+  leadLink: string | null;
+  /** 0079 has been run (the phase 2 switches can be saved). */
+  phase2: boolean;
 }
 
 export const NO_EXTRAS: ManualExtras = {
@@ -57,6 +63,9 @@ export const NO_EXTRAS: ManualExtras = {
   packDone: [],
   portalButton: true,
   changes: [],
+  portalStats: false,
+  leadLink: null,
+  phase2: false,
 };
 
 /** The manual-mode details for each site of a build (empty before 0078). */
@@ -64,7 +73,8 @@ export async function loadExtras(db: Db, projectId: string): Promise<Map<string,
   const out = new Map<string, ManualExtras>();
   const { data, error } = await db
     .from("build_sites")
-    .select("id, public_id, repo_url, has_code, last_seen_at, tracker_seen_at, tracker_host, check_result, pack_done, portal_button")
+    // "*" so this still works before 0079 adds lead_link.
+    .select("*")
     .eq("project_id", projectId);
   if (error) return out;
   const rows = (data ?? []) as Record<string, unknown>[];
@@ -85,6 +95,9 @@ export async function loadExtras(db: Db, projectId: string): Promise<Map<string,
       packDone: (r.pack_done as string[]) ?? [],
       portalButton: r.portal_button !== false,
       changes: ((changes ?? []) as Record<string, unknown>[]).filter((c) => c.site_id === r.id).map(toChange),
+      portalStats: r.portal_stats === true,
+      leadLink: (r.lead_link as string) ?? null,
+      phase2: "lead_link" in r,
     });
   }
   return out;

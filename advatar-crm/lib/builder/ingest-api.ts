@@ -2,7 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteForKey, underLimit, type KeySite } from "@/lib/builder/ingest";
-import { EventIn, LeadIn, fromAdvatar, sourceLabel } from "@/lib/leads";
+import { BatchIn, EventIn, LeadIn, fromAdvatar, sourceLabel } from "@/lib/leads";
 
 /**
  * The connector API that client sites and CRMs call (server to server,
@@ -14,16 +14,17 @@ import { EventIn, LeadIn, fromAdvatar, sourceLabel } from "@/lib/leads";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
 const MAX_BYTES = 20_000;
+const BATCH_MAX_BYTES = 600_000;
 
 function err(status: number, message: string) {
   return NextResponse.json({ ok: false, error: message }, { status, headers: { "cache-control": "no-store" } });
 }
 
-async function readJson(req: Request): Promise<{ ok: true; body: unknown } | { ok: false; res: NextResponse }> {
+async function readJson(req: Request, max = MAX_BYTES): Promise<{ ok: true; body: unknown } | { ok: false; res: NextResponse }> {
   const len = Number(req.headers.get("content-length") ?? 0);
-  if (len > MAX_BYTES) return { ok: false, res: err(413, "Too large.") };
+  if (len > max) return { ok: false, res: err(413, "Too large.") };
   const text = await req.text();
-  if (text.length > MAX_BYTES) return { ok: false, res: err(413, "Too large.") };
+  if (text.length > max) return { ok: false, res: err(413, "Too large.") };
   try {
     return { ok: true, body: JSON.parse(text) };
   } catch {
@@ -78,16 +79,29 @@ async function tellCeo(db: Db, site: KeySite & { clientId: string }, title: stri
   }
 }
 
-export async function postLead(req: Request): Promise<NextResponse> {
-  const auth = await authorise(req);
-  if (!auth.ok) return auth.res;
-  const json = await readJson(req);
-  if (!json.ok) return json.res;
-  const parsed = LeadIn.safeParse(json.body);
-  if (!parsed.success) return err(400, `Check the fields: ${parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "body"} ${i.message}`).join("; ")}`);
+/** Before 0079 the stage / extra columns don't exist yet: save without them rather than lose the lead. */
+const NEW_COLS = ["stage", "extra"];
+function before0079<T extends Record<string, unknown>>(row: T): T {
+  return Object.fromEntries(Object.entries(row).filter(([k]) => !NEW_COLS.includes(k))) as T;
+}
+const missingColumn = (e: { code?: string; message?: string } | null) => !!e && (e.code === "PGRST204" || e.code === "42703" || /column/i.test(e.message ?? ""));
+
+async function addEvent(db: Db, row: Record<string, unknown>) {
+  const { error } = await db.from("client_lead_events").insert(row);
+  if (missingColumn(error)) await db.from("client_lead_events").insert(before0079(row));
+}
+
+type Upserted = { ok: true; id: string; created: boolean; who: string; from: string } | { ok: false; status: number; error: string };
+
+function issues(e: { issues: readonly { path: readonly PropertyKey[]; message: string }[] }) {
+  return `Check the fields: ${e.issues.slice(0, 3).map((i) => `${i.path.map(String).join(".") || "body"} ${i.message}`).join("; ")}`;
+}
+
+/** Saves one lead (new, or an update to one already sent with the same external_id). */
+async function upsertLead(db: Db, site: KeySite & { clientId: string }, body: unknown): Promise<Upserted> {
+  const parsed = LeadIn.safeParse(body);
+  if (!parsed.success) return { ok: false, status: 400, error: issues(parsed.error) };
   const l = parsed.data;
-  const db = createAdminClient() as Db;
-  const site = auth.site;
 
   const fields = {
     name: l.name,
@@ -99,45 +113,109 @@ export async function postLead(req: Request): Promise<NextResponse> {
     utm_campaign: l.utm_campaign,
     page: l.page,
     message: l.message,
+    stage: l.stage,
     from_advatar: fromAdvatar(l),
     ...(l.status ? { status: l.status } : {}),
     ...(l.value !== null && l.value !== undefined ? { value: l.value } : {}),
     ...(l.currency ? { currency: l.currency.toUpperCase() } : {}),
     ...(l.status === "won" ? { won_at: new Date().toISOString() } : {}),
-    raw: json.body,
+    raw: body,
   };
+  const who = l.name ?? l.email ?? l.phone ?? "someone";
+  const from = `${sourceLabel(l)}${fields.from_advatar ? " (an Advatar lead)" : ""}`;
 
-  const { data: existing } = await db.from("client_leads").select("id").eq("site_id", site.id).eq("external_id", l.external_id).maybeSingle();
-  let id: string;
+  let { data: existing, error: readError } = await db.from("client_leads").select("id, extra, won_at, source, utm_source, utm_medium, utm_campaign").eq("site_id", site.id).eq("external_id", l.external_id).maybeSingle();
+  if (missingColumn(readError)) ({ data: existing } = await db.from("client_leads").select("id, won_at, source, utm_source, utm_medium, utm_campaign").eq("site_id", site.id).eq("external_id", l.external_id).maybeSingle());
   if (existing) {
     // Only what was sent changes; nothing is blanked by a partial resend.
     const patch: Record<string, unknown> = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null && v !== undefined));
-    // Only re-decide whose lead it is when the resend says where it came from.
+    // Where a lead first came from is kept: a later resend can't overwrite it.
+    for (const k of ["source", "utm_source", "utm_medium", "utm_campaign"] as const) if (existing[k]) delete patch[k];
     const toldOrigin = [l.from_advatar, l.utm_source, l.utm_medium, l.utm_campaign, l.source].some((v) => v !== null && v !== undefined);
-    if (!toldOrigin) delete patch.from_advatar;
-    await db.from("client_leads").update(patch).eq("id", existing.id);
-    await db.from("client_lead_events").insert({ lead_id: existing.id, kind: "updated" });
-    id = existing.id;
-  } else {
-    const { data: row, error } = await db
-      .from("client_leads")
-      .insert({ ...fields, client_id: site.clientId, site_id: site.id, external_id: l.external_id, lead_at: l.created_at ?? new Date().toISOString() })
-      .select("id")
-      .single();
-    if (error || !row) {
-      // Sent twice at the same moment: the other request saved it.
-      if (error?.code === "23505") return NextResponse.json({ ok: true, created: false }, { headers: { "cache-control": "no-store" } });
-      return err(500, "Couldn’t save the lead. Retry later.");
+    const firstOrigin = ["source", "utm_source", "utm_medium", "utm_campaign"].some((k) => existing[k]);
+    if (!toldOrigin || (firstOrigin && typeof l.from_advatar !== "boolean")) delete patch.from_advatar;
+    if (existing.won_at) delete patch.won_at;
+    if (l.extra) {
+      // Extra fields are merged: a resend adds or changes fields, null removes one.
+      const merged: Record<string, unknown> = { ...((existing.extra as Record<string, unknown> | null) ?? {}), ...l.extra };
+      for (const k of Object.keys(merged)) if (merged[k] === null) delete merged[k];
+      patch.extra = JSON.stringify(merged).length <= 4000 && Object.keys(merged).length <= 30 ? merged : l.extra;
     }
-    id = row.id;
-    await db.from("client_lead_events").insert({ lead_id: id, kind: "created", status: fields.status ?? "new" });
-    await tellCeo(db, site, `New lead for ${site.projectName.replace(/\s+(website|crm|website \+ crm)$/i, "")}: ${l.name ?? l.email ?? l.phone ?? "someone"}`, `From ${sourceLabel(l)}${fields.from_advatar ? " (an Advatar lead)" : ""}`);
+    let { error } = await db.from("client_leads").update(patch).eq("id", existing.id);
+    if (missingColumn(error)) ({ error } = await db.from("client_leads").update(before0079(patch)).eq("id", existing.id));
+    if (error) return { ok: false, status: 500, error: "Couldn’t save the lead. Retry later." };
+    await addEvent(db, { lead_id: existing.id, kind: "updated", stage: l.stage ?? null });
+    return { ok: true, id: existing.id, created: false, who, from };
   }
-  // Raw payloads are kept 30 days.
-  if (Math.random() < 0.1) {
-    await db.from("client_leads").update({ raw: null }).eq("client_id", site.clientId).lt("received_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).not("raw", "is", null);
+  const extra = l.extra ? Object.fromEntries(Object.entries(l.extra).filter(([, v]) => v !== null)) : null;
+  const newRow = { ...fields, extra, client_id: site.clientId, site_id: site.id, external_id: l.external_id, lead_at: l.created_at ?? new Date().toISOString() };
+  let { data: row, error } = await db.from("client_leads").insert(newRow).select("id").single();
+  if (missingColumn(error)) ({ data: row, error } = await db.from("client_leads").insert(before0079(newRow)).select("id").single());
+  if (error || !row) {
+    // Sent twice at the same moment: the other request saved it.
+    if (error?.code === "23505") {
+      const { data: again } = await db.from("client_leads").select("id").eq("site_id", site.id).eq("external_id", l.external_id).maybeSingle();
+      if (again) return { ok: true, id: again.id, created: false, who, from };
+    }
+    return { ok: false, status: 500, error: "Couldn’t save the lead. Retry later." };
   }
-  return NextResponse.json({ ok: true, id, created: !existing }, { status: existing ? 200 : 201, headers: { "cache-control": "no-store" } });
+  await addEvent(db, { lead_id: row.id, kind: "created", status: fields.status ?? "new", stage: l.stage ?? null });
+  return { ok: true, id: row.id, created: true, who, from };
+}
+
+function shortName(site: KeySite) {
+  return site.projectName.replace(/\s+(website|crm|website \+ crm)$/i, "");
+}
+
+/** Raw payloads are kept 30 days. */
+async function tidyRaw(db: Db, clientId: string) {
+  if (Math.random() >= 0.1) return;
+  await db.from("client_leads").update({ raw: null }).eq("client_id", clientId).lt("received_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).not("raw", "is", null);
+}
+
+export async function postLead(req: Request): Promise<NextResponse> {
+  const auth = await authorise(req);
+  if (!auth.ok) return auth.res;
+  const json = await readJson(req);
+  if (!json.ok) return json.res;
+  const db = createAdminClient() as Db;
+  const r = await upsertLead(db, auth.site, json.body);
+  if (!r.ok) return err(r.status, r.error);
+  if (r.created) await tellCeo(db, auth.site, `New lead for ${shortName(auth.site)}: ${r.who}`, `From ${r.from}`);
+  await tidyRaw(db, auth.site.clientId);
+  return NextResponse.json({ ok: true, id: r.id, created: r.created }, { status: r.created ? 201 : 200, headers: { "cache-control": "no-store" } });
+}
+
+/**
+ * POST /api/ingest/v1/leads/batch: up to 100 leads in one go, e.g. the
+ * nightly catch-up of the last 48 hours. Each is saved like a single
+ * lead (so resending is safe); the answer says how each one went.
+ */
+export async function postLeadsBatch(req: Request): Promise<NextResponse> {
+  const auth = await authorise(req);
+  if (!auth.ok) return auth.res;
+  const json = await readJson(req, BATCH_MAX_BYTES);
+  if (!json.ok) return json.res;
+  const parsed = BatchIn.safeParse(json.body);
+  if (!parsed.success) return err(400, "Send { \"leads\": [ … ] } with 1 to 100 leads.");
+  const db = createAdminClient() as Db;
+  const results: Record<string, unknown>[] = [];
+  const fresh: { who: string; from: string }[] = [];
+  for (const item of parsed.data.leads) {
+    const ext = item && typeof item === "object" && "external_id" in item ? String((item as { external_id: unknown }).external_id ?? "") : "";
+    const r = await upsertLead(db, auth.site, item);
+    if (r.ok) {
+      results.push({ external_id: ext, ok: true, id: r.id, created: r.created });
+      if (r.created) fresh.push({ who: r.who, from: r.from });
+    } else results.push({ external_id: ext, ok: false, error: r.error });
+  }
+  // A big catch-up gives one message, not one per lead.
+  if (fresh.length > 5) await tellCeo(db, auth.site, `${fresh.length} new leads for ${shortName(auth.site)}`, `Caught up from their ${auth.site.role === "crm" ? "CRM" : "website"}.`);
+  else for (const f of fresh) await tellCeo(db, auth.site, `New lead for ${shortName(auth.site)}: ${f.who}`, `From ${f.from}`);
+  await tidyRaw(db, auth.site.clientId);
+  const created = results.filter((r) => r.created).length;
+  const failed = results.filter((r) => !r.ok).length;
+  return NextResponse.json({ ok: failed === 0, created, updated: results.length - created - failed, failed, results }, { headers: { "cache-control": "no-store" } });
 }
 
 export async function postLeadEvent(req: Request, externalId: string): Promise<NextResponse> {
@@ -146,9 +224,9 @@ export async function postLeadEvent(req: Request, externalId: string): Promise<N
   const json = await readJson(req);
   if (!json.ok) return json.res;
   const parsed = EventIn.safeParse(json.body);
-  if (!parsed.success) return err(400, `Check the fields: ${parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "body"} ${i.message}`).join("; ")}`);
+  if (!parsed.success) return err(400, issues(parsed.error));
   const e = parsed.data;
-  if (e.type === "status" && !e.status) return err(400, "A status event needs a status.");
+  if (e.type === "status" && !e.status && !e.stage) return err(400, "A status event needs a status or a stage.");
   if (e.type === "sale" && (e.value === null || e.value === undefined)) return err(400, "A sale needs a value.");
   const db = createAdminClient() as Db;
   const ext = decodeURIComponent(externalId).slice(0, 200);
@@ -161,13 +239,15 @@ export async function postLeadEvent(req: Request, externalId: string): Promise<N
     patch.value = e.value;
     if (e.currency) patch.currency = e.currency.toUpperCase();
     if (!lead.won_at) patch.won_at = new Date().toISOString();
-  } else {
+  } else if (e.status) {
     patch.status = e.status;
     if (e.status === "won" && !lead.won_at) patch.won_at = new Date().toISOString();
     if (e.value !== null && e.value !== undefined) patch.value = e.value;
     if (e.currency) patch.currency = e.currency.toUpperCase();
   }
-  await db.from("client_leads").update(patch).eq("id", lead.id);
-  await db.from("client_lead_events").insert({ lead_id: lead.id, kind: e.type, status: (patch.status as string) ?? null, value: (patch.value as number) ?? null });
+  if (e.stage) patch.stage = e.stage;
+  const upd = await db.from("client_leads").update(patch).eq("id", lead.id);
+  if (missingColumn(upd.error) && Object.keys(before0079(patch)).length) await db.from("client_leads").update(before0079(patch)).eq("id", lead.id);
+  await addEvent(db, { lead_id: lead.id, kind: e.type, status: (patch.status as string) ?? null, value: (patch.value as number) ?? null, stage: e.stage ?? null });
   return NextResponse.json({ ok: true, id: lead.id }, { headers: { "cache-control": "no-store" } });
 }

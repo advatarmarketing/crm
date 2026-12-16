@@ -12,6 +12,7 @@ import {
   saveLinks,
   setPackStep,
   setPortalButton,
+  setPortalStats,
   startManual,
   updateLinked,
   type ChangeRow,
@@ -44,11 +45,11 @@ export async function startManualAction(projectId: string): Promise<{ ok: true; 
   }
 }
 
-export async function saveLinksAction(projectId: string, siteId: string, siteUrl: string, repoUrl: string): Promise<{ ok: true; sites: SiteView[]; status: string } | Fail> {
+export async function saveLinksAction(projectId: string, siteId: string, siteUrl: string, repoUrl: string, leadUrl?: string): Promise<{ ok: true; sites: SiteView[]; status: string } | Fail> {
   const s = await ceoSession();
   if (!s) return { ok: false, error: CEO_ONLY };
   try {
-    const res = await saveLinks(projectId, siteId, siteUrl, repoUrl);
+    const res = await saveLinks(projectId, siteId, siteUrl, repoUrl, leadUrl);
     if (!res.ok) return res;
     // Check straight away; the result shows on the site.
     await checkConnection(projectId, siteId).catch(() => null);
@@ -85,6 +86,18 @@ export async function portalButtonAction(projectId: string, siteId: string, on: 
   if (!s) return { ok: false, error: CEO_ONLY };
   try {
     return await setPortalButton(projectId, siteId, on);
+  } catch (e) {
+    return plain(e);
+  }
+}
+
+export async function portalStatsAction(projectId: string, siteId: string, on: boolean): Promise<{ ok: true } | Fail> {
+  const s = await ceoSession();
+  if (!s) return { ok: false, error: CEO_ONLY };
+  try {
+    const res = await setPortalStats(projectId, siteId, on);
+    if (res.ok) revalidatePath("/app/portal");
+    return res.ok ? res : { ok: false, error: "Run the 0079 database update in Supabase first." };
   } catch (e) {
     return plain(e);
   }

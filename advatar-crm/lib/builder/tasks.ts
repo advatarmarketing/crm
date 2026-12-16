@@ -1,3 +1,4 @@
+import { connectorSpec, type Connector } from "@/lib/builder/manual";
 /**
  * What the AI builder is asked to do in a session, and the checklist its
  * work is graded against. Pure: no database, no server-only imports.
@@ -39,6 +40,8 @@ export interface BuildTaskInput {
   retryNote: string | null;
   /** For a two-part build: the other part's role. */
   otherPart: "site" | "crm" | null;
+  /** The full connection (tracker + leads) when the site's public ID is known (0078+). */
+  connector?: Connector | null;
 }
 
 export function buildTask(t: BuildTaskInput): string {
@@ -81,7 +84,7 @@ export function buildTask(t: BuildTaskInput): string {
     lines.push(t.retryNote.trim().slice(0, 6000));
   }
   lines.push("");
-  lines.push(CONNECTOR_SPEC);
+  lines.push(t.connector ? connectorSpec(t.connector) : CONNECTOR_SPEC);
   lines.push("");
   lines.push("## Build instruction");
   lines.push(t.instruction.trim());
@@ -89,6 +92,8 @@ export function buildTask(t: BuildTaskInput): string {
 }
 
 export interface EditTaskInput {
+  /** The full connection (tracker + leads) when the site's public ID is known (0078+). */
+  connector?: Connector | null;
   role: "site" | "crm";
   baseBranch: string;
   branch: string;
@@ -131,7 +136,7 @@ export function editTask(t: EditTaskInput): string {
     lines.push(t.retryNote.trim().slice(0, 6000));
   }
   lines.push("");
-  lines.push(CONNECTOR_SPEC);
+  lines.push(t.connector ? connectorSpec(t.connector) : CONNECTOR_SPEC);
   lines.push("");
   lines.push("## The original brief (for context)");
   lines.push(t.brief.trim().slice(0, 12000));
