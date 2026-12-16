@@ -35,16 +35,37 @@ export const LeadIn = z.object({
   status: z.enum(LEAD_STATUSES).optional().nullable(),
   value: z.number().nonnegative().max(1e9).optional().nullable(),
   currency: z.string().regex(/^[A-Za-z]{3}$/).optional().nullable(),
+  // The client CRM's own stage name, e.g. "Viewing booked" (0079).
+  stage: text(100),
+  // A few business fields of the CRM's own, e.g. { ring_size: "M", budget: 2500 } (0079).
+  extra: z
+    .record(z.string().min(1).max(60), z.union([z.string().max(500), z.number(), z.boolean(), z.null()]))
+    .refine((o) => Object.keys(o).length <= 30, "has more than 30 fields")
+    .refine((o) => JSON.stringify(o).length <= 4000, "is over 4KB")
+    .optional()
+    .nullable(),
 });
 export type LeadInput = z.infer<typeof LeadIn>;
 
 export const EventIn = z.object({
   type: z.enum(["status", "sale"]),
   status: z.enum(LEAD_STATUSES).optional().nullable(),
+  // The CRM's own stage name; a status event may send just this (0079).
+  stage: text(100),
   value: z.number().nonnegative().max(1e9).optional().nullable(),
   currency: z.string().regex(/^[A-Za-z]{3}$/).optional().nullable(),
 });
 export type EventInput = z.infer<typeof EventIn>;
+
+/** Up to 100 leads in one go (e.g. the nightly catch-up). */
+export const BatchIn = z.object({ leads: z.array(z.unknown()).min(1).max(100) });
+
+/** Opening a lead in the client's own CRM: the site's lead link with {external_id} filled in. */
+export function leadUrl(template: string | null | undefined, externalId: string): string | null {
+  if (!template || !/^https?:\/\//i.test(template)) return null;
+  const enc = encodeURIComponent(externalId);
+  return template.includes("{external_id}") ? template.split("{external_id}").join(enc) : `${template.replace(/\/+$/, "")}/${enc}`;
+}
 
 /**
  * Was this lead brought in by Advatar? Said outright by the site, or read
@@ -87,6 +108,9 @@ export interface LeadRow {
   won_at: string | null;
   lead_at: string;
   message: string | null;
+  stage?: string | null;
+  site_id?: string | null;
+  extra?: Record<string, unknown> | null;
 }
 
 export interface LeadStats {
@@ -99,7 +123,16 @@ export interface LeadStats {
   advatarSalesThisMonth: number;
   commissionThisMonth: number | null;
   allTime: number;
+  /** How many leads got at least this far (lost leads count only as "new"). */
+  funnel: { status: LeadStatus; label: string; count: number }[];
+  lost: number;
+  advatarThisMonth: number;
+  otherThisMonth: number;
+  otherSalesThisMonth: number;
+  salesAllTime: number;
 }
+
+const FUNNEL: LeadStatus[] = ["new", "contacted", "booked", "won"];
 
 function monthStart(d: Date, back = 0) {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 1));
@@ -130,5 +163,11 @@ export function leadStats(leads: LeadRow[], salePct: number | null, now = new Da
     advatarSalesThisMonth: Math.round(advatarSales * 100) / 100,
     commissionThisMonth: salePct === null ? null : Math.round(advatarSales * salePct) / 100,
     allTime: leads.length,
+    funnel: FUNNEL.map((st, i) => ({ status: st, label: STATUS_LABEL[st], count: leads.filter((l) => l.status !== "lost" && FUNNEL.indexOf(l.status) >= i).length + (i === 0 ? leads.filter((l) => l.status === "lost").length : 0) })),
+    lost: leads.filter((l) => l.status === "lost").length,
+    advatarThisMonth: month.filter((l) => l.from_advatar).length,
+    otherThisMonth: month.filter((l) => !l.from_advatar).length,
+    otherSalesThisMonth: Math.round((sales - advatarSales) * 100) / 100,
+    salesAllTime: Math.round(leads.filter((l) => l.status === "won").reduce((t, l) => t + (Number(l.value) || 0), 0) * 100) / 100,
   };
 }
