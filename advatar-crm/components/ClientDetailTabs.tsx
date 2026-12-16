@@ -435,7 +435,7 @@ export function ClientDetailTabs({
 
       {/* Mounted with the tab, like the planner above — its two
           queries are only worth making when somebody looks. */}
-      {tab === "calendar" && <ClientCalendarPanel clientId={client.id} />}
+      {tab === "calendar" && <ClientCalendarPanel clientId={client.id} editable={canAssign} />}
 
       {tab === "package" && servicePanel}
       {tab === "package" && (

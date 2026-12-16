@@ -414,6 +414,32 @@ calls, meetings and deadlines. Edits, dedicated working time and joint
 sessions/classes are team-only: they stay in the list under the calendar
 for the team but never show to the client.
 
+### Adding, moving and removing on a client's calendar
+
+Needs database update **0081**. For the CEO, and an operations manager on
+that client. **Click any day** on the client's Calendar tab (empty days
+too). The box underneath lists everything on that day:
+
+- **+ Add to this day**: choose the kind (Shoot day, Call, Meeting,
+  Deadline, Other), a name, a time (leave it empty for all day) and,
+  if you like, where or a short note. It's attached to this client and
+  shows in their portal straight away.
+- **A shoot day worked out from the videos**: **Remove** takes it off
+  their calendar and it stays off (the videos and their dates aren't
+  changed). **Move to another day** books a shoot day on the new day
+  instead.
+- **A video's posting day**: **Move to another day** changes the video's
+  date, on the Videos schedule too. **Take off the calendar** sets it back
+  to "not scheduled yet" on the Videos schedule, where you can give it a
+  new day. A video that has already gone out only has **Remove from
+  calendar**; it's still marked as posted.
+- **A booking** (call, meeting, booked shoot day…): **Move to another day**
+  (same time) or **Remove**.
+
+If something was taken off by mistake, the day box says how many items
+have been taken off: **Put them back** brings them all back. Clients can't
+add or remove anything on their own calendar.
+
 ## Professional Replier (Messages)
 
 A tab on **Messages** for the CEO, operations managers (always, since database update 0070) and anyone else the CEO switches on (**Team access → Professional Replier**). Clients never see it.

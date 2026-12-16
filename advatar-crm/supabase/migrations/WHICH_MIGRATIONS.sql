@@ -236,6 +236,10 @@ from (
     (
       '0080', '"Your service" for every client: what we deliver, no prices (client page → Package)',
       case when to_regclass('public.client_service') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0081', 'Add, move and remove things on each client''s calendar (client page → Calendar)',
+      case when to_regclass('public.client_calendar_hidden') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;
