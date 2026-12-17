@@ -398,6 +398,22 @@ Needs database update **0086**.
 - Until anything has been dragged, a list reads as before: urgent first,
   then by due date.
 
+## The to-do lists from your notes (on the To-do page)
+
+Under **From your notes** on To-do, each item works like the to-dos above
+it:
+- **Drag the six dots** to put a note's list in order (no database update
+  needed). Items stay in their own note; the note on the Notes tab shows
+  the same order. Ticked-off items keep their place in the note.
+- **Click an item** to open the same edit box: what needs doing, how
+  urgent, the due date and the client. Save or Cancel. Overdue ones turn
+  red, like the to-dos above. How urgent, due date and client need
+  database update **0087**; until it's run, the box only changes the
+  wording.
+- **The cross** deletes the item from its note.
+- They're still private to you: nobody else sees them, and setting a client
+  doesn't show them to that client.
+
 ## Pinning to-dos to your dashboard
 
 Needs database update **0074**.

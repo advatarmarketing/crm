@@ -4,7 +4,7 @@ import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
 import { StatTile } from "@/components/StatTile";
 import { EmptyState } from "@/components/EmptyState";
 import { NoteTodoList } from "@/components/notes/NoteTodoList";
-import { loadNoteTodos } from "@/lib/notes";
+import { loadNoteTodos, withNoteItemDetails } from "@/lib/notes";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +70,7 @@ export default async function PortalTodoPage() {
   // Filtered to this login's own items: since 0040 a client can
   // read the to-do list inside a note the agency shared with them,
   // and the agency's working list is not the client's to-do list.
-  const noteTodos = await loadNoteTodos(supabase, user.id);
+  const { items: noteTodos, detailsAvailable: noteDetails } = await withNoteItemDetails(supabase, await loadNoteTodos(supabase, user.id));
 
   return (
     <main className="page">
@@ -159,7 +159,7 @@ export default async function PortalTodoPage() {
             Your own to-do lists from your Notes tab. Private to you — your team
             can&rsquo;t see these. Tick them off here or in the note.
           </p>
-          <NoteTodoList initial={noteTodos} notesHref="/app/portal/notes" />
+          <NoteTodoList initial={noteTodos} notesHref="/app/portal/notes" detailsAvailable={noteDetails} clients={[]} />
         </section>
       )}
     </main>
