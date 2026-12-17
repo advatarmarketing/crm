@@ -541,12 +541,11 @@ export async function ensureSites(db: Db, project: BuildProject): Promise<SiteRo
   const { data: tRows } = await db.from("build_templates").select("id, needs_database").in("id", ids.length ? ids : ["-"]);
   const needs = new Map(((tRows ?? []) as { id: string; needs_database: boolean }[]).map((t) => [t.id, !!t.needs_database]));
   for (const w of want) {
-    await db
-      .from("build_sites")
-      .upsert(
-        { project_id: project.id, role: w.role, template_id: w.template, needs_database: (w.template && needs.get(w.template)) || w.role === "crm" },
-        { onConflict: "project_id,role", ignoreDuplicates: true }
-      );
+    // A website + CRM app (0085) is one site that has its own database and CRM.
+    const app = project.kind === "app";
+    const row: Record<string, unknown> = { project_id: project.id, role: w.role, template_id: w.template, needs_database: app || (w.template && needs.get(w.template)) || w.role === "crm" };
+    if (app) row.has_crm = true;
+    await db.from("build_sites").upsert(row, { onConflict: "project_id,role", ignoreDuplicates: true });
   }
   const { data } = await db.from("build_sites").select(SITE_COLUMNS).eq("project_id", project.id).order("role", { ascending: false });
   return (data ?? []) as SiteRow[];

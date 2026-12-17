@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteForKey, underLimit, type KeySite } from "@/lib/builder/ingest";
 import { BatchIn, EventIn, LeadIn, fromAdvatar, sourceLabel } from "@/lib/leads";
+import { parseMetrics } from "@/lib/builder/metrics";
+import { ukDayOf } from "@/lib/web-performance";
 
 /**
  * The connector API that client sites and CRMs call (server to server,
@@ -250,4 +252,24 @@ export async function postLeadEvent(req: Request, externalId: string): Promise<N
   if (missingColumn(upd.error) && Object.keys(before0079(patch)).length) await db.from("client_leads").update(before0079(patch)).eq("id", lead.id);
   await addEvent(db, { lead_id: lead.id, kind: e.type, status: (patch.status as string) ?? null, value: (patch.value as number) ?? null, stage: e.stage ?? null });
   return NextResponse.json({ ok: true, id: lead.id }, { headers: { "cache-control": "no-store" } });
+}
+
+/**
+ * POST /api/ingest/v1/metrics (0085): an app's business numbers, as daily
+ * totals (e.g. students enrolled, fees collected). Never anything about a
+ * person. Sending the same day and key again replaces the number.
+ */
+export async function postMetrics(req: Request): Promise<NextResponse> {
+  const auth = await authorise(req);
+  if (!auth.ok) return auth.res;
+  const json = await readJson(req, 60_000);
+  if (!json.ok) return json.res;
+  const parsed = parseMetrics(json.body, ukDayOf(new Date().toISOString()));
+  if (!parsed.ok) return err(400, parsed.error);
+  const db = createAdminClient() as Db;
+  const now = new Date().toISOString();
+  const rows = parsed.rows.map((r) => ({ site_id: auth.site.id, day: r.day, key: r.key, label: r.label, value: r.value, unit: r.unit, currency: r.currency, updated_at: now }));
+  const { error } = await db.from("site_metrics").upsert(rows, { onConflict: "site_id,day,key" });
+  if (error) return err(error.code === "42P01" || /site_metrics/.test(error.message ?? "") ? 503 : 500, error.code === "42P01" ? "Business numbers aren't switched on in the Advatar CRM yet." : "Couldn’t save the numbers. Retry later.");
+  return NextResponse.json({ ok: true, saved: rows.length }, { headers: { "cache-control": "no-store" } });
 }

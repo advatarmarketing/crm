@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ensureSites } from "@/lib/builder/jobs";
+import { APP_STEPS } from "@/lib/builder/app-pack";
 import { missingRequired } from "@/lib/builder/brief";
 import { newKey } from "@/lib/builder/ingest";
 import { cleanLeadLink, cleanRepoUrl, cleanSiteUrl } from "@/lib/builder/manual";
@@ -24,7 +25,8 @@ const NEED_0078 = "Run migration 0078 in Supabase first (the SQL editor), then t
 /** Web addresses on this machine are only allowed while developing. */
 export const allowLocal = () => process.env.NODE_ENV !== "production";
 
-export const PACK_STEPS = ["repo", "claude", "prompt", "merge", "database", "vercel", "connect"] as const;
+/** The tick-off steps. A website + CRM app (0085) has the nine-step pack (app0–app8) instead of one prompt. */
+export const PACK_STEPS = ["repo", "claude", "prompt", "merge", "database", "vercel", "connect", ...APP_STEPS] as const;
 export type PackStep = (typeof PACK_STEPS)[number];
 
 async function siteOf(db: Db, projectId: string, siteId: string) {
@@ -76,8 +78,12 @@ export async function saveLinks(projectId: string, siteId: string, siteUrl: stri
     repo = cleanRepoUrl(repoUrl);
     if (!repo) return { ok: false, error: "That code store doesn't look right. It should look like https://github.com/owner/name." };
   }
+  const { data: before } = await db.from("build_projects").select("kind, client_id").eq("id", projectId).maybeSingle();
+  const firstLink = !found.site!.live_url;
   const { error } = await db.from("build_sites").update({ live_url: live, repo_url: repo }).eq("id", siteId);
   if (error) return { ok: false, error: "Couldn’t save it. Try again." };
+  // A website + CRM app (0085): the first hand-back also turns on the client's portal button.
+  if (firstLink && before?.kind === "app" && before?.client_id) await db.from("build_sites").update({ portal_button: true, has_crm: true }).eq("id", siteId);
   if (leadUrl !== undefined) {
     const link = leadUrl.trim() ? cleanLeadLink(leadUrl, allowLocal()) : null;
     if (leadUrl.trim() && !link) return { ok: false, error: "The lead link doesn't look right. It should look like https://their-crm.vercel.app/leads/{external_id}." };

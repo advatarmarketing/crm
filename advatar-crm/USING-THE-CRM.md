@@ -488,6 +488,14 @@ staff don't.
 - For a set time (e.g. the last month) each figure shows its change against
   the same length of time just before. "All time" has nothing to compare
   with.
+- **Business numbers** (migration **0085**): when the client's app (a
+  website + CRM in one, e.g. an online school) sends its daily totals, they
+  show here too, e.g. trial lessons booked, students enrolled, fees
+  collected, attendance. Amounts per day are added up over the time;
+  numbers that are a level (keys starting `active_` or `total_`, e.g. active
+  students) show the latest day's figure; percentages are averaged. They go
+  into saved reports and the written analysis as well. Never names: the app
+  can only send totals.
 - A part that isn't connected is left out (e.g. no Google numbers until
   Search Console is connected).
 - **Reports** made from Performance include it, as it was on the day the
@@ -1047,6 +1055,66 @@ When every part is linked the build becomes **Live**.
 **Leads, key and settings:** lead count, **Tell me about each new lead**, the Vercel settings again (with **Make a new key**), and changing the live address or code store. For a CRM there's also **Link to one lead in their CRM** (e.g. `https://their-crm.vercel.app/leads/{external_id}`); Claude Code gives it as `lead_url` in the hand-back block, so pasting the block fills it in. It adds **View in their CRM** to each lead on the client's Website → Leads.
 
 A build made with Claude Code can be deleted from here (it only removes it from the CRM; nothing on GitHub or Vercel is touched). Archiving and bringing back keeps it Live.
+
+### A website + CRM in one app, with logins (e.g. an online school)
+Needs migration **0085**. For a client whose website and CRM are one app where
+different people log in and see different things: the owner, managers,
+teachers, students, parents. Built with Claude Code only, one step at a time.
+
+1. **Builder → New build → Website + CRM in one app.** Pick a blueprint:
+   **Online school**, **Online Quran school** (adds the memorisation tracker
+   by surah, ayah and juz, tajweed notes, Arabic right-to-left with a Quran
+   font, certificates) or **Start blank**. Then the client (needed: its
+   numbers and leads go to them).
+2. **The brief** is filled from the client's details and brand kit first,
+   then the blueprint fills the rest of the empty boxes. Nothing typed is
+   ever replaced. It has:
+   - **What the app does:** the features, whether anyone is under 18, time
+     zones, safeguarding and privacy (parental consent, teachers never see a
+     family's contact details, DBS records, UK GDPR), and the **business
+     numbers** it should send Advatar each day.
+   - **Logins and roles:** a table, one row per kind of login: who, what
+     they see, what they can do, how they get an account. The school
+     blueprint starts with CEO (everything, including money), Manager
+     (everything except money settings and teacher pay), Teacher (own
+     classes and students: attendance, homework, progress), Student (own
+     timetable, lessons, homework, progress, payments) and Parent. **+ Add a
+     login** and **Remove** change it.
+   - **Enquiries and sign-ups:** stages (e.g. New → Trial booked → Trial
+     done → Enrolled), what to record, where enquiries come from, reminders.
+   - **Fill from the client's record** (any build linked to a client) fills
+     only empty boxes from the client record, brand kit, content plan
+     (mission, tone, fonts, colours, pillars), the website items of the
+     proposal they paid for, and logos/photos in Files. Each filled box
+     says where it came from. It never reads passwords.
+     **Fill blanks from the blueprint** does the same from the blueprint.
+3. **Build it with Claude Code.** The checklist is: make the GitHub code
+   store, open Claude Code, then **Check the brief**. The check lists what
+   must be fixed (e.g. a missing Parent login when some users are under 18,
+   no consent in safeguarding, a login row without "how they get an
+   account", business numbers that mention names) and what's worth a look.
+   The prompts only appear once it passes.
+4. **Nine prompts, one pull request each:** 0 Plan (writes PLAN.md and
+   stops for your OK), 1 Foundation (logins, roles, row-level security per
+   role, PASTE/VERIFY SQL, a test login per role), 2 Public website, 3 the
+   CEO/manager area, 4 the teacher area, 5 the student/parent area,
+   6 Payments and emails (Stripe monthly fees, family discounts), 7 the
+   Advatar connection (plus a one-off import of existing students and
+   enquiries), 8 Final check (role-by-role security, phone, accessibility,
+   speed). Each one says what to read first, exactly what to do, what not to
+   touch, a tick list, that build and tests must pass, and to give you the
+   pull request link. The supabase and Vercel steps sit where they're
+   needed. The page highlights the step you're on.
+5. **Link it back here:** paste the hand-back block from step 7 or 8. One
+   save links it to the client, checks the connection, turns on the
+   client's portal button, and it shows on the client's Website tab and
+   Performance.
+
+The Advatar connection for an app: the visitor tracker goes on public pages
+only (never behind a login); enquiries carry only the adult contact (the
+parent, or an adult student), never a child's details; and once a day the
+app sends its business numbers (`POST …/api/ingest/v1/metrics`, totals
+only: anything that looks like a person's details is refused).
 
 ### Linking a site that already exists (Builder → Link an existing site)
 For a website or CRM built before, by us or anyone else (e.g. a charity's site). Give it a name, the client, website or CRM, its address, and whether we have its code:

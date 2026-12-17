@@ -75,6 +75,65 @@ export interface WebPerf {
   website: WebPerfWebsite | null;
   crm: WebPerfCrm | null;
   google: WebPerfGoogle | null;
+  /** Business numbers an app sends each day (0085). Missing on reports saved before Phase 5. */
+  numbers?: WebPerfNumber[] | null;
+}
+
+/** One business number over the period, e.g. students enrolled or fees collected. */
+export interface WebPerfNumber {
+  key: string;
+  label: string;
+  unit: "count" | "money" | "hours" | "percent";
+  currency: string | null;
+  /** How it's worked out: added up over the days, the latest day's value, or the average. */
+  how: "total" | "latest" | "average";
+  value: number;
+  prev: number | null;
+  lastDay: string;
+}
+
+export interface MetricRow {
+  day: string;
+  key: string;
+  label: string | null;
+  value: number;
+  unit: string;
+  currency: string | null;
+}
+
+/** A number that is a level, not a day's amount (e.g. active_students): show the latest day's value. */
+export const isLevel = (key: string) => /^(active|total|current|open)_|_(now|level|count_now)$/.test(key);
+
+const titleOf = (key: string) => key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/** The business numbers for a period: totals added up, levels from the latest day, percents averaged. Pure. */
+export function numbersPart(rows: MetricRow[], p: { from: string; to: string; prevFrom: string | null; prevTo: string | null }): WebPerfNumber[] | null {
+  const byKey = new Map<string, MetricRow[]>();
+  for (const r of rows) {
+    const list = byKey.get(r.key) ?? [];
+    list.push(r);
+    byKey.set(r.key, list);
+  }
+  const out: WebPerfNumber[] = [];
+  for (const [key, list] of byKey) {
+    const now = list.filter((r) => r.day >= p.from && r.day <= p.to);
+    if (!now.length) continue;
+    const before = p.prevFrom && p.prevTo ? list.filter((r) => r.day >= p.prevFrom! && r.day <= p.prevTo!) : [];
+    const latest = [...now].sort((a, b) => (a.day < b.day ? 1 : -1))[0];
+    const unit = (["count", "money", "hours", "percent"].includes(latest.unit) ? latest.unit : "count") as WebPerfNumber["unit"];
+    const how: WebPerfNumber["how"] = unit === "percent" ? "average" : isLevel(key) ? "latest" : "total";
+    const work = (xs: MetricRow[]) => {
+      if (!xs.length) return null;
+      if (how === "total") return Math.round(xs.reduce((a, r) => a + Number(r.value), 0) * 100) / 100;
+      if (how === "average") return Math.round((xs.reduce((a, r) => a + Number(r.value), 0) / xs.length) * 10) / 10;
+      return Number([...xs].sort((a, b) => (a.day < b.day ? 1 : -1))[0].value);
+    };
+    const label = [...now].reverse().find((r) => r.label)?.label ?? list.find((r) => r.label)?.label ?? titleOf(key);
+    out.push({ key, label, unit, currency: latest.currency, how, value: work(now) ?? 0, prev: work(before), lastDay: latest.day });
+  }
+  if (!out.length) return null;
+  // Money first, then the rest, each in the order they were first sent.
+  return out.sort((a, b) => Number(b.unit === "money") - Number(a.unit === "money")).slice(0, 40);
 }
 
 export interface ChainStep {
@@ -257,7 +316,7 @@ export function money(n: number, currency = "GBP"): string {
 
 /** Has anything to show at all. */
 export function hasWebPerf(w: WebPerf | null | undefined): w is WebPerf {
-  return !!w && !!(w.website || w.crm || w.google);
+  return !!w && !!(w.website || w.crm || w.google || w.numbers?.length);
 }
 
 /** The figures for the written analysis (no names of people). */
@@ -288,6 +347,14 @@ export function webForAnalysis(w: WebPerf): Record<string, unknown> {
       sales_from_advatar: w.crm.fromAdvatarSales ? money(w.crm.fromAdvatarSales, w.crm.currency) : null,
       from_social: w.crm.fromSocial,
     },
+    business_numbers: w.numbers?.length
+      ? w.numbers.map((n) => ({
+          name: n.label,
+          value: n.unit === "money" ? money(n.value, n.currency ?? "GBP") : n.unit === "percent" ? `${n.value}%` : n.unit === "hours" ? `${n.value} hours` : n.value,
+          before: n.prev,
+          worked_out_as: n.how === "total" ? "added up over the days" : n.how === "latest" ? "the latest day's figure" : "the average of the days",
+        }))
+      : null,
     google: w.google && {
       clicks: w.google.clicks,
       impressions: w.google.impressions,

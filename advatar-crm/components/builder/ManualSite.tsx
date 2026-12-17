@@ -25,7 +25,9 @@ import {
   type Role,
 } from "@/lib/builder/manual";
 import type { SiteView } from "@/lib/builder/jobs";
-import type { BuildStatus } from "@/lib/builder/brief";
+import type { Brief, BuildStatus } from "@/lib/builder/brief";
+import { appPack, currentStep, type AppPhase } from "@/lib/builder/app-pack";
+import { parseMetricSpecs } from "@/lib/builder/metrics";
 
 export interface ManualCtx {
   name: string;
@@ -39,6 +41,8 @@ export interface ManualCtx {
   templates: { site: { name: string; repo: string } | null; crm: { name: string; repo: string } | null };
   slug: string;
   linked: boolean;
+  /** A website + CRM in one app (0085): the brief, for the check and the nine-step pack. */
+  app?: { brief: Brief };
 }
 
 const WHAT: Record<Role, string> = { site: "website", crm: "CRM" };
@@ -79,18 +83,40 @@ export function CopyButton({ text, label = "Copy", className = "btn", testId }: 
   );
 }
 
-function Step({ id, n, title, done, onToggle, children, disabled }: { id: string; n: number; title: string; done: boolean; onToggle: (v: boolean) => void; children: React.ReactNode; disabled: boolean }) {
+function Step({
+  id,
+  n,
+  title,
+  done,
+  onToggle,
+  children,
+  disabled,
+  now,
+  noTick,
+}: {
+  id: string;
+  n: number;
+  title: string;
+  done: boolean;
+  onToggle: (v: boolean) => void;
+  children: React.ReactNode;
+  disabled: boolean;
+  now?: boolean;
+  noTick?: boolean;
+}) {
   return (
-    <li className="mp-step" data-done={done ? "" : undefined} data-step={id}>
+    <li className="mp-step" data-done={done ? "" : undefined} data-step={id} data-now={now ? "" : undefined} aria-current={now ? "step" : undefined}>
       <div className="mp-step-head">
         <span className="mp-n" aria-hidden="true">
           {done ? "✓" : n}
         </span>
         <b>{title}</b>
-        <label className="mp-tick">
-          <input type="checkbox" checked={done} onChange={(e) => onToggle(e.target.checked)} disabled={disabled} />
-          Done
-        </label>
+        {!noTick && (
+          <label className="mp-tick">
+            <input type="checkbox" checked={done} onChange={(e) => onToggle(e.target.checked)} disabled={disabled} />
+            Done
+          </label>
+        )}
       </div>
       <div className="mp-step-body">{children}</div>
     </li>
@@ -124,13 +150,23 @@ export function ManualSite({
   const [packDone, setPackDone] = useState<string[]>(m.packDone);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const connector: Connector = { origin: ctx.origin, publicId: m.publicId ?? "site_unknown", role };
+  const isApp = !!ctx.app;
+  const appMetrics = useMemo(() => (ctx.app ? parseMetricSpecs(typeof ctx.app.brief.business_numbers === "string" ? ctx.app.brief.business_numbers : "") : []), [ctx.app]);
+  const connector: Connector = { origin: ctx.origin, publicId: m.publicId ?? "site_unknown", role, ...(isApp ? { app: { metrics: appMetrics } } : {}) };
   const hasCode = m.hasCode;
   const live = site.liveUrl;
   const connected = !!m.lastSeenAt || !!m.trackerSeenAt;
 
   const template = role === "crm" ? ctx.templates.crm ?? ctx.templates.site : ctx.templates.site;
-  const repoName = `${ctx.slug}-${role === "crm" ? "crm" : "site"}`.slice(0, 90);
+  const repoName = `${ctx.slug}-${role === "crm" ? "crm" : isApp ? "app" : "site"}`.slice(0, 90);
+
+  const pack9 = useMemo(
+    () =>
+      ctx.app
+        ? appPack({ name: ctx.name, clientName: ctx.clientName, instruction: ctx.instruction, brief: ctx.app.brief, repoName, origin: ctx.origin, publicId: m.publicId ?? "site_unknown" })
+        : null,
+    [ctx.app, ctx.name, ctx.clientName, ctx.instruction, repoName, ctx.origin, m.publicId]
+  );
 
   const prompt = useMemo(() => {
     if (ctx.linked) return connectPrompt({ role, name: ctx.name, clientName: ctx.clientName, liveUrl: live, connector });
@@ -164,7 +200,7 @@ export function ManualSite({
     });
   }
 
-  const steps: { id: string; title: string; body: React.ReactNode }[] = [];
+  const steps: PackItem[] = [];
   if (!ctx.linked) {
     steps.push({
       id: "repo",
@@ -198,6 +234,9 @@ export function ManualSite({
         </>
       ),
     });
+    if (pack9) {
+      appSteps(pack9, site, projectId, ctx, repoName).forEach((x) => steps.push(x));
+    } else {
     steps.push({
       id: "prompt",
       title: ctx.linked ? "Paste the connect prompt" : "Paste the build prompt",
@@ -223,7 +262,8 @@ export function ManualSite({
       title: "Merge its work",
       body: <p>When it's finished it gives you a link to a pull request. Open it and press “Merge pull request”. Keep its hand-back block for the last step.</p>,
     });
-    if (site.database && !ctx.linked) {
+    }
+    if (site.database && !ctx.linked && !pack9) {
       steps.push({
         id: "database",
         title: "Make its database on Supabase",
@@ -239,7 +279,7 @@ export function ManualSite({
         ),
       });
     }
-    steps.push({
+    if (!pack9) steps.push({
       id: "vercel",
       title: ctx.linked ? "Add the settings in Vercel" : "Put it online with Vercel",
       body: (
@@ -259,11 +299,15 @@ export function ManualSite({
   }
 
   const packOpen = ctx.linked ? !connected : !live;
-  const allDone = steps.every((s) => packDone.includes(s.id));
+  // "Check the brief" is done when the brief passes; the rest are ticked.
+  const doneOf = (id: string) => (id === "check" ? !!pack9?.gate.ok : packDone.includes(id));
+  const allDone = steps.every((s) => doneOf(s.id));
+  const now = steps.find((s) => !doneOf(s.id))?.id ?? null;
+  const nowPhase = pack9 ? currentStep(packDone) : null;
   const pack = steps.length > 0 && (
     <ol className="mp-steps">
       {steps.map((s, i) => (
-        <Step key={s.id} id={s.id} n={i + 1} title={s.title} done={packDone.includes(s.id)} onToggle={(v) => toggle(s.id, v)} disabled={pending}>
+        <Step key={s.id} id={s.id} n={i + 1} title={s.title} done={doneOf(s.id)} onToggle={(v) => toggle(s.id, v)} disabled={pending || s.locked === true} now={isApp && now === s.id} noTick={s.locked}>
           {s.body}
         </Step>
       ))}
@@ -276,7 +320,7 @@ export function ManualSite({
             <b>Link it back here</b>
           </div>
           <div className="mp-step-body">
-            <LinksForm site={site} projectId={projectId} patch={patch} onStatus={onStatus} />
+            <LinksForm site={site} projectId={projectId} patch={patch} onStatus={onStatus} app={isApp} />
           </div>
         </li>
       )}
@@ -299,6 +343,15 @@ export function ManualSite({
                 ? "Connect it with Claude Code in a few steps. Tick each one off as you go; this page remembers where you are."
                 : `Build it with Claude Code in ${steps.length + 1} steps. Tick each one off as you go; this page remembers where you are.`}
             </p>
+            {pack9 && pack9.gate.ok && (
+              <p className="mp-now" data-testid="mp-now">
+                {nowPhase
+                  ? `You're on step ${steps.findIndex((s) => s.id === now) + 1}: ${steps.find((s) => s.id === now)?.title ?? ""}.`
+                  : now
+                    ? `Next: ${steps.find((s) => s.id === now)?.title ?? ""}.`
+                    : "All nine prompts done. Link it back below."}
+              </p>
+            )}
             {pack}
           </div>
         ) : (
@@ -329,7 +382,7 @@ export function ManualSite({
             <LeadsAndKey site={site} projectId={projectId} clientId={ctx.clientId} origin={ctx.origin} patch={patch} />
             <div className="mp-links-again">
               <b>Change the live address{site.role === "crm" ? ", code store or lead link" : " or code store"}</b>
-              <LinksForm site={site} projectId={projectId} patch={patch} onStatus={onStatus} />
+              <LinksForm site={site} projectId={projectId} patch={patch} onStatus={onStatus} app={isApp} />
             </div>
           </details>
         </>
@@ -412,7 +465,7 @@ function EnvTable({ site, projectId, origin, needsDatabase }: { site: SiteView; 
 }
 
 /** The live address and code store, typed in or read from the hand-back block. */
-function LinksForm({ site, projectId, patch, onStatus }: { site: SiteView; projectId: string; patch: (s: SiteView) => void; onStatus?: (s: BuildStatus) => void }) {
+function LinksForm({ site, projectId, patch, onStatus, app = false }: { site: SiteView; projectId: string; patch: (s: SiteView) => void; onStatus?: (s: BuildStatus) => void; app?: boolean }) {
   const [url, setUrl] = useState(site.liveUrl ?? "");
   const [repo, setRepo] = useState(site.manual.repoUrl ?? "");
   const [lead, setLead] = useState(site.manual.leadLink ?? "");
@@ -462,14 +515,17 @@ function LinksForm({ site, projectId, patch, onStatus }: { site: SiteView; proje
           <input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="https://github.com/owner/name" data-testid="mp-repo" />
         </label>
       </div>
-      {site.role === "crm" && (
+      {(site.role === "crm" || app) && (
         <label className="pe-field">
           <span className="bd-label">Link to one lead in their CRM (optional)</span>
           <input value={lead} onChange={(e) => setLead(e.target.value)} placeholder="https://their-crm.vercel.app/leads/{external_id}" data-testid="mp-lead-url" />
           <span className="bd-hint">Adds “View in their CRM” to each lead on the client’s Leads tab. {"{external_id}"} is swapped for the lead’s id.</span>
         </label>
       )}
-      <p className="bd-hint">The live address is in Vercel, on the project's page under Domains.</p>
+      <p className="bd-hint">
+        The live address is in Vercel, on the project's page under Domains.
+        {app ? " Saving links it to the client, checks the connection, and turns on its Website tab, Performance numbers and portal button." : ""}
+      </p>
       <div className="bd-build-row">
         <button type="button" className="btn btn-primary" onClick={save} disabled={pending || !url.trim()}>
           {pending ? "Saving and checking…" : "Save and check the connection"}
@@ -788,4 +844,113 @@ function NoCodeBox({ origin, publicId }: { origin: string | null; publicId: stri
       <p className="bd-hint">Leads from its forms need the site's code. If it's ever moved to GitHub, tick “We have its code” in the details above and you'll get a prompt that connects them.</p>
     </div>
   );
+}
+
+interface PackItem {
+  id: string;
+  title: string;
+  body: React.ReactNode;
+  /** Can't be ticked yet (e.g. the brief check hasn't passed). */
+  locked?: boolean;
+}
+
+/**
+ * A website + CRM app (0085): "Check the brief", then the nine prompts,
+ * with the database and Vercel steps where they're needed.
+ */
+function appSteps(pack: ReturnType<typeof appPack>, site: SiteView, projectId: string, ctx: ManualCtx, repoName: string): PackItem[] {
+  const items: PackItem[] = [];
+  const g = pack.gate;
+  items.push({
+    id: "check",
+    title: "Check the brief",
+    locked: true,
+    body: (
+      <div className="mp-gate" data-testid="mp-gate" data-ok={g.ok ? "" : undefined}>
+        {g.ok ? (
+          <p>
+            <b>The brief passes.</b> {g.roles.length} logins ({g.roles.map((r) => r.who.trim()).join(", ")}), {g.metrics.length} business numbers. The prompts below are made from it, so
+            change the brief first if anything is wrong.
+          </p>
+        ) : (
+          <>
+            <p>
+              <b>Fix these in the brief first.</b> The prompts appear once it passes.
+            </p>
+            <ul className="mp-gate-list">
+              {g.problems.map((p) => (
+                <li key={p} data-tone="bad">
+                  {p}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {g.warnings.length > 0 && (
+          <ul className="mp-gate-list">
+            {g.warnings.map((w) => (
+              <li key={w} data-tone="warn">
+                {w}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    ),
+  });
+  if (!g.ok) return items;
+  const phase = (p: AppPhase): PackItem => ({
+    id: p.id,
+    title: `Step ${p.n}: ${p.title}`,
+    body: (
+      <>
+        <p>{p.short}</p>
+        <p className="bd-hint">
+          {p.n === 0
+            ? "Paste it into the Claude Code chat. It writes PLAN.md and stops. Read the plan (open the pull request, then PLAN.md), reply OK or say what to change, then merge it."
+            : "Paste it into the same Claude Code chat (or a new one on the same repository). When it gives you a pull request link, open it and press Merge."}
+          {/(Foundation|area|Payments)/.test(p.title) ? " If it gives you PASTE and VERIFY SQL, run them in Supabase (SQL Editor) before merging: every VERIFY line should say OK." : ""}
+        </p>
+        <div className="bd-build-row">
+          <CopyButton text={p.prompt} label={`Copy step ${p.n}`} className="btn btn-primary" testId={`mp-copy-${p.id}`} />
+        </div>
+        <details className="bd-instruction">
+          <summary>See the prompt</summary>
+          <pre data-testid={`mp-prompt-${p.id}`}>{p.prompt}</pre>
+        </details>
+      </>
+    ),
+  });
+  const [p0, p1, ...rest] = pack.phases;
+  items.push(phase(p0));
+  items.push({
+    id: "database",
+    title: "Make its database on Supabase",
+    body: (
+      <>
+        <p>
+          Before step 1: a new project named <code className="mp-code">{repoName}</code>, region London. Step 1 gives you the SQL to run in it.
+        </p>
+        <a className="btn" href="https://supabase.com/dashboard/new" target="_blank" rel="noreferrer">
+          Open Supabase ↗
+        </a>
+      </>
+    ),
+  });
+  items.push(phase(p1));
+  items.push({
+    id: "vercel",
+    title: "Put it online with Vercel",
+    body: (
+      <>
+        <p>Import the repository, open Environment Variables, add these, then press Deploy. From now on every merge goes live by itself.</p>
+        <EnvTable site={site} projectId={projectId} origin={ctx.origin} needsDatabase={true} />
+        <a className="btn" href="https://vercel.com/new" target="_blank" rel="noreferrer">
+          Open Vercel ↗
+        </a>
+      </>
+    ),
+  });
+  for (const p of rest) items.push(phase(p));
+  return items;
 }
