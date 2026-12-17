@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { archiveBuild, checkBuild, deleteBuild, saveBuild } from "@/app/app/builder/actions";
+import { archiveBuild, checkBuild, deleteBuild, fillFromClient, saveBuild } from "@/app/app/builder/actions";
+import { blueprintBrief, blueprintOf, fillBlanks } from "@/lib/builder/blueprints";
+import { ROLE_LIMITS, parseRoles, rolesValue, type RoleRow } from "@/lib/builder/brief";
 import {
   KIND_LABEL,
   STATUS_LABEL,
@@ -80,6 +82,10 @@ export function BriefEditor({
   const [checks, setChecks] = useState(0);
   const [siteState, setSiteState] = useState<SiteView[]>(sites);
   const [mode, setMode] = useState(startMode);
+  // Where filled-in values came from (until the page is reloaded).
+  const [sources, setSources] = useState<Record<string, string>>({});
+  const [fillMsg, setFillMsg] = useState<string | null>(null);
+  const [filling, startFill] = useTransition();
   const wasBuilt = useRef(sites.some((x) => x.job) || ["building", "preview", "live"].includes(project.status));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const firstRender = useRef(true);
@@ -120,8 +126,9 @@ export function BriefEditor({
       },
       slug: slugify(client?.name || name.replace(/\b(website|web site|site|crm)\b/gi, " ").replace(/\+/g, " ")),
       linked: false,
+      app: project.kind === "app" ? { brief } : undefined,
     }),
-    [name, client, instruction, summary, origin, template, crmTemplate, project.kind]
+    [name, client, instruction, summary, origin, template, crmTemplate, project.kind, brief]
   );
 
   // Save a moment after the last change.
@@ -150,7 +157,43 @@ export function BriefEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, brief, notes, answers]);
 
+  function useBlueprint() {
+    const bp = blueprintOf(brief.blueprint);
+    if (!bp) return;
+    const res = fillBlanks(brief, blueprintBrief(bp));
+    setBrief(res.brief);
+    setSources((s) => ({ ...s, ...Object.fromEntries(res.filled.map((k) => [k, "Blueprint"])) }));
+    setFillMsg(res.filled.length ? `Filled ${res.filled.length} empty ${res.filled.length === 1 ? "box" : "boxes"} from the blueprint.` : "Nothing to fill: those boxes already have something in them.");
+  }
+
+  function fillFromRecord() {
+    setFillMsg(null);
+    startFill(async () => {
+      const res = await fillFromClient(project.id, brief);
+      if (!res.ok) {
+        setFillMsg(res.error);
+        return;
+      }
+      const keys = Object.keys(res.sources);
+      if (keys.length) {
+        setBrief(res.brief);
+        setSources((s) => ({ ...s, ...res.sources }));
+      }
+      setFillMsg(
+        keys.length
+          ? `Filled ${keys.length} empty ${keys.length === 1 ? "box" : "boxes"} from ${[...new Set(Object.values(res.sources))].join(", ")}. Each one is marked.`
+          : "Nothing new to fill: the boxes it knows about already have something in them."
+      );
+    });
+  }
+
   function setField(key: string, value: string | string[]) {
+    setSources((s) => {
+      if (!(key in s)) return s;
+      const next = { ...s };
+      delete next[key];
+      return next;
+    });
     setBrief((b) => {
       const next = { ...b };
       if ((Array.isArray(value) && value.length === 0) || value === "") delete next[key];
@@ -300,11 +343,20 @@ export function BriefEditor({
           <dl className="bd-facts">
             <dt>Client</dt>
             <dd>{client ? <Link href={`/app/clients/${client.id}`}>{client.name}</Link> : "No client yet"}</dd>
-            <dt>{crmTemplate ? "Templates" : "Template"}</dt>
-            <dd>
-              {template ? template.name : "—"}
-              {crmTemplate ? ` + ${crmTemplate.name}` : ""}
-            </dd>
+            {kind === "app" ? (
+              <>
+                <dt>Blueprint</dt>
+                <dd>{typeof brief.blueprint === "string" && brief.blueprint ? brief.blueprint : "None"}</dd>
+              </>
+            ) : (
+              <>
+                <dt>{crmTemplate ? "Templates" : "Template"}</dt>
+                <dd>
+                  {template ? template.name : "—"}
+                  {crmTemplate ? ` + ${crmTemplate.name}` : ""}
+                </dd>
+              </>
+            )}
             <dt>Brief</dt>
             <dd>
               {requiredCount - missing.length} of {requiredCount} needed boxes
@@ -344,7 +396,7 @@ export function BriefEditor({
               </a>
             );
           })}
-          <a href="#bd-notes">Changes to the template</a>
+          <a href="#bd-notes">{kind === "app" ? "Other notes" : "Changes to the template"}</a>
           <a href="#bd-build">Build</a>
         </nav>
       </aside>
@@ -356,6 +408,26 @@ export function BriefEditor({
             <span className="bd-label">Name of the build</span>
             <input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
           </label>
+          {!builtOnce && (client || (kind === "app" && blueprintOf(brief.blueprint))) && (
+            <div className="bd-fill" data-testid="bd-fill">
+              {client && (
+                <button type="button" className="btn" onClick={fillFromRecord} disabled={filling}>
+                  {filling ? "Reading their record…" : `Fill from ${client.name}'s record`}
+                </button>
+              )}
+              {kind === "app" && blueprintOf(brief.blueprint) && (
+                <button type="button" className="btn" onClick={useBlueprint}>
+                  Fill blanks from the {String(brief.blueprint)} blueprint
+                </button>
+              )}
+              <span className="bd-hint">Only empty boxes are filled. Client details, brand kit, content plan, the paid proposal and Files. Never passwords.</span>
+              {fillMsg && (
+                <p className="bd-fill-msg" role="status">
+                  {fillMsg}
+                </p>
+              )}
+            </div>
+          )}
         </section>
 
         {(questions.length > 0 || summary) && (
@@ -404,15 +476,15 @@ export function BriefEditor({
             {s.blurb && <p className="bd-help">{s.blurb}</p>}
             <div className="bd-fields">
               {s.fields.map((f) => (
-                <Field key={f.key} f={f} value={brief[f.key]} onChange={(v) => setField(f.key, v)} />
+                <Field key={f.key} f={f} value={brief[f.key]} source={sources[f.key]} onChange={(v) => setField(f.key, v)} />
               ))}
             </div>
           </section>
         ))}
 
         <section className="bd-card" id="bd-notes">
-          <h2>Changes to the template</h2>
-          <p className="bd-help">Anything to change, add or remove from the template, in your own words.</p>
+          <h2>{kind === "app" ? "Other notes" : "Changes to the template"}</h2>
+          <p className="bd-help">{kind === "app" ? "Anything else the builder should know, in your own words." : "Anything to change, add or remove from the template, in your own words."}</p>
           <textarea rows={5} value={notes} maxLength={8000} onChange={(e) => setNotes(e.target.value)} placeholder="Swap the pricing table for a ‘Get a quote’ form. Bigger photos on the home page. Remove the blog." />
         </section>
 
@@ -437,14 +509,21 @@ export function BriefEditor({
   );
 }
 
-function Field({ f, value, onChange }: { f: BriefField; value: string | string[] | undefined; onChange: (v: string | string[]) => void }) {
+function Field({ f, value, source, onChange }: { f: BriefField; value: string | string[] | undefined; source?: string; onChange: (v: string | string[]) => void }) {
   const empty = f.required && !isFilled(value);
   const label = (
     <span className="bd-label">
       {f.label}
       {f.required && <span className={empty ? "bd-need" : "bd-need bd-need-done"}>{empty ? "Needed" : "✓"}</span>}
+      {source && (
+        <span className="bd-source" data-testid={`bd-source-${f.key}`}>
+          From {source.toLowerCase() === "blueprint" ? "the blueprint" : source}
+        </span>
+      )}
     </span>
   );
+
+  if (f.type === "roles") return <RolesField label={label} value={typeof value === "string" ? value : ""} onChange={onChange} />;
 
   if (f.type === "multi") {
     const picked = Array.isArray(value) ? value : [];
@@ -486,5 +565,50 @@ function Field({ f, value, onChange }: { f: BriefField; value: string | string[]
       )}
       {f.help && <span className="bd-hint">{f.help}</span>}
     </label>
+  );
+}
+
+const ROLE_COLS: { key: keyof RoleRow; label: string; placeholder: string }[] = [
+  { key: "who", label: "Who", placeholder: "Teacher" },
+  { key: "sees", label: "What they see", placeholder: "Only their own classes and students" },
+  { key: "does", label: "What they can do", placeholder: "Take attendance, set homework" },
+  { key: "account", label: "How they get an account", placeholder: "A manager invites them" },
+];
+
+/** The Logins and roles table: one row per kind of login. */
+function RolesField({ label, value, onChange }: { label: React.ReactNode; value: string; onChange: (v: string) => void }) {
+  const rows = parseRoles(value) ?? [];
+  const shown = rows.length ? rows : [{ who: "", sees: "", does: "", account: "" }];
+  const save = (next: RoleRow[]) => onChange(next.some((r) => r.who || r.sees || r.does || r.account) ? rolesValue(next) : "");
+  const set = (i: number, key: keyof RoleRow, v: string) => save(shown.map((r, n) => (n === i ? { ...r, [key]: v } : r)));
+  return (
+    <div className="pe-field bd-field-wide" role="group" aria-label="Logins and roles" data-testid="bd-roles">
+      {label}
+      <div className="bd-roles">
+        {shown.map((r, i) => (
+          <div key={i} className="bd-role">
+            {ROLE_COLS.map((c) => (
+              <label key={c.key} className="bd-role-cell">
+                <span className="bd-hint">{c.label}</span>
+                {c.key === "who" ? (
+                  <input value={r.who} maxLength={ROLE_LIMITS.who} placeholder={c.placeholder} onChange={(e) => set(i, "who", e.target.value)} aria-label={`Row ${i + 1}: ${c.label}`} />
+                ) : (
+                  <textarea rows={2} value={r[c.key]} maxLength={ROLE_LIMITS.cell} placeholder={c.placeholder} onChange={(e) => set(i, c.key, e.target.value)} aria-label={`Row ${i + 1}: ${c.label}`} />
+                )}
+              </label>
+            ))}
+            <button type="button" className="btn mp-mini bd-role-del" onClick={() => save(shown.filter((_, n) => n !== i))} aria-label={`Remove ${r.who || `row ${i + 1}`}`}>
+              Remove
+            </button>
+          </div>
+        ))}
+      </div>
+      {shown.length < ROLE_LIMITS.rows && (
+        <button type="button" className="btn mp-mini" onClick={() => save([...shown, { who: "", sees: "", does: "", account: "" }])}>
+          + Add a login
+        </button>
+      )}
+      <span className="bd-hint">Nobody sees more than their row says. With anyone under 18, add a Parent row.</span>
+    </div>
   );
 }

@@ -13,6 +13,12 @@ export interface Connector {
   /** The site's public ID for the tracker (site_…). */
   publicId: string;
   role: Role;
+  /**
+   * A website + CRM in one app, with logins (0085): the tracker goes on
+   * public pages only, it has the CRM parts too, and it sends business
+   * numbers. The numbers listed are the ones the brief asked for.
+   */
+  app?: { metrics: { key: string; label: string; unit: string; currency: string | null }[] };
 }
 
 const WHAT: Record<Role, string> = { site: "website", crm: "CRM" };
@@ -36,6 +42,7 @@ export function trackerTag(origin: string | null, publicId: string): string {
  * same way and the automatic builder can take a manual site over later.
  */
 export function connectorSpec(c: Connector): string {
+  if (c.app) return appConnectorSpec(c);
   const lines: string[] = [];
   lines.push("## The Advatar connection (keep it working in every change)");
   lines.push(`This ${WHAT[c.role]} reports to the Advatar CRM (the marketing agency's system). It has ${c.role === "crm" ? "four" : "five"} parts:`);
@@ -73,14 +80,51 @@ export function connectorSpec(c: Connector): string {
   return lines.join("\n");
 }
 
-function handbackBlock(role: Role): string {
+/**
+ * The connection for a website + CRM in one app (0085). Same API as the
+ * others, plus business numbers, with stricter privacy: the tracker never
+ * runs behind a login and only an adult's contact details are sent.
+ */
+function appConnectorSpec(c: Connector): string {
+  const L: string[] = [];
+  const metrics = c.app?.metrics ?? [];
+  L.push("## The Advatar connection (keep it working in every change)");
+  L.push("This app (a public website and a logged-in CRM in one) reports to the Advatar CRM, the marketing agency's system. It has six parts:");
+  L.push("");
+  L.push("1. **Visitor tracker, public pages only.** Put this in the <head> of the public website's pages (a layout for the public route group, e.g. `app/(site)/layout.tsx`), **never** on login, account or any logged-in screen:");
+  L.push("   ```html");
+  L.push(`   ${trackerTag(c.origin, c.publicId)}`);
+  L.push("   ```");
+  L.push('   In Next.js use `next/script` with `strategy="afterInteractive"` and keep the `data-site` attribute. It sets no cookies and stores nothing on the visitor\'s device. Mark the main actions: `data-advatar-goal="trial"` on the free-trial or booking buttons, `"enquiry"` on contact buttons, `"call"` on phone links, `"email"` on email links; for a booking confirmed without a click, call `window.advatar?.goal("trial")`. Name each public form with `data-advatar-form="trial"` (or `"contact"`). On the page-not-found page add `<meta name="advatar:404" />`.');
+  L.push("2. **Settings.** `ADVATAR_INGEST_URL` and `ADVATAR_CLIENT_KEY`, used only in server-side code, never in the browser. Never print, log or commit the key, and never ask me for it. If they aren't set, skip sending without breaking anything.");
+  L.push("3. **`lib/advatar.ts`** with `sendLead()`, `sendLeads()`, `sendLeadEvent()`, `sendMetrics()` and `sendHeartbeat()`. Every call sends `Authorization: Bearer {ADVATAR_CLIENT_KEY}` and `Content-Type: application/json`, never makes a user wait, and retries a failed send a few times in the background.");
+  L.push('   - New enquiry or trial booking: `POST {ADVATAR_INGEST_URL}/leads` with `{"external_id": "<your id>", "name": "...", "email": "...", "phone": "...", "source": "<e.g. Website form, Meta ads>", "utm_source": "...", "utm_medium": "...", "utm_campaign": "...", "page": "<path>", "created_at": "<ISO time>", "status": "new|contacted|booked|won|lost", "stage": "<your stage name>", "value": 0, "extra": {"<field>": "<value>"}}`. Only `external_id` is required; resending updates it.');
+  L.push('   - **Privacy rule for leads:** send only the adult contact: the parent or guardian for a child, or the adult student. Never send a child\'s name, age, date of birth, school, photo, notes about them or any lesson or progress details. `extra` may hold only non-personal business fields (e.g. `{"course": "Tajweed", "students": 2}`).');
+  L.push("   - Where leads came from: keep `utm_source`, `utm_medium` and `utm_campaign` from the first visit (sessionStorage) and send them with the lead.");
+  L.push('   - Many at once: `POST {ADVATAR_INGEST_URL}/leads/batch` with `{"leads": [ … up to 100 … ]}`.');
+  L.push('   - Status change or sale: `POST {ADVATAR_INGEST_URL}/leads/{external_id}/events` with `{"type": "status", "status": "contacted|booked|won|lost", "stage": "<your stage name>"}` or `{"type": "sale", "value": 60, "currency": "GBP"}`. Trial booked → booked; enrolled → won (send the first month\'s fee as a sale); not now → lost.');
+  L.push('   - Heartbeat: `POST {ADVATAR_INGEST_URL}/heartbeat` with `{"kind": "app"}`.');
+  L.push("4. **Business numbers, daily totals only.** `GET /api/advatar/metrics` (protected by Vercel's `CRON_SECRET`, daily cron in vercel.json, e.g. `\"15 1 * * *\"`) works out yesterday's totals (UK time) and sends them with `sendMetrics()`:");
+  L.push('   `POST {ADVATAR_INGEST_URL}/metrics` with `{"day": "YYYY-MM-DD", "metrics": [{"key": "students_enrolled", "label": "Students enrolled", "value": 3, "unit": "count"}, {"key": "fees_collected", "label": "Fees collected", "value": 1240, "unit": "money", "currency": "GBP"}]}`. `unit` is count, money, hours or percent. Keys are lower case words joined by `_`. Only these five fields are allowed: a total, never a person. To fill the past (once, after launch), send `{"days": [{"day": …, "metrics": […]}, …]}` for up to 400 days back. Sending the same day again replaces it.');
+  L.push("   For a number that is a level rather than a day's amount (e.g. how many students are active), start its key with `active_` or `total_` and send that day's figure: Advatar shows the latest one instead of adding the days up. Percentages are averaged over the days.");
+  if (metrics.length) {
+    L.push("   The numbers to send:");
+    for (const m of metrics) L.push(`   - \`${m.key}\`: ${m.label} (${m.unit}${m.currency ? `, ${m.currency}` : ""})`);
+  }
+  L.push('5. **`GET /api/advatar/ping`**: calls `sendHeartbeat()` and returns `{"ok": true}` only if Advatar answered with a 2xx, otherwise `{"ok": false}`. Never return the key or error details. Daily cron in vercel.json (e.g. `"0 6 * * *"`). The Advatar CRM calls this to check the connection.');
+  L.push("6. **CRM catch-up and links.** `GET /api/advatar/sync` (protected by `CRON_SECRET`, daily cron e.g. `\"30 2 * * *\"`) resends every enquiry created or changed in the last 48 hours with `sendLeads` (100 at a time). Each enquiry has its own page for staff at a stable address (e.g. `/admin/leads/{id}`) so the Advatar CRM can link to it (it opens behind the app's own login). An **Add an enquiry** form for staff handles enquiries from WhatsApp, phone or DMs and sends them with `sendLead`.");
+  L.push('   Search basics on public pages: page titles and descriptions, one H1, alt text, sitemap.xml (public pages only), robots.txt that blocks logged-in areas, Open Graph tags, JSON-LD (EducationalOrganization or what fits). When `GOOGLE_SITE_VERIFICATION` is set, add it with `verification: { google: process.env.GOOGLE_SITE_VERIFICATION }` in the public layout\'s metadata.');
+  return L.join("\n");
+}
+
+export function handbackBlock(role: Role | "app"): string {
   return [
     "```",
     "ADVATAR-HANDBACK",
-    `role: ${role === "crm" ? "crm" : "website"}`,
+    `role: ${role === "crm" ? "crm" : role === "app" ? "app" : "website"}`,
     "site_url: <its live address if you know it, otherwise: add after Vercel>",
     "repo: https://github.com/<owner>/<name>",
-    ...(role === "crm" ? ["lead_url: <the address of one lead's page, with {external_id} where the lead's id goes, e.g. https://…/leads/{external_id}>"] : []),
+    ...(role === "crm" || role === "app" ? ["lead_url: <the address of one lead's page, with {external_id} where the lead's id goes, e.g. https://…/leads/{external_id}>"] : []),
     "END",
     "```",
   ].join("\n");
@@ -328,7 +372,7 @@ export function parseHandback(text: string, allowLocal = false): { siteUrl: stri
     leadUrl: lead && !/^(none|n\/a|-)$/i.test(lead) ? cleanLeadLink(lead, allowLocal) : null,
     siteUrl: site ? cleanSiteUrl(site, allowLocal) : null,
     repo: repo ? cleanRepoUrl(repo) : null,
-    role: role ? (/crm/i.test(role) ? "crm" : /web|site/i.test(role) ? "site" : null) : null,
+    role: role ? (/^\s*app\b/i.test(role) ? "site" : /crm/i.test(role) ? "crm" : /web|site/i.test(role) ? "site" : null) : null,
   };
 }
 

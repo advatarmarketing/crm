@@ -122,6 +122,8 @@ export function BuildPanel({
   const canBuildManually = briefReady && !["building", "preview", "live", "archived"].includes(status);
   const patch = (next: SiteView) => setSites(sites.map((s) => (s.id === next.id ? next : s)));
   const roles = new Set(sites.map((s) => s.role));
+  // A website + CRM app (0085) is only built with Claude Code, step by step.
+  const isApp = !!manual.app;
 
   return (
     <div className="bp">
@@ -131,8 +133,9 @@ export function BuildPanel({
             <div className="bp-way" data-testid="bp-way-manual">
               <b>Build it with Claude Code</b>
               <p className="bd-help">
-                You get step-by-step instructions and one ready prompt to paste into a new Claude Code chat, with the Advatar connection already in it. No setup
-                needed here.
+                {isApp
+                  ? "The brief is checked first, then you get nine prompts to paste into Claude Code one at a time (plan, logins and security, website, each area, payments, the Advatar connection, a final check). This page keeps track of which step you're on."
+                  : "You get step-by-step instructions and one ready prompt to paste into a new Claude Code chat, with the Advatar connection already in it. No setup needed here."}
               </p>
               <button
                 type="button"
@@ -143,7 +146,7 @@ export function BuildPanel({
                 {pending ? "Starting…" : "Build it with Claude Code"}
               </button>
             </div>
-            <div className="bp-way">
+            {!isApp && <div className="bp-way">
               <b>Build it automatically</b>
               {status === "ready" || status === "failed" ? (
                 missing.length ? (
@@ -162,7 +165,7 @@ export function BuildPanel({
               <button type="button" className="btn" onClick={() => run(() => startBuildAction(projectId), "building")} disabled={!canBuild || pending}>
                 {pending ? "Starting…" : "Build it"}
               </button>
-            </div>
+            </div>}
           </div>
         </>
       )}

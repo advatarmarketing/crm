@@ -1,5 +1,6 @@
 import { compact } from "@/lib/performance";
 import { chain, money, type WebPerf } from "@/lib/web-performance";
+import { formatMetric } from "@/lib/builder/metrics";
 
 /**
  * Performance → "Website & leads" (Phase 4): the chain from videos to
@@ -62,6 +63,7 @@ export function WebPerfPanel({ web, videos, report = false }: { web: WebPerf; vi
   const w = web.website;
   const c = web.crm;
   const g = web.google;
+  const n = web.numbers ?? null;
   const steps = chain(videos, web);
   const before = web.prevFrom ? `against ${day(web.prevFrom)} to ${day(web.prevTo!)}` : null;
 
@@ -147,6 +149,26 @@ export function WebPerfPanel({ web, videos, report = false }: { web: WebPerf; vi
         </div>
       )}
 
+      {n && n.length > 0 && (
+        <div className="wpp-part" data-testid="web-perf-numbers">
+          <h4 className="wpp-part-title">
+            Business numbers <span className="wpp-part-sub">sent by their app each day</span>
+          </h4>
+          <div className="wpp-tiles">
+            {n.map((x) => (
+              <Tile
+                key={x.key}
+                label={x.label}
+                value={formatMetric(x.value, x.unit, x.currency)}
+                change={x.prev === null ? null : changeText(x.value, x.prev)}
+                note={x.how === "latest" ? `on ${day(x.lastDay)}` : x.how === "average" ? "average" : null}
+                testid={`wpp-num-${x.key}`}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       <p className="wpp-note">
         Visits and leads are counted on their website and CRM; views are counted on the videos. They show how people moved from one to the next, not that one video made one sale.
       </p>
@@ -163,6 +185,7 @@ function WebPerfReport({ web, videos }: { web: WebPerf; videos: { videos: number
   const w = web.website;
   const c = web.crm;
   const g = web.google;
+  const n = web.numbers ?? null;
   const steps = chain(videos, web);
   const ch = (now: number, before: number | null | undefined, lower = false) => changeText(now, before, lower)?.text ?? "–";
   const has = web.prevFrom !== null;
@@ -294,6 +317,20 @@ function WebPerfReport({ web, videos }: { web: WebPerf; videos: { videos: number
           ])}
           {pairs("Top searches", ["Search", "Clicks"], g.queries.map((q) => ({ key: q.key, value: compact(q.clicks) })))}
           {g.lastDay && g.lastDay < web.to && <p className="report-note">Google&rsquo;s numbers run a few days behind: these go up to {day(g.lastDay)}.</p>}
+        </>
+      )}
+
+      {n && n.length > 0 && (
+        <>
+          <h3>Business numbers</h3>
+          {figures(
+            n.map((x) => ({
+              label: x.label,
+              value: formatMetric(x.value, x.unit, x.currency),
+              change: x.prev === null ? "–" : ch(x.value, x.prev),
+              note: x.how === "latest" ? `on ${day(x.lastDay)}` : x.how === "average" ? "average" : null,
+            }))
+          )}
         </>
       )}
       <p className="report-note">Visits and leads are counted on your website and CRM; views are counted on the videos. Together they show how people moved from one to the next.</p>

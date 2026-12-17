@@ -252,6 +252,10 @@ from (
     (
       '0084', '"Your service" looks like the proposal and can show the client their price (client page → Package)',
       case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'client_service' and column_name = 'show_price') then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0085', 'Builder: website + CRM in one app (e.g. an online school), and business numbers from client apps',
+      case when to_regclass('public.site_metrics') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

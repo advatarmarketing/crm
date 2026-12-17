@@ -9,10 +9,11 @@
  * server actions can use it.
  */
 
-export type BuildKind = "website" | "crm" | "both";
+/** "app" (0085): a website and CRM in one app, with logins (e.g. an online school). */
+export type BuildKind = "website" | "crm" | "both" | "app";
 export type BuildStatus = "draft" | "needs_info" | "ready" | "building" | "preview" | "live" | "failed" | "archived";
 
-export const KIND_LABEL: Record<BuildKind, string> = { website: "Website", crm: "CRM", both: "Website + CRM" };
+export const KIND_LABEL: Record<BuildKind, string> = { website: "Website", crm: "CRM", both: "Website + CRM", app: "Website + CRM in one app" };
 
 export const STATUS_LABEL: Record<BuildStatus, string> = {
   draft: "Brief in progress",
@@ -25,7 +26,8 @@ export const STATUS_LABEL: Record<BuildStatus, string> = {
   archived: "Archived",
 };
 
-export type FieldType = "text" | "long" | "choice" | "multi";
+/** "roles": the Logins and roles table (a JSON list of rows, kept as text). */
+export type FieldType = "text" | "long" | "choice" | "multi" | "roles";
 
 export interface BriefField {
   key: string;
@@ -49,11 +51,35 @@ export interface BriefSection {
 export type BriefValue = string | string[];
 export type Brief = Record<string, BriefValue>;
 
+/** What a website + CRM app can do (the school ones first). */
+export const APP_FEATURES = [
+  "Public website with free trial booking",
+  "Timetable across time zones",
+  "Zoom / Google Meet links per class",
+  "Attendance",
+  "Homework (set, hand in, mark)",
+  "Progress reports",
+  "Memorisation tracker (surah, ayah, juz)",
+  "Tajweed notes per lesson",
+  "Trial lesson → enrolment",
+  "Monthly fees by card (Stripe)",
+  "Family discounts",
+  "Teacher hours and pay",
+  "Arabic right-to-left with a Quran font",
+  "Parent accounts",
+  "Messages between teachers and families",
+  "Emails and reminders",
+  "Certificates",
+  "Online booking",
+  "Member area",
+  "Shop",
+];
+
 export const BRIEF_SECTIONS: BriefSection[] = [
   {
     key: "business",
     title: "The business",
-    kinds: ["website", "crm", "both"],
+    kinds: ["website", "crm", "both", "app"],
     fields: [
       { key: "business_name", label: "Business name", type: "text", required: true },
       { key: "pitch", label: "What they do, in one line", type: "text", required: true, placeholder: "Luxury hair salon in Edgware for weddings and events" },
@@ -66,14 +92,14 @@ export const BRIEF_SECTIONS: BriefSection[] = [
   {
     key: "website",
     title: "The website",
-    kinds: ["website", "both"],
+    kinds: ["website", "both", "app"],
     fields: [
       {
         key: "pages",
         label: "Pages",
         type: "multi",
         required: true,
-        options: ["Home", "About", "Services", "Pricing", "Gallery / portfolio", "Reviews", "FAQ", "Blog", "Contact", "Booking", "Shop"],
+        options: ["Home", "About", "Services", "Courses / classes", "Team / teachers", "Pricing", "Free trial", "Gallery / portfolio", "Reviews", "FAQ", "Blog", "Contact", "Booking", "Shop"],
       },
       { key: "extra_pages", label: "Any other pages", type: "text" },
       {
@@ -92,7 +118,7 @@ export const BRIEF_SECTIONS: BriefSection[] = [
     key: "look",
     title: "Look and feel",
     blurb: "Filled from the client's brand kit where there is one.",
-    kinds: ["website", "crm", "both"],
+    kinds: ["website", "crm", "both", "app"],
     fields: [
       { key: "colours", label: "Brand colours", type: "text", placeholder: "#111111, #F26A21" },
       { key: "fonts", label: "Fonts", type: "text" },
@@ -123,9 +149,58 @@ export const BRIEF_SECTIONS: BriefSection[] = [
     ],
   },
   {
+    key: "app",
+    title: "What the app does",
+    blurb: "For a website and CRM in one app. Pick a blueprint to fill the blanks with a tried layout, then change anything.",
+    kinds: ["app"],
+    fields: [
+      { key: "blueprint", label: "Blueprint", type: "choice", options: ["Online school", "Online Quran school", "Something else"] },
+      { key: "features", label: "What it does", type: "multi", required: true, options: APP_FEATURES },
+      { key: "app_more", label: "Anything else it must do", type: "long" },
+      { key: "under_18", label: "Are any of the people using it under 18?", type: "choice", required: true, options: ["Yes, some are under 18", "No, adults only"] },
+      { key: "time_zones", label: "Where the people using it are (time zones)", type: "text", placeholder: "UK, US East Coast, Canada, Australia" },
+      { key: "safeguarding", label: "Safeguarding and privacy", type: "long", required: true, help: "Who may see whose details, consent, checks on staff, UK GDPR." },
+      {
+        key: "business_numbers",
+        label: "Business numbers to send to Advatar each day",
+        type: "long",
+        required: true,
+        help: "Daily totals only, never a name. They show on the client's Performance tab and in their reports.",
+        placeholder: "Trial lessons booked, students enrolled, active students, lessons taught, fees collected",
+      },
+    ],
+  },
+  {
+    key: "logins",
+    title: "Logins and roles",
+    blurb: "Everyone who logs in: what they see, what they can do, and how they get an account. Nobody sees more than their row says.",
+    kinds: ["app"],
+    fields: [{ key: "roles", label: "Logins and roles", type: "roles", required: true }],
+  },
+  {
+    key: "app_crm",
+    title: "Enquiries and sign-ups",
+    blurb: "The CRM part: how an enquiry becomes a customer.",
+    kinds: ["app"],
+    fields: [
+      { key: "stages", label: "Stages an enquiry goes through", type: "text", required: true, placeholder: "New → Trial booked → Trial done → Enrolled / Not now" },
+      { key: "lead_fields", label: "What to record about each enquiry", type: "long", placeholder: "Parent's name, phone, email, child's age, level, preferred times" },
+      {
+        key: "lead_sources",
+        label: "Where enquiries come from",
+        type: "multi",
+        options: ["Website form", "Meta ads", "TikTok ads", "Google ads", "Phone calls", "Walk-ins", "Referrals", "WhatsApp"],
+      },
+      { key: "automations", label: "Automatic emails, texts or reminders", type: "long" },
+      { key: "reports", label: "Numbers the client wants to see", type: "long" },
+      { key: "import", label: "Existing people to bring in", type: "text", placeholder: "Spreadsheet of 120 current students and their parents" },
+      { key: "integrations", label: "Tools it should connect to", type: "text", placeholder: "Stripe, Zoom, Google Meet, Gmail" },
+    ],
+  },
+  {
     key: "contact",
     title: "Contact details and domain",
-    kinds: ["website", "crm", "both"],
+    kinds: ["website", "crm", "both", "app"],
     fields: [
       { key: "phone", label: "Phone", type: "text" },
       { key: "email", label: "Email", type: "text" },
@@ -139,7 +214,7 @@ export const BRIEF_SECTIONS: BriefSection[] = [
   {
     key: "search",
     title: "Being found on Google",
-    kinds: ["website", "both"],
+    kinds: ["website", "both", "app"],
     fields: [
       { key: "keywords", label: "What people would search to find them", type: "text", placeholder: "bridal hair Edgware, wedding hairstylist North London" },
     ],
@@ -156,12 +231,66 @@ export function fieldsFor(kind: BuildKind): BriefField[] {
 
 export function isFilled(value: BriefValue | undefined): boolean {
   if (Array.isArray(value)) return value.some((v) => v.trim());
+  if (typeof value === "string" && value.startsWith("[")) {
+    const rows = parseRoles(value);
+    if (rows) return rows.some((r) => r.who.trim());
+  }
   return typeof value === "string" && value.trim().length > 0;
 }
 
 export function valueText(value: BriefValue | undefined): string {
   if (Array.isArray(value)) return value.map((v) => v.trim()).filter(Boolean).join(", ");
+  if (typeof value === "string" && value.startsWith("[")) {
+    const rows = parseRoles(value);
+    if (rows) return rolesText(rows);
+  }
   return (value ?? "").trim();
+}
+
+// -----------------------------------------------------------------
+// Logins and roles (kind "app")
+// -----------------------------------------------------------------
+
+export interface RoleRow {
+  /** e.g. "Teacher" */
+  who: string;
+  /** What they can see. */
+  sees: string;
+  /** What they can do. */
+  does: string;
+  /** How they get an account, e.g. "The manager invites them". */
+  account: string;
+}
+
+export const ROLE_LIMITS = { rows: 10, who: 60, cell: 400 };
+
+/** The table from its saved text; null if it isn't a table. */
+export function parseRoles(text: string | undefined | null): RoleRow[] | null {
+  if (!text) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(raw)) return null;
+  const cell = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\r/g, "").slice(0, max) : "");
+  return raw
+    .slice(0, ROLE_LIMITS.rows)
+    .filter((r): r is Record<string, unknown> => !!r && typeof r === "object")
+    .map((r) => ({ who: cell(r.who, ROLE_LIMITS.who), sees: cell(r.sees, ROLE_LIMITS.cell), does: cell(r.does, ROLE_LIMITS.cell), account: cell(r.account, ROLE_LIMITS.cell) }));
+}
+
+export function rolesValue(rows: RoleRow[]): string {
+  return JSON.stringify(rows.slice(0, ROLE_LIMITS.rows));
+}
+
+/** The table as plain lines, for the build instruction. */
+export function rolesText(rows: RoleRow[]): string {
+  return rows
+    .filter((r) => r.who.trim())
+    .map((r) => `${r.who.trim()}: sees ${r.sees.trim() || "(not said)"}. Can ${r.does.trim() || "(not said)"}. Account: ${r.account.trim() || "(not said)"}.`)
+    .join("\n");
 }
 
 /** Required boxes still empty, by label. */
@@ -180,7 +309,11 @@ export function cleanBrief(kind: BuildKind, input: unknown): Brief {
   const out: Brief = {};
   for (const f of fieldsFor(kind)) {
     const v = raw[f.key];
-    if (f.type === "multi") {
+    if (f.type === "roles") {
+      const rows = typeof v === "string" ? parseRoles(v) : null;
+      const kept = (rows ?? []).filter((r) => r.who.trim() || r.sees.trim() || r.does.trim() || r.account.trim());
+      if (kept.length) out[f.key] = rolesValue(kept);
+    } else if (f.type === "multi") {
       if (!Array.isArray(v)) continue;
       const picked = v.filter((x): x is string => typeof x === "string" && (f.options ?? []).includes(x));
       if (picked.length) out[f.key] = Array.from(new Set(picked));

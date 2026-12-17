@@ -13,10 +13,13 @@ import {
   type BuildStatus,
 } from "@/lib/builder/brief";
 import type { BuildTemplate } from "@/lib/builder/instruction";
+import { blueprintBrief, fillBlanks, type BlueprintId } from "@/lib/builder/blueprints";
+import { applyCandidates, clientCandidates, type FillSource } from "@/lib/builder/client-fill";
 import { askWhatElse, builderAiOn } from "@/lib/builder/questions-server";
 import { ceoSession, notRunYet, PROJECT_COLUMNS, TEMPLATE_COLUMNS, toProject, toTemplate, type BuildProject, type Db } from "@/lib/builder/server";
 
-const KINDS: BuildKind[] = ["website", "crm", "both"];
+const KINDS: BuildKind[] = ["website", "crm", "both", "app"];
+const NEED_0085 = "Run migration 0085 in Supabase first (see WHICH_MIGRATIONS.sql), then try again.";
 const NOT_RUN = "Run migration 0075 in Supabase first (see WHICH_MIGRATIONS.sql).";
 const CEO_ONLY = "Only the CEO can use the builder.";
 
@@ -28,29 +31,18 @@ function suits(templateKind: BuildKind, buildKind: BuildKind, role: "main" | "cr
   return true; // "both": a website or both-in-one template (plus a CRM one if it's a website template)
 }
 
-async function prefill(db: Db, clientId: string | null): Promise<Brief> {
-  if (!clientId) return {};
-  const [{ data: client }, { data: kit }] = await Promise.all([
-    db.from("clients").select("name, contact_email, contact_phone").eq("id", clientId).maybeSingle(),
-    db.from("client_brand_kits").select("colours, fonts, logo_urls, tone_of_voice").eq("client_id", clientId).maybeSingle(),
-  ]);
-  const brief: Brief = {};
-  if (client?.name) brief.business_name = String(client.name);
-  if (client?.contact_email) brief.email = String(client.contact_email);
-  if (client?.contact_phone) brief.phone = String(client.contact_phone);
-  if (kit) {
-    if (Array.isArray(kit.colours) && kit.colours.length) brief.colours = kit.colours.join(", ");
-    if (Array.isArray(kit.fonts) && kit.fonts.length) brief.fonts = kit.fonts.join(", ");
-    if (Array.isArray(kit.logo_urls) && kit.logo_urls[0]) brief.logo = String(kit.logo_urls[0]);
-    if (kit.tone_of_voice) brief.tone = String(kit.tone_of_voice);
-  }
-  return brief;
+/** The client's record, brand kit, content plan, proposal and files: fills blanks only. */
+async function prefill(db: Db, clientId: string | null, kind: BuildKind, brief: Brief = {}): Promise<{ brief: Brief; sources: Record<string, FillSource> }> {
+  if (!clientId) return { brief, sources: {} };
+  return applyCandidates(kind, brief, await clientCandidates(db, clientId, kind));
 }
 
 export async function createBuild(input: {
   kind: string;
-  templateId: string;
+  /** Not used for "app": that's built from a blueprint, not a template. */
+  templateId?: string | null;
   crmTemplateId?: string | null;
+  blueprint?: string | null;
   clientId?: string | null;
   name: string;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
@@ -62,6 +54,9 @@ export async function createBuild(input: {
   if (!KINDS.includes(kind)) return { ok: false, error: "Pick what you're building." };
   const name = input.name.trim().slice(0, 120);
   if (!name) return { ok: false, error: "Give the build a name." };
+
+  if (kind === "app") return createApp(db, name, input.clientId ?? null, input.blueprint ?? null);
+  if (!input.templateId) return { ok: false, error: "Pick a template." };
 
   const ids = [input.templateId, input.crmTemplateId].filter((x): x is string => !!x);
   const { data: rows, error: tErr } = await db.from("build_templates").select(TEMPLATE_COLUMNS).in("id", ids).eq("active", true);
@@ -81,7 +76,7 @@ export async function createBuild(input: {
     clientId = client.id;
   }
 
-  const brief = cleanBrief(kind, await prefill(db, clientId));
+  const brief = cleanBrief(kind, (await prefill(db, clientId, kind)).brief);
   const { data, error } = await db
     .from("build_projects")
     .insert({ name, kind, template_id: main.id, crm_template_id: crm?.id ?? null, client_id: clientId, brief, status: "draft" })
@@ -90,6 +85,44 @@ export async function createBuild(input: {
   if (error || !data) return { ok: false, error: notRunYet(error?.message) ? NOT_RUN : "Couldn’t create the build." };
   revalidatePath("/app/builder");
   return { ok: true, id: data.id };
+}
+
+/** "Website + CRM in one app" (0085): no template; a blueprint fills the blanks, and it's built with Claude Code. */
+async function createApp(db: Db, name: string, rawClientId: string | null, blueprint: string | null): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  // An app reports to its client's Performance, Website tab and portal, so it's always for a client.
+  if (!rawClientId) return { ok: false, error: "Pick the client this app is for." };
+  const { data: client } = await db.from("clients").select("id").eq("id", rawClientId).maybeSingle();
+  if (!client) return { ok: false, error: "That client wasn't found." };
+  const clientId: string = client.id;
+  // The client's own details win over the blueprint's.
+  const filled = (await prefill(db, clientId, "app")).brief;
+  const bp = blueprint === "school" || blueprint === "quran" ? (blueprint as BlueprintId) : null;
+  const brief = cleanBrief("app", bp ? fillBlanks(filled, blueprintBrief(bp)).brief : filled);
+  const { data, error } = await db
+    .from("build_projects")
+    .insert({ name, kind: "app", template_id: null, crm_template_id: null, client_id: clientId, brief, status: "draft" })
+    .select("id")
+    .single();
+  if (error || !data) {
+    const m = error?.message ?? "";
+    return { ok: false, error: /kind_check|violates check/i.test(m) ? NEED_0085 : notRunYet(m) ? NOT_RUN : "Couldn’t create the build." };
+  }
+  revalidatePath("/app/builder");
+  return { ok: true, id: data.id };
+}
+
+export type FillResult = { ok: true; brief: Brief; sources: Record<string, FillSource> } | { ok: false; error: string };
+
+/** "Fill from the client's record": fills only the empty boxes of what's on screen, and says where each came from. Not saved here; the page saves it. */
+export async function fillFromClient(id: string, current: unknown): Promise<FillResult> {
+  const session = await ceoSession();
+  if (!session) return { ok: false, error: CEO_ONLY };
+  const project = await loadOwn(session.db, id);
+  if (!project) return { ok: false, error: "That build wasn't found." };
+  if (!project.client_id) return { ok: false, error: "Link this build to a client first." };
+  const brief = cleanBrief(project.kind, current);
+  const res = await prefill(session.db, project.client_id, project.kind, brief);
+  return { ok: true, brief: cleanBrief(project.kind, res.brief), sources: res.sources };
 }
 
 interface BriefSave {

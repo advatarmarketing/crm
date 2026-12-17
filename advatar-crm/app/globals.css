@@ -6982,3 +6982,21 @@ textarea.vsl-input {
 .report-chain td { font-size: 18px; }
 .report-chain small { font-size: 12px; }
 .report .report-web { break-inside: auto; }
+
+/* Phase 5: website + CRM apps in the Builder */
+.bd-fill { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.bd-fill .bd-hint { flex: 1 1 260px; }
+.bd-fill-msg { flex: 1 1 100%; margin: 0; font-size: 13px; color: var(--text-1); }
+.bd-source { margin-left: 8px; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.bd-roles { display: flex; flex-direction: column; gap: 10px; align-self: stretch; }
+.bd-role { display: grid; grid-template-columns: minmax(110px, 0.7fr) 1fr 1fr 1fr auto; gap: 8px; align-items: end; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.bd-role-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bd-role-cell textarea { resize: vertical; }
+.bd-role-del { align-self: end; }
+@media (max-width: 760px) { .bd-role { grid-template-columns: 1fr; } .bd-role-del { justify-self: start; } }
+.mp-step[data-now] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.mp-now { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--accent); }
+.mp-gate { display: flex; flex-direction: column; gap: 8px; align-self: stretch; }
+.mp-gate-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.mp-gate-list li[data-tone="bad"] { color: var(--danger-fg); }
+.mp-gate-list li[data-tone="warn"] { color: var(--text-2); }

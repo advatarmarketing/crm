@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { siteStats, type DailyRow } from "@/lib/site-stats";
 import { ukDay } from "@/lib/builder/tracker-clean";
 import { totalsOf as searchTotals, type DayRow } from "@/lib/seo/search-view";
-import { addDays, crmPart, webPeriod, websitePart, type PerfLead, type WebPerf, type WebPerfGoogle } from "@/lib/web-performance";
+import { addDays, crmPart, numbersPart, webPeriod, websitePart, type MetricRow, type PerfLead, type WebPerf, type WebPerfGoogle, type WebPerfNumber } from "@/lib/web-performance";
 
 /**
  * Loads Performance → "Website & leads" (Phase 4) for one client and
@@ -58,24 +58,42 @@ export async function loadWebPerf(supabase: Db, clientId: string, fromIn: string
   // "All time" starts with the first day we have anything for.
   let earliest: string | null = null;
   if (!fromIn) {
-    const [{ data: d1 }, { data: d2 }, { data: d3 }] = await Promise.all([
+    const [{ data: d1 }, { data: d2 }, { data: d3 }, { data: d4 }] = await Promise.all([
       supabase.from("site_daily").select("day").in("site_id", ids).eq("dim", "total").order("day").limit(1),
       supabase.from("client_leads").select("lead_at").eq("client_id", clientId).order("lead_at").limit(1),
       supabase.from("search_daily").select("day").in("site_id", ids).eq("dim", "total").order("day").limit(1),
+      supabase.from("site_metrics").select("day").in("site_id", ids).order("day").limit(1),
     ]);
     const a = (d1?.[0] as { day: string } | undefined)?.day ?? null;
     const b = (d2?.[0] as { lead_at: string } | undefined)?.lead_at?.slice(0, 10) ?? null;
     const c = (d3?.[0] as { day: string } | undefined)?.day ?? null;
-    earliest = [a, b, c].filter(Boolean).sort()[0] ?? null;
+    const d = (d4?.[0] as { day: string } | undefined)?.day ?? null;
+    earliest = [a, b, c, d].filter(Boolean).sort()[0] ?? null;
   }
   const p = webPeriod(fromIn, toIn, today, earliest);
 
-  const [website, crm, google] = await Promise.all([
+  const [website, crm, google, numbers] = await Promise.all([
     websiteOf(supabase, sites, p),
     crmOf(supabase, clientId, p),
     googleOf(supabase, sites, p),
+    numbersOf(supabase, sites, p),
   ]);
-  return { ...p, website, crm, google };
+  return { ...p, website, crm, google, numbers };
+}
+
+/** Business numbers sent by the client's app (0085). Read with the person's own session, so RLS decides. */
+async function numbersOf(supabase: Db, sites: SiteRow[], p: { from: string; to: string; prevFrom: string | null; prevTo: string | null }): Promise<WebPerfNumber[] | null> {
+  const ids = sites.map((s) => s.id);
+  if (!ids.length) return null;
+  const first = p.prevFrom ?? p.from;
+  const rows: MetricRow[] = [];
+  for (let at = 0; at < 20000; at += 1000) {
+    const { data, error } = await supabase.from("site_metrics").select("day, key, label, value, unit, currency").in("site_id", ids).gte("day", first).lte("day", p.to).order("day").range(at, at + 999);
+    if (error) return null; // before 0085
+    rows.push(...((data ?? []) as MetricRow[]).map((r) => ({ ...r, value: Number(r.value) })));
+    if ((data ?? []).length < 1000) break;
+  }
+  return numbersPart(rows, p);
 }
 
 async function websiteOf(supabase: Db, sites: SiteRow[], p: { from: string; to: string; prevFrom: string | null; prevTo: string | null }) {
