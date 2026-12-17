@@ -120,7 +120,7 @@ async function tellCeo(db: Db, site: SeoSite, title: string, body: string) {
     kind: "seo",
     title: title.slice(0, 200),
     body: body.slice(0, 300),
-    href: site.clientId ? `/app/clients/${site.clientId}?tab=seo` : `/app/builder/${site.projectId}`,
+    href: site.clientId ? `/app/clients/${site.clientId}?tab=website&wt=seo` : `/app/builder/${site.projectId}`,
     email_pending: true,
   }));
   if (rows.length) await db.from("notifications").insert(rows);

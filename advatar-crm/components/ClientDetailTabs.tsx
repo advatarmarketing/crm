@@ -6,7 +6,6 @@ import { AvatarUpload } from "./AvatarUpload";
 import { ClientInfoForm } from "./ClientInfoForm";
 import { ClientFinanceField, type BillingFrequency } from "./ClientFinanceField";
 import { DocumentsList } from "./DocumentsList";
-import { TaskList } from "./TaskList";
 import { PlannerDocument } from "./PlannerDocument";
 import { AssignedTeamPanel, type AssignedTeamMember, type AssignableProfile } from "./AssignedTeamPanel";
 import { BrandKitPanel } from "./BrandKitPanel";
@@ -30,7 +29,6 @@ import type { Database } from "@/lib/supabase/types";
 
 type Client = Database["public"]["Tables"]["clients"]["Row"];
 type Document = Database["public"]["Tables"]["documents"]["Row"];
-type Task = Database["public"]["Tables"]["tasks"]["Row"];
 
 const TABS = [
   // 0053: what needs doing for this client, and when. First, because
@@ -45,12 +43,10 @@ const TABS = [
   { id: "videos", label: "Videos" },
   // 0046: how the posted videos did, and the reports made from that.
   { id: "performance", label: "Performance" },
-  // 0077: leads their website or CRM sends in (management only).
-  { id: "leads", label: "Leads" },
-  // 0079: visitors to their website, from the Advatar tracker (management only).
+  // Phase 3: their website and/or CRM — connecting it, and its
+  // visitors (0079), leads (0077) and Google search (0082) as sub-tabs.
+  // CEO and operations only.
   { id: "website", label: "Website" },
-  // 0082: Google search, the SEO score and site health (management only).
-  { id: "seo", label: "Search & SEO" },
   { id: "plan", label: "Content Plan" },
   // 0053: the script library; a script can be put on a planned video.
   { id: "scripts", label: "Scripts" },
@@ -79,12 +75,9 @@ export function ClientDetailTabs({
   servicePanel = null,
   dashboardPanel,
   filesPanel,
-  leadsPanel = null,
   websitePanel = null,
-  seoPanel = null,
   scriptsPanel,
   documents,
-  tasks,
   monthlyValue,
   initialTab = "info",
   teamMembers,
@@ -121,7 +114,6 @@ export function ClientDetailTabs({
 }: {
   client: Client;
   documents: Document[];
-  tasks: Task[];
   monthlyValue: number | null | undefined; // undefined = no client_finance row visible (staff)
   initialTab?: TabId;
   teamMembers: AssignedTeamMember[];
@@ -191,9 +183,8 @@ export function ClientDetailTabs({
   scriptsPanel?: ReactNode;
   /** The client's Files sections, for the CEO and operations. */
   filesPanel?: ReactNode;
-  leadsPanel?: ReactNode;
+  /** Phase 3: the Website tab (connect, visitors, leads, search). */
   websitePanel?: ReactNode;
-  seoPanel?: ReactNode;
   /** 0043: the client-facing account details; null for non-management. */
   account?: { available: boolean; paymentDay: number | null; note: string | null } | null;
   /** Phase 18: the client's payment agreement. CEO-only, so undefined for everyone else. */
@@ -222,9 +213,7 @@ export function ClientDetailTabs({
       (t.id !== "dashboard" || Boolean(dashboardPanel)) &&
       (t.id !== "scripts" || Boolean(scriptsPanel)) &&
       (t.id !== "files" || Boolean(filesPanel)) &&
-      (t.id !== "leads" || Boolean(leadsPanel)) &&
-      (t.id !== "website" || Boolean(websitePanel)) &&
-      (t.id !== "seo" || Boolean(seoPanel))
+      (t.id !== "website" || Boolean(websitePanel))
   );
 
   return (
@@ -365,11 +354,6 @@ export function ClientDetailTabs({
             <OnboardingChecklist clientId={client.id} items={checklist} templates={templates} />
           </section>
 
-          <section style={{ marginBottom: 36 }}>
-            <h2 style={{ fontFamily: "var(--font-display)", fontSize: 20, margin: "0 0 14px" }}>Tasks</h2>
-            <TaskList initialTasks={tasks} />
-          </section>
-
           {invoices.length > 0 || monthlyValue !== undefined ? (
             <section style={{ marginBottom: 36 }}>
               <h2 style={{ fontFamily: "var(--font-display)", fontSize: 20, margin: "0 0 14px" }}>Finance</h2>
@@ -404,14 +388,6 @@ export function ClientDetailTabs({
             />
           </section>
 
-          {/* Phase 21: what the videographer reads before a shoot.
-              Edited here so it stays with the rest of the client's
-              record rather than living in a separate screen. */}
-          <section style={{ marginBottom: 36 }}>
-            <h2 style={{ fontFamily: "var(--font-display)", fontSize: 20, margin: "0 0 14px" }}>Brand kit</h2>
-            <BrandKitPanel initialKit={brandKit ?? emptyBrandKit(client.id)} editable />
-          </section>
-
           <section style={{ marginBottom: 36 }}>
             <h2 style={{ fontFamily: "var(--font-display)", fontSize: 20, margin: "0 0 4px" }}>Team thread</h2>
             <p style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--text-3)", margin: "0 0 14px" }}>
@@ -429,6 +405,20 @@ export function ClientDetailTabs({
       {/* Mounted only while this tab is active — avoids paying for the
           planner's fetch + Realtime subscription on every client
           detail page load, only when staff actually opens the tab. */}
+      {/* Phase 21: what the videographer reads before a shoot. It moved
+          here from Info (Phase 3): it's part of planning the content.
+          Folded away so the plan itself stays first. */}
+      {tab === "plan" && (
+        <details className="cd-brandkit" data-testid="plan-brand-kit">
+          <summary>
+            <span>Brand kit</span>
+            <span className="cd-brandkit-hint">Colours, fonts, tone and the do&rsquo;s and don&rsquo;ts the team works from</span>
+          </summary>
+          <div className="cd-brandkit-body">
+            <BrandKitPanel initialKit={brandKit ?? emptyBrandKit(client.id)} editable />
+          </div>
+        </details>
+      )}
       {tab === "plan" && (
         <PlannerDocument
           clientId={client.id}
@@ -454,9 +444,7 @@ export function ClientDetailTabs({
         />
       )}
 
-      {tab === "leads" && leadsPanel}
       {tab === "website" && websitePanel}
-      {tab === "seo" && seoPanel}
 
       {tab === "videos" && (
         <VideoSchedule key={openVideo ?? "videos"} clientId={client.id} editable={canEditVideos} canApprove={canApproveVideos} pkg={clientPackage} initialOpenId={openVideo} />

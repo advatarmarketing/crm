@@ -326,7 +326,7 @@ function LeadsBox({ site, projectId, clientId, pending, run }: { site: SiteView;
           {clientId && l.count > 0 && (
             <>
               {" · "}
-              <Link href={`/app/clients/${clientId}?tab=leads`}>See them →</Link>
+              <Link href={`/app/clients/${clientId}?tab=website&wt=leads`}>See them →</Link>
             </>
           )}
         </p>

@@ -8,7 +8,9 @@ export function LinkSiteForm({ clients, startClient }: { clients: { id: string; 
   const router = useRouter();
   const [name, setName] = useState("");
   const [clientId, setClientId] = useState(startClient);
-  const [kind, setKind] = useState<"website" | "crm">("website");
+  const [kind, setKind] = useState<"website" | "crm" | "both">("website");
+  const [crmUrl, setCrmUrl] = useState("");
+  const [leadUrl, setLeadUrl] = useState("");
   const [url, setUrl] = useState("");
   const [hasCode, setHasCode] = useState(true);
   const [repo, setRepo] = useState("");
@@ -19,7 +21,7 @@ export function LinkSiteForm({ clients, startClient }: { clients: { id: string; 
     e.preventDefault();
     setError(null);
     start(async () => {
-      const res = await createLinkedAction({ name, clientId: clientId || null, kind, url, hasCode, repo });
+      const res = await createLinkedAction({ name, clientId: clientId || null, kind, url, hasCode, repo, crmUrl, crmHasCode: hasCode, leadUrl });
       if (!res.ok) return setError(res.error);
       router.push(`/app/builder/${res.id}`);
     });
@@ -52,12 +54,27 @@ export function LinkSiteForm({ clients, startClient }: { clients: { id: string; 
             <button type="button" className="bd-chip" aria-pressed={kind === "crm"} onClick={() => setKind("crm")}>
               CRM
             </button>
+            <button type="button" className="bd-chip" aria-pressed={kind === "both"} onClick={() => setKind("both")}>
+              Both
+            </button>
           </div>
         </div>
         <label className="pe-field">
-          <span className="bd-label">Its address</span>
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://hopetrust.org.uk" required />
+          <span className="bd-label">{kind === "both" ? "The website's address" : kind === "crm" ? "The CRM's address" : "Its address"}</span>
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={kind === "crm" ? "https://crm.hopetrust.org.uk" : "https://hopetrust.org.uk"} required />
         </label>
+        {kind === "both" && (
+          <label className="pe-field">
+            <span className="bd-label">The CRM's address</span>
+            <input value={crmUrl} onChange={(e) => setCrmUrl(e.target.value)} placeholder="https://crm.hopetrust.org.uk" required />
+          </label>
+        )}
+        {kind !== "website" && (
+          <label className="pe-field">
+            <span className="bd-label">Opening one lead in their CRM (optional)</span>
+            <input value={leadUrl} onChange={(e) => setLeadUrl(e.target.value)} placeholder="https://crm.hopetrust.org.uk/leads/{external_id}" />
+          </label>
+        )}
       </div>
       <div className="pe-field" role="group" aria-label="Its code">
         <span className="bd-label">Its code</span>
@@ -77,7 +94,7 @@ export function LinkSiteForm({ clients, startClient }: { clients: { id: string; 
         </label>
       )}
       <div className="bd-build-row">
-        <button type="submit" className="btn btn-primary" disabled={pending || !name.trim() || !url.trim()}>
+        <button type="submit" className="btn btn-primary" disabled={pending || !name.trim() || !url.trim() || (kind === "both" && !crmUrl.trim())}>
           {pending ? "Linking…" : "Link it"}
         </button>
       </div>
