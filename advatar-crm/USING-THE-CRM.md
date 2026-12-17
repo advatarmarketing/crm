@@ -214,6 +214,7 @@ not signed yet.
   summary; if they have no 90-day plan yet, one gets drafted from it.
 - **90-Day Plan** tab — their content plan.
 - **Activity** tab — everything that's ever happened to this client.
+- **Search & SEO** tab — their website's SEO score and how to raise it, what people search on Google to find them, its speed and health. CEO and ops manager only (see *Google search, the SEO score and site health* below).
 
 ### Finance
 Money coming in. Invoices sorted with what needs chasing at the top.
@@ -976,3 +977,31 @@ Needs migration **0079**. For every site in the Builder (built, Claude Code or l
 - **Tagging links:** add `?utm_source=instagram&utm_medium=social&utm_campaign=spring` (use `paid_social` for ads) to links in bios, posts and ads so visits and leads show where they came from.
 - **Goals:** the build pack marks the main buttons with `data-advatar-goal` (enquiry, call, email, or a name like donate or book). Anything else can be marked the same way.
 
+
+### Google search, the SEO score and site health (client page → Search & SEO)
+Needs migration **0082**. For every client website in the Builder (built, Claude Code or linked) with a live address. Only the CEO and an operations manager on that client can see it. Everything here is free (Google Search Console and PageSpeed cost nothing).
+
+**One-time setup (Builder → Setup → Google search and speed).** Both keys go in Vercel only, never in a chat. The Setup tab walks you through it click by click, with links:
+- **Search Console:** make a free Google Cloud project, turn on the Search Console API, make a *service account*, download its JSON key file and paste the whole file into Vercel as `GOOGLE_SC_KEY`. Setup then shows **Connected** and the service account's email with a **Copy** button.
+- **PageSpeed:** in the same project turn on the PageSpeed Insights API, make an API key (restrict it to PageSpeed) and add it to Vercel as `PAGESPEED_API_KEY`.
+- **Test Google** checks both work.
+
+**Connecting each client's site (2 minutes).** On the site's Search & SEO tab, follow the steps: in Search Console, open the client's property → **Settings → Users and permissions → Add user**, paste the email shown (Copy button), choose **Restricted**, **Add**. Then press **Check access**. The first time it connects it fills in **16 months** of Google's numbers. It's also checked every morning, so a site connects by itself once the client has added the email. A brand-new site can be verified in Search Console with the **HTML tag** method: copy just the code from Google's tag into the site's own Vercel settings as `GOOGLE_SITE_VERIFICATION` (sites built or connected with Claude Code read it, no code change needed).
+
+**The SEO score (0–100).** Checked automatically every week (a few sites each morning, so they spread across the week), or press **Run audit now** (takes up to a minute). It combines Google's PageSpeed test (phone and computer: speed, search basics, accessibility, best practice, and Core Web Vitals from real visitors when there are enough) with Advatar's own check of up to 50 pages from the sitemap: page titles and descriptions (missing, length, copies), one main heading, image descriptions, canonical tags, pages hidden from Google, broken links and redirect chains, https and phone-friendly pages, page weight, thin pages and links between pages, social sharing tags, business structured data (e.g. JewelryStore, LocalBusiness, NGO), sitemap and robots.txt, the same phone and address everywhere, and a link to the Google Business Profile.
+- **Parts:** Technical 30, On-page 25, Speed & Core Web Vitals 20, Search visibility 15 (from Search Console), Content & local 10. A part that can't be measured yet (no PageSpeed key, Search Console not connected) is left out and the rest scaled to 100.
+- **Levels:** 0–49 Needs work, 50–69 Fair, 70–84 Good, 85–100 Excellent. **Score over time** charts every audit.
+
+**Ways to increase the score.** Every check that lost points, with the points it would add, the effort (Quick, Medium, Big job) and why it matters, best value first. **What to change** lists the pages. Then:
+- **Fix with Claude Code** (CEO; sites built with Claude Code or linked with their code) adds it to the site's changes in the Builder with a ready prompt to paste into Claude Code. **Copy instructions** works for any site (e.g. to send to whoever looks after it).
+- **Mark fixed** checks that thing again straight away (the pages concerned, or PageSpeed) and saves the new score. Items that follow Google's numbers (clicks, position) update by themselves.
+
+**This month's priorities (optional, off by default).** Switch on **Monthly AI summary** for three plain-English priorities a month, written by AI from the audit and Google's numbers (a few pence each, shown in Finance → AI spend as "SEO"). **Write one now** makes one straight away.
+
+**Google search.** Clicks, times shown, click rate and average position for **7 days, 28 days, 3 months or 16 months**, each compared with the period before, with a chart for each. Then top search terms, top pages, countries and devices, **Almost there** (search terms at position 8–20 that a little work could move onto page one), the biggest rises and falls (search terms and pages, last 28 days against the 28 before), the sitemaps Google has and whether the key pages are in Google. Google's numbers are 2–3 days behind; the morning job fetches the last 5 days again each day.
+
+**Site health.** Every morning: is the site up (tried twice before it counts as down), how fast it answered, when its security certificate and its domain run out, and when it last reported to the CRM.
+
+**Alerts to the CEO** (bell, pop-up and email): a site goes down (and when it's back), a site built or connected with code stops reporting for 2 days, a certificate runs out within 14 days or a domain within 30, or a site's SEO score drops by 10 or more. Each goes once.
+
+**Kept:** daily totals for 16 months; search terms, pages, countries and devices for about 3 months. Everything rides on the existing morning job, so no extra Vercel cron is needed.

@@ -38,7 +38,7 @@ export function trackerTag(origin: string | null, publicId: string): string {
 export function connectorSpec(c: Connector): string {
   const lines: string[] = [];
   lines.push("## The Advatar connection (keep it working in every change)");
-  lines.push(`This ${WHAT[c.role]} reports to the Advatar CRM (the marketing agency's system). It has four parts:`);
+  lines.push(`This ${WHAT[c.role]} reports to the Advatar CRM (the marketing agency's system). It has ${c.role === "crm" ? "four" : "five"} parts:`);
   lines.push("");
   lines.push("1. **Visitor tracker.** Put this exactly in the <head> of " + (c.role === "crm" ? "the public pages only (e.g. an enquiry or booking page), never on logged-in screens; if there are no public pages, leave it out:" : "every page (the root layout):"));
   lines.push("   ```html");
@@ -56,6 +56,9 @@ export function connectorSpec(c: Connector): string {
   lines.push(`   - Heartbeat: \`POST {ADVATAR_INGEST_URL}/heartbeat\` with \`{"kind": "${c.role === "crm" ? "crm" : "website"}"}\`.`);
   lines.push("   - Never make a visitor wait for these or show them an error from them. Retry a failed send a few times in the background. Sending the same lead again is safe.");
   lines.push('4. **`GET /api/advatar/ping`**: calls `sendHeartbeat()` and returns `{"ok": true}` only if Advatar answered with a 2xx, otherwise `{"ok": false}`. Never return the key or error details. Add a daily Vercel cron for it in vercel.json (e.g. `"0 6 * * *"`). The Advatar CRM calls this route to check the connection.');
+  if (c.role === "site") {
+    lines.push('5. **Google verification.** When the setting `GOOGLE_SITE_VERIFICATION` is set, put `<meta name="google-site-verification" content="{its value}" />` in the <head> of every page (in Next.js: `verification: { google: process.env.GOOGLE_SITE_VERIFICATION }` in the root layout\'s metadata); leave it out when it isn\'t set. Then the site can be verified in Google Search Console by adding the setting in Vercel, with no code change.');
+  }
   if (c.role === "crm") {
     lines.push("");
     lines.push("In the CRM:");
@@ -241,11 +244,18 @@ export interface EnvRow {
 }
 
 /** The settings to add in Vercel for a manual or linked site. */
-export function envRows(origin: string | null, needsDatabase: boolean): EnvRow[] {
+export function envRows(origin: string | null, needsDatabase: boolean, role: Role = "site"): EnvRow[] {
   const rows: EnvRow[] = [
     { name: "ADVATAR_INGEST_URL", value: ingestUrl(origin), from: "Copy it from here" },
     { name: "ADVATAR_CLIENT_KEY", value: null, from: "Press Make the key below: it's shown once", secret: true },
   ];
+  if (role === "site") {
+    rows.push({
+      name: "GOOGLE_SITE_VERIFICATION",
+      value: null,
+      from: "Optional, only if Google Search Console asks to verify the site: Search Console → Add property → URL prefix → HTML tag, and copy just the content=\"…\" code",
+    });
+  }
   if (needsDatabase) {
     rows.push(
       { name: "NEXT_PUBLIC_SUPABASE_URL", value: null, from: "Supabase → Project Settings → API: the Project URL" },

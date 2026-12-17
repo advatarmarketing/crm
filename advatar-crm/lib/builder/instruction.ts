@@ -96,6 +96,11 @@ export function buildInstruction(p: InstructionInput): string {
   lines.push("- Mobile first. Fast. Accessible (alt text, contrast, labels on every form field).");
   lines.push("- Search-engine basics: page titles, descriptions, headings and the keywords in the brief, used naturally.");
   if (p.kind !== "crm") {
+    lines.push(
+      "- Search set-up (the Advatar SEO audit checks all of it): a unique title (30–65 characters) and meta description (70–160) on every page, one H1 per page, alt text on images, a canonical tag on every page, Open Graph and twitter:card tags, sitemap.xml and a robots.txt that points to it, JSON-LD for the business with the most specific type that fits (e.g. JewelryStore, LocalBusiness, NGO) including its name, address and phone, the same phone and address in every page's footer, and a link to its Google Business Profile if it has one. When the setting GOOGLE_SITE_VERIFICATION is set, add <meta name=\"google-site-verification\"> with its value (Next.js: metadata.verification.google)."
+    );
+  }
+  if (p.kind !== "crm") {
     lines.push("- Every enquiry form must work, show a clear thank-you, and send each enquiry to the Advatar CRM through the Advatar connector (ADVATAR_INGEST_URL + ADVATAR_CLIENT_KEY, from server-side code only).");
   }
   if (p.kind !== "website") {

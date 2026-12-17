@@ -11,6 +11,8 @@ import { ClientLeadsPanel } from "@/components/leads/ClientLeadsPanel";
 import type { LeadRow } from "@/lib/leads";
 import { WebsitePanel } from "@/components/website/WebsitePanel";
 import { loadWebsite } from "@/lib/site-analytics";
+import { SeoPanel } from "@/components/seo/SeoPanel";
+import { loadSeo } from "@/lib/seo/view";
 import { trackerTag } from "@/lib/builder/manual";
 import { siteUrl } from "@/lib/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -33,6 +35,9 @@ import { ScriptsPanel } from "@/components/clientwork/ScriptsPanel";
 import { loadClientWork } from "@/lib/client-work";
 import { loadScripts } from "@/lib/scripts";
 
+// "Run audit now" on the Search & SEO tab checks the whole site (0082).
+export const maxDuration = 300;
+
 export default async function ClientDetailPage({
   params,
   searchParams,
@@ -45,6 +50,8 @@ export default async function ClientDetailPage({
     range?: string;
     wr?: string;
     ws?: string;
+    ss?: string;
+    sr?: string;
   };
 }) {
   const supabase = createClient();
@@ -367,6 +374,12 @@ export default async function ClientDetailPage({
     const web = await loadWebsite(supabase, leadsClientId, { range: searchParams?.wr, site: searchParams?.ws }).catch(() => null);
     if (web) websitePanel = <WebsitePanel data={web} basePath={`/app/clients/${leadsClientId}?tab=website`} trackerTag={trackerTag(siteUrl(), web.site.publicId)} />;
   }
+  // 0082: Google search, the SEO score and site health (CEO and operations managers).
+  let seoPanel: React.ReactNode = null;
+  if (canAssign) {
+    const seo = await loadSeo(supabase, leadsClientId, { site: searchParams?.ss, range: searchParams?.sr }).catch(() => null);
+    if (seo) seoPanel = <SeoPanel data={seo} clientId={leadsClientId} basePath={`/app/clients/${leadsClientId}?tab=seo`} isCeo={callerRole === "ceo"} />;
+  }
   // 0080: what the client sees under "Your service" (no prices), and
   // every way to set it up, for the people who manage the client.
   const me = client as unknown as { id: string; name: string };
@@ -473,6 +486,7 @@ export default async function ClientDetailPage({
         filesPanel={filesPanel}
         leadsPanel={leadsPanel}
         websitePanel={websitePanel}
+        seoPanel={seoPanel}
         client={client}
         documents={documents ?? []}
         tasks={tasks ?? []}
@@ -489,6 +503,7 @@ export default async function ClientDetailPage({
           (searchParams?.tab === "files" && Boolean(filesPanel)) ||
           (searchParams?.tab === "leads" && Boolean(leadsPanel)) ||
           (searchParams?.tab === "website" && Boolean(websitePanel)) ||
+          (searchParams?.tab === "seo" && Boolean(seoPanel)) ||
           searchParams?.tab === "calendar" ||
           searchParams?.tab === "activity" ||
           searchParams?.tab === "package" ||

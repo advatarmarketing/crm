@@ -346,7 +346,7 @@ function EnvTable({ site, projectId, origin, needsDatabase }: { site: SiteView; 
   const [hint, setHint] = useState<string | null>(site.leads.hint);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const rows = envRows(origin, needsDatabase);
+  const rows = envRows(origin, needsDatabase, site.role);
 
   function make() {
     if (hint && !window.confirm("Make a new key? The old one stops working now. Put the new one in Vercel and redeploy.")) return;

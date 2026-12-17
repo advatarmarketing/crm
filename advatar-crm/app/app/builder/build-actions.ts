@@ -259,3 +259,31 @@ export async function saveBudgetAction(usd: number): Promise<{ ok: true } | { ok
   revalidatePath("/app/builder");
   return { ok: true };
 }
+
+/** Builder → Setup → Google: does the Search Console key work, and the PageSpeed key? (0082) */
+export async function testGoogleAction(): Promise<{ ok: true; sc: { ok: boolean; text: string }; psi: { ok: boolean; text: string } } | { ok: false; error: string }> {
+  const s = await ceoSession();
+  if (!s) return { ok: false, error: CEO_ONLY };
+  const { serviceKey, listProperties } = await import("@/lib/seo/google");
+  const { pageSpeed, psiReady } = await import("@/lib/seo/psi");
+  const { siteUrl } = await import("@/lib/site-url");
+  const [sc, psi] = await Promise.all([
+    (async () => {
+      const k = serviceKey();
+      if (!k.key) return { ok: false, text: k.problem ?? "GOOGLE_SC_KEY isn't set yet." };
+      try {
+        const props = await listProperties();
+        return { ok: true, text: `Works. It can see ${props.length} site${props.length === 1 ? "" : "s"} in Search Console.` };
+      } catch (e) {
+        return { ok: false, text: e instanceof Error ? e.message.slice(0, 200) : "Failed" };
+      }
+    })(),
+    (async () => {
+      if (!psiReady()) return { ok: false, text: "PAGESPEED_API_KEY isn't set yet." };
+      const r = await pageSpeed(siteUrl() ?? "https://www.google.com").catch(() => null);
+      const run = r?.desktop.ok ? r.desktop : r?.mobile;
+      return run?.ok ? { ok: true, text: "Works." } : { ok: false, text: run?.error ?? "PageSpeed didn't answer." };
+    })(),
+  ]);
+  return { ok: true, sc, psi };
+}
