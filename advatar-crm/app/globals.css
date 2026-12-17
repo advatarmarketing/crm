@@ -7000,3 +7000,12 @@ textarea.vsl-input {
 .mp-gate-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .mp-gate-list li[data-tone="bad"] { color: var(--danger-fg); }
 .mp-gate-list li[data-tone="warn"] { color: var(--text-2); }
+
+/* 0086: dragging to-dos into order */
+.todo-handle { flex: none; width: 22px; height: 22px; margin: -2px -4px 0 -6px; display: flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--text-3); cursor: grab; touch-action: none; border-radius: 6px; padding: 0; }
+.todo-handle:hover { color: var(--text-1); }
+.todo-handle:active { cursor: grabbing; }
+.todo-handle:focus-visible { outline: 2px solid var(--accent); }
+.todo-list[data-dragging] { user-select: none; }
+.todo-list[data-dragging] .todo-row:not([data-drag]) { transition: transform 0.12s; }
+.todo-row[data-drag] { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14); position: relative; z-index: 1; }

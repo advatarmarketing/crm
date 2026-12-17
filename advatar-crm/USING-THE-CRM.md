@@ -380,6 +380,24 @@ do. On **Clients**, a yellow box lists every active client who hasn't got
 it yet, each with a link straight to setting it up. The box goes away once
 every active client is done.
 
+## Putting to-dos in order (drag them)
+
+Needs database update **0086**.
+- On **To-do** (and **Your to-do list** on the dashboard) each open to-do
+  has six dots on the left. Drag them up or down to put the list in order,
+  most important at the top. On a phone, press and drag the dots with your
+  finger. With a keyboard: click the dots (or Tab to them), then use the
+  up and down arrow keys.
+- The order is saved straight away and is the same wherever that person's
+  list shows (To-do, the dashboard).
+- New to-dos appear at the top until you drag them into place, so nothing
+  new gets lost at the bottom. Done to-dos go to the bottom.
+- The CEO and operations managers can order someone else's list: pick them
+  under **Whose list** on To-do. **Everyone** mixes everybody's lists, so it
+  has no drag dots.
+- Until anything has been dragged, a list reads as before: urgent first,
+  then by due date.
+
 ## Pinning to-dos to your dashboard
 
 Needs database update **0074**.

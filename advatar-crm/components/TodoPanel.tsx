@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { TASK_PRIORITIES, priorityLabel, priorityRank, type TaskPriority } from "@/lib/tasks";
+import { TASK_PRIORITIES, inListOrder, priorityLabel, type TaskPriority } from "@/lib/tasks";
 import type { ClientChoice } from "./SchedulePanel";
 
 export interface TodoEntry {
@@ -22,6 +22,8 @@ export interface TodoEntry {
   link?: string | null;
   /** 0074: pinned to the signed-in person's dashboard. */
   pinned?: boolean;
+  /** 0086: place in the person's list (1 = top); null = not placed yet. */
+  position?: number | null;
 }
 
 /**
@@ -50,6 +52,7 @@ export function TodoPanel({
   fixedClient,
   pinsAvailable = false,
   onlyPinned = false,
+  reorderable = false,
 }: {
   initialTasks: TodoEntry[];
   editable?: boolean;
@@ -87,6 +90,12 @@ export function TodoPanel({
   pinsAvailable?: boolean;
   /** The dashboard's Pinned list: unpinning takes the to-do off it. */
   onlyPinned?: boolean;
+  /**
+   * 0086: drag the open to-dos into order (one person's list only, and
+   * only once the migration is run). Saved for everyone who sees that
+   * person's list.
+   */
+  reorderable?: boolean;
 }) {
   const [tasks, setTasks] = useState(initialTasks);
   const [text, setText] = useState("");
@@ -98,6 +107,10 @@ export function TodoPanel({
   const [pinNew, setPinNew] = useState(false);
   /** The to-do currently open for editing, if any. */
   const [editing, setEditing] = useState<string | null>(null);
+  /** While dragging: the to-do being moved and the order as it stands. */
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragOrder, setDragOrder] = useState<string[] | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   const supabase = createClient();
   const router = useRouter();
@@ -110,14 +123,93 @@ export function TodoPanel({
   const open = tasks.filter((t) => !t.done);
   const done = tasks.filter((t) => t.done);
 
-  // Sorted by priority ALONE. Array.prototype.sort is stable, so
-  // everything at the same level keeps the order the page sent it in —
-  // which is already by due date. That matters on a database where
-  // 0037 has not been run: every to-do reads as "normal", nothing
-  // moves, and the list looks exactly as it did before.
-  const visible = (showDone ? tasks : open)
-    .slice()
-    .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority));
+  // Until anything is dragged, sorted by priority alone. The sort is
+  // stable, so everything at the same level keeps the order the page
+  // sent it in, which is already by due date. Once to-dos have been
+  // dragged into place (0086) they follow that order, and anything not
+  // placed yet sits above them. Done ones go last.
+  const openOrdered = inListOrder(open);
+  const byIdAll = new Map(tasks.map((t) => [t.id, t]));
+  const openShown = dragOrder ? (dragOrder.map((id) => byIdAll.get(id)).filter(Boolean) as TodoEntry[]) : openOrdered;
+  const visible = showDone ? [...openShown, ...inListOrder(done)] : openShown;
+  const canDrag = reorderable && openShown.length > 1;
+
+  /** Saves the open to-dos' new order (1 = top). */
+  async function saveOrder(ids: string[]) {
+    const prev = tasks;
+    const place = new Map(ids.map((id, i) => [id, i + 1]));
+    setTasks((ts) => ts.map((t) => (place.has(t.id) ? { ...t, position: place.get(t.id)! } : t))); // optimistic
+    setError(null);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error: orderError } = await (supabase as any).rpc("reorder_tasks", { task_ids: ids });
+    if (orderError) {
+      setTasks(prev);
+      setError(/reorder_tasks/.test(orderError.message) ? "Putting to-dos in order needs one database update (migration 0086)." : orderError.message);
+      return;
+    }
+    router.refresh();
+  }
+
+  function dragTo(clientY: number) {
+    if (!dragId || !listRef.current) return;
+    const rows = Array.from(listRef.current.querySelectorAll<HTMLLIElement>("li[data-open-id]"));
+    let index = rows.length - 1;
+    for (let i = 0; i < rows.length; i++) {
+      const box = rows[i].getBoundingClientRect();
+      if (clientY < box.top + box.height / 2) {
+        index = i;
+        break;
+      }
+    }
+    setDragOrder((o) => {
+      if (!o) return o;
+      const from = o.indexOf(dragId);
+      if (from < 0 || from === index) return o;
+      const next = o.slice();
+      next.splice(from, 1);
+      next.splice(index, 0, dragId);
+      return next;
+    });
+  }
+
+  function endDrag() {
+    if (!dragId) return;
+    const before = openOrdered.map((t) => t.id);
+    const after = dragOrder ?? before;
+    setDragId(null);
+    setDragOrder(null);
+    if (after.join() !== before.join()) void saveOrder(after);
+  }
+
+  // While dragging, follow the pointer on the whole page. (Capturing it
+  // on the handle isn't enough: the row moves in the list as you drag,
+  // and moving it loses the capture, so the drop would never be seen.)
+  const dragRef = useRef({ dragTo, endDrag });
+  dragRef.current = { dragTo, endDrag };
+  useEffect(() => {
+    if (!dragId) return;
+    const move = (e: PointerEvent) => dragRef.current.dragTo(e.clientY);
+    const up = () => dragRef.current.endDrag();
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, [dragId]);
+
+  /** Arrow keys on the handle: one place up or down. */
+  function nudge(id: string, by: number) {
+    const ids = openOrdered.map((t) => t.id);
+    const i = ids.indexOf(id);
+    const j = i + by;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    ids.splice(i, 1);
+    ids.splice(j, 0, id);
+    void saveOrder(ids);
+  }
 
   async function toggle(id: string, nextDone: boolean) {
     const prev = tasks;
@@ -233,7 +325,12 @@ export function TodoPanel({
           {emptyMessage}
         </p>
       ) : (
-        <ul style={{ listStyle: "none", margin: "0 0 12px", padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
+        <ul
+          ref={listRef}
+          className="todo-list"
+          data-dragging={dragId ? "true" : undefined}
+          style={{ listStyle: "none", margin: "0 0 12px", padding: 0, display: "flex", flexDirection: "column", gap: 4 }}
+        >
           {visible.map((t) => {
             const overdue = !t.done && t.due_date && new Date(t.due_date) < startOfToday();
             const isOpen = editing === t.id;
@@ -242,6 +339,9 @@ export function TodoPanel({
             return (
               <li
                 key={t.id}
+                data-open-id={t.done ? undefined : t.id}
+                data-drag={dragId === t.id ? "true" : undefined}
+                className="todo-row"
                 style={{
                   padding: "10px 12px",
                   borderRadius: "var(--radius-sm)",
@@ -255,6 +355,36 @@ export function TodoPanel({
                 }}
               >
                 <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                  {canDrag && (
+                    <button
+                      type="button"
+                      className="todo-handle"
+                      style={{ visibility: t.done ? "hidden" : undefined }}
+                      disabled={t.done}
+                      aria-label={`Move "${t.text}" up or down (drag, or use the arrow keys)`}
+                      title="Drag to put it higher or lower"
+                      onPointerDown={(e) => {
+                        if (t.done) return;
+                        e.preventDefault();
+                        setEditing(null);
+                        setDragOrder(openOrdered.map((x) => x.id));
+                        setDragId(t.id);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "ArrowUp") (e.preventDefault(), nudge(t.id, -1));
+                        if (e.key === "ArrowDown") (e.preventDefault(), nudge(t.id, 1));
+                      }}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <circle cx="9" cy="6" r="1.8" />
+                        <circle cx="15" cy="6" r="1.8" />
+                        <circle cx="9" cy="12" r="1.8" />
+                        <circle cx="15" cy="12" r="1.8" />
+                        <circle cx="9" cy="18" r="1.8" />
+                        <circle cx="15" cy="18" r="1.8" />
+                      </svg>
+                    </button>
+                  )}
                   <input
                     type="checkbox"
                     checked={t.done}
@@ -413,6 +543,7 @@ export function TodoPanel({
       {mayEdit && visible.length > 0 && (
         <p style={{ fontFamily: "var(--font-body)", fontSize: 12, color: "var(--text-3)", margin: "10px 0 0" }}>
           Tap a to-do to change its wording, its date or how urgent it is.
+          {canDrag ? " Drag the dots to put them in order, most important at the top. New to-dos appear at the top until you place them." : ""}
         </p>
       )}
 

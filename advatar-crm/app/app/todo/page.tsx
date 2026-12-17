@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
-import { withTaskExtras, withTaskPriorities } from "@/lib/tasks";
+import { withTaskExtras, withTaskPositions, withTaskPriorities } from "@/lib/tasks";
 import { PersonPicker, type Person } from "@/components/PersonPicker";
 import { StatTile } from "@/components/StatTile";
 import { NoteTodoList } from "@/components/notes/NoteTodoList";
@@ -94,7 +94,9 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
     }))
   );
   // 0074: each to-do's link, and whether you've pinned it to your dashboard.
-  const { tasks: entries, pinsAvailable } = await withTaskExtras(supabase, prioritised);
+  const { tasks: withExtras, pinsAvailable } = await withTaskExtras(supabase, prioritised);
+  // 0086: the order this person has dragged their list into.
+  const { tasks: entries, orderAvailable } = await withTaskPositions(supabase, withExtras);
 
   const open = entries.filter((t) => !t.done);
   const today = startOfToday();
@@ -193,6 +195,8 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
                   showClientLink={showClientLink}
                   priorityAvailable={priorityAvailable}
                   pinsAvailable={pinsAvailable}
+                  // One person's list only: "everyone" mixes lists, so there's no one order.
+                  reorderable={orderAvailable && !everyone}
                   emptyMessage={
                     everyone ? "Nothing outstanding anywhere. " : whose ? `${whose} has nothing outstanding.` : "Nothing outstanding. Enjoy it."
                   }
