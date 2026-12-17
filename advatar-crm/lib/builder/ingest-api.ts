@@ -73,7 +73,7 @@ async function tellCeo(db: Db, site: KeySite & { clientId: string }, title: stri
       notification_kind: "client_lead",
       notification_title: title.slice(0, 200),
       notification_body: body.slice(0, 300),
-      notification_href: `/app/clients/${site.clientId}?tab=leads`,
+      notification_href: `/app/clients/${site.clientId}?tab=website&wt=leads`,
       wants_email: false,
     });
   }

@@ -617,7 +617,7 @@ function LeadsAndKey({ site, projectId, clientId, origin, patch }: { site: SiteV
         {clientId && l.count > 0 && (
           <>
             {" · "}
-            <Link href={`/app/clients/${clientId}?tab=leads`}>See them →</Link>
+            <Link href={`/app/clients/${clientId}?tab=website&wt=leads`}>See them →</Link>
           </>
         )}
       </p>

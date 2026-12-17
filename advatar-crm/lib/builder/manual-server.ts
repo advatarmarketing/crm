@@ -220,10 +220,17 @@ export async function finishChange(projectId: string, siteId: string, changeId: 
 export interface LinkInput {
   name: string;
   clientId: string | null;
-  kind: "website" | "crm";
+  /** "both": a website and a CRM, linked together as one (Website tab, Phase 3). */
+  kind: "website" | "crm" | "both";
+  /** The website's address, or the CRM's when kind is "crm". */
   url: string;
   hasCode: boolean;
   repo: string;
+  /** kind "both": the CRM's address and whether we have its code. */
+  crmUrl?: string;
+  crmHasCode?: boolean;
+  /** How to open one lead in their CRM, e.g. https://crm.example.com/leads/{external_id}. Optional. */
+  leadUrl?: string;
 }
 
 /** "Link an existing site": a build record that's live from the start. */
@@ -231,9 +238,22 @@ export async function createLinked(input: LinkInput, userId: string): Promise<R<
   const name = input.name.trim();
   if (!name) return { ok: false, error: "Give it a name, e.g. “Hope Trust website”." };
   if (name.length > 120) return { ok: false, error: "Keep the name under 120 characters." };
-  if (input.kind !== "website" && input.kind !== "crm") return { ok: false, error: "Choose website or CRM." };
+  if (input.kind !== "website" && input.kind !== "crm" && input.kind !== "both") return { ok: false, error: "Choose website, CRM or both." };
   const live = cleanSiteUrl(input.url, allowLocal());
-  if (!live) return { ok: false, error: "That address doesn't look right. It should look like https://theirsite.co.uk." };
+  if (!live) {
+    return { ok: false, error: input.kind === "crm" ? "The CRM's address doesn't look right. It should look like https://their-crm.co.uk." : "That address doesn't look right. It should look like https://theirsite.co.uk." };
+  }
+  let crmLive: string | null = null;
+  if (input.kind === "both") {
+    crmLive = cleanSiteUrl(input.crmUrl ?? "", allowLocal());
+    if (!crmLive) return { ok: false, error: "The CRM's address doesn't look right. It should look like https://their-crm.co.uk." };
+    if (crmLive === live) return { ok: false, error: "The website and the CRM have the same address. If they're one app, connect it as a CRM." };
+  }
+  let lead: string | null = null;
+  if (input.kind !== "website" && input.leadUrl?.trim()) {
+    lead = cleanLeadLink(input.leadUrl, allowLocal());
+    if (!lead) return { ok: false, error: "The lead link doesn't look right. It should look like https://their-crm.co.uk/leads/{external_id}." };
+  }
   let repo: string | null = null;
   if (input.hasCode && input.repo.trim()) {
     repo = cleanRepoUrl(input.repo);
@@ -250,13 +270,20 @@ export async function createLinked(input: LinkInput, userId: string): Promise<R<
     .select("id")
     .single();
   if (error || !project) return { ok: false, error: /mode/.test(error?.message ?? "") ? NEED_0078 : "Couldn’t save it. Try again." };
-  const { error: siteError } = await db
-    .from("build_sites")
-    .insert({ project_id: project.id, role: input.kind === "crm" ? "crm" : "site", live_url: live, repo_url: repo, has_code: input.hasCode, needs_database: false });
+  const rows =
+    input.kind === "both"
+      ? [
+          { project_id: project.id, role: "site", live_url: live, repo_url: repo, has_code: input.hasCode, needs_database: false },
+          { project_id: project.id, role: "crm", live_url: crmLive, repo_url: null, has_code: input.crmHasCode ?? input.hasCode, needs_database: false },
+        ]
+      : [{ project_id: project.id, role: input.kind === "crm" ? "crm" : "site", live_url: live, repo_url: repo, has_code: input.hasCode, needs_database: false }];
+  const { error: siteError } = await db.from("build_sites").insert(rows);
   if (siteError) {
     await db.from("build_projects").delete().eq("id", project.id);
     return { ok: false, error: NEED_0078 };
   }
+  // The lead link arrives with 0079; without it the rest is still linked.
+  if (lead) await db.from("build_sites").update({ lead_link: lead }).eq("project_id", project.id).eq("role", "crm");
   return { ok: true, id: project.id };
 }
 

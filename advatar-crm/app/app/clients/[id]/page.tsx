@@ -15,6 +15,10 @@ import { SeoPanel } from "@/components/seo/SeoPanel";
 import { loadSeo } from "@/lib/seo/view";
 import { trackerTag } from "@/lib/builder/manual";
 import { siteUrl } from "@/lib/site-url";
+import { ClientWebsiteTab, type WebsiteSubTab } from "@/components/website/ClientWebsiteTab";
+import { loadClientWebsite } from "@/lib/client-website";
+import { loadView } from "@/lib/builder/jobs";
+import type { SiteView } from "@/lib/builder/jobs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadClientService } from "@/lib/proposals/service";
 import { ServiceBreakdown } from "@/components/proposals/ServiceBreakdown";
@@ -52,6 +56,7 @@ export default async function ClientDetailPage({
     ws?: string;
     ss?: string;
     sr?: string;
+    wt?: string;
   };
 }) {
   const supabase = createClient();
@@ -63,7 +68,6 @@ export default async function ClientDetailPage({
   const [
     { data: client },
     { data: documents },
-    { data: tasks },
     { data: finance },
     { data: assignments },
     { data: assignableProfiles },
@@ -88,11 +92,6 @@ export default async function ClientDetailPage({
         .select("*")
         .eq("client_id", params.id)
         .order("created_at", { ascending: false }),
-      supabase
-        .from("tasks")
-        .select("*")
-        .eq("client_id", params.id)
-        .order("due_date", { ascending: true, nullsFirst: false }),
       // ceo-only under RLS — `finance` is null for anyone else.
       supabase
         .from("client_finance")
@@ -369,16 +368,53 @@ export default async function ClientDetailPage({
     }
   }
   // 0079: visitors to their website (CEO and operations managers).
-  let websitePanel: React.ReactNode = null;
+  let visitorsPanel: React.ReactNode = null;
   if (canAssign) {
     const web = await loadWebsite(supabase, leadsClientId, { range: searchParams?.wr, site: searchParams?.ws }).catch(() => null);
-    if (web) websitePanel = <WebsitePanel data={web} basePath={`/app/clients/${leadsClientId}?tab=website`} trackerTag={trackerTag(siteUrl(), web.site.publicId)} />;
+    if (web) visitorsPanel = <WebsitePanel data={web} basePath={`/app/clients/${leadsClientId}?tab=website&wt=visitors`} trackerTag={trackerTag(siteUrl(), web.site.publicId)} />;
   }
   // 0082: Google search, the SEO score and site health (CEO and operations managers).
   let seoPanel: React.ReactNode = null;
   if (canAssign) {
     const seo = await loadSeo(supabase, leadsClientId, { site: searchParams?.ss, range: searchParams?.sr }).catch(() => null);
-    if (seo) seoPanel = <SeoPanel data={seo} clientId={leadsClientId} basePath={`/app/clients/${leadsClientId}?tab=seo`} isCeo={callerRole === "ceo"} />;
+    if (seo) seoPanel = <SeoPanel data={seo} clientId={leadsClientId} basePath={`/app/clients/${leadsClientId}?tab=website&wt=seo`} isCeo={callerRole === "ceo"} />;
+  }
+  // Phase 3: one Website tab for their website and CRM — connecting it,
+  // and the visitors, leads and search panels above as its sub-tabs.
+  // Old links (?tab=leads, ?tab=seo, the visitors range) still land on
+  // the right sub-tab.
+  const oldTab = searchParams?.tab;
+  const askedSub: WebsiteSubTab =
+    searchParams?.wt === "visitors" || searchParams?.wt === "leads" || searchParams?.wt === "seo" || searchParams?.wt === "overview"
+      ? searchParams.wt
+      : oldTab === "leads"
+        ? "leads"
+        : oldTab === "seo" || searchParams?.ss || searchParams?.sr
+          ? "seo"
+          : searchParams?.wr || searchParams?.ws
+            ? "visitors"
+            : "overview";
+  let websitePanel: React.ReactNode = null;
+  if (canAssign) {
+    const web = await loadClientWebsite(leadsClientId);
+    const views: Record<string, SiteView[]> = {};
+    if (callerRole === "ceo") {
+      for (const p of web.linkedProjects) views[p.id] = await loadView(p.id).catch(() => []);
+    }
+    websitePanel = (
+      <ClientWebsiteTab
+        clientId={leadsClientId}
+        clientName={(client as unknown as { name: string }).name}
+        isCeo={callerRole === "ceo"}
+        origin={siteUrl()}
+        data={web}
+        views={views}
+        initial={askedSub}
+        visitors={visitorsPanel}
+        leads={leadsPanel}
+        seo={seoPanel}
+      />
+    );
   }
   // 0080: what the client sees under "Your service" (no prices), and
   // every way to set it up, for the people who manage the client.
@@ -493,12 +529,9 @@ export default async function ClientDetailPage({
         dashboardPanel={dashboardPanel}
         scriptsPanel={scriptsPanel}
         filesPanel={filesPanel}
-        leadsPanel={leadsPanel}
         websitePanel={websitePanel}
-        seoPanel={seoPanel}
         client={client}
         documents={documents ?? []}
-        tasks={tasks ?? []}
         monthlyValue={finance ? finance.monthly_value : undefined}
         finance={finance ?? undefined}
         // ?tab=plan / ?tab=calendar / ?tab=activity open straight on
@@ -510,9 +543,6 @@ export default async function ClientDetailPage({
           searchParams?.tab === "info" ||
           searchParams?.tab === "scripts" ||
           (searchParams?.tab === "files" && Boolean(filesPanel)) ||
-          (searchParams?.tab === "leads" && Boolean(leadsPanel)) ||
-          (searchParams?.tab === "website" && Boolean(websitePanel)) ||
-          (searchParams?.tab === "seo" && Boolean(seoPanel)) ||
           searchParams?.tab === "calendar" ||
           searchParams?.tab === "activity" ||
           searchParams?.tab === "package" ||
@@ -520,7 +550,10 @@ export default async function ClientDetailPage({
           (searchParams?.tab === "performance" && callerRole !== "videographer") ||
           (searchParams?.tab === "passwords" && canSeeCredentials)
             ? searchParams.tab
-            : "dashboard"
+            : // Phase 3: Leads and Search & SEO are now inside the Website tab.
+              (oldTab === "website" || oldTab === "leads" || oldTab === "seo") && websitePanel
+              ? "website"
+              : "dashboard"
         }
         teamMembers={teamMembers}
         assignableProfiles={assignableHere}

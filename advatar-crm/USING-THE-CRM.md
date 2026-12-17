@@ -207,14 +207,34 @@ not signed yet.
   becomes Active. Tick items off. You can add your own steps, and apply
   a **task template** to create a whole set of dated tasks at once.
 - **Finance** — their invoices and what they owe. CEO and ops manager only.
-- **Tasks** — day-to-day work for this client.
 - **Documents** — upload briefs, contracts, brand guidelines. Files are
   private: only your team and that client can open them.
 - **Meetings** — attach a Fathom recording. Paste the link and the
   summary; if they have no 90-day plan yet, one gets drafted from it.
-- **90-Day Plan** tab — their content plan.
+- **Content Plan** tab — their content plan. Their **Brand kit** (colours, fonts, logo, tone of voice, do's and don'ts) sits folded at the top: click it to open and edit.
 - **Activity** tab — everything that's ever happened to this client.
-- **Search & SEO** tab — their website's SEO score and how to raise it, what people search on Google to find them, its speed and health. CEO and ops manager only (see *Google search, the SEO score and site health* below).
+- **Website** tab — their website and/or CRM, all in one place. CEO and ops manager only (see *A client's Website tab* below).
+
+Tasks for a client are on the **To-do** page (they're no longer repeated on Info).
+
+### A client's Website tab
+One tab for everything about their website and their CRM.
+
+**Nothing connected yet.** You get four choices:
+- **Connect their website** — paste its address. Say whether we have its code on GitHub. With code, Claude Code connects it properly (forms send leads in). Without code (Wix, Squarespace and the like), you paste one tracker line into the site's settings.
+- **Connect their CRM** — paste its address, and (optional) the link that opens one lead in it, with `{external_id}` where the lead's number goes. Their CRM then sends each new lead in, and tells us when one is booked or won.
+- **Connect both** — a website and a separate CRM, in one go.
+- **Not made yet? Build it with us →** — opens the Builder with this client already picked. Anything built there is connected from the start.
+
+If we're already building one for them, its progress shows at the top with **Open in Builder**.
+
+**Once something is connected** the tab has four parts:
+- **Overview** — a card for the website and one for the CRM: its address, **Connected** or **Not heard from yet**, when we last heard from it, whether it loads, its leads, and ticks for **Visitors seen**, **Checked in** (it reached us with its key) and **First lead**. The CEO also gets **Connect, key and changes** on each card: the tracker line, the Claude Code prompt, the key, **Check connection**, the portal button and changes by prompt. It's open until the site is connected, then folds away. If only one of the two is connected, **Connect their CRM too** / **Connect their website too** adds the other.
+- **Visitors** — who visits their website (see *Website visitors* below).
+- **Leads** — the leads their website or CRM sends in (see *Leads from client sites* below).
+- **Search & SEO** — Google search, the SEO score and site health (see below).
+
+Connecting, keys and changes are for the CEO. An operations manager on the client sees everything but can't change the connection. Old links to the Leads or Search & SEO tabs still open the right part.
 
 ### Finance
 Money coming in. Invoices sorted with what needs chasing at the top.
@@ -638,7 +658,7 @@ out with it. Write it yourself, or press **✦ Write with AI**:
 
 1. **What should it say?** Your brief, e.g. the message, the offer or the
    event. The AI also reads the video's script and the client's brand voice
-   (Info → Brand kit), and never makes up facts, prices or dates.
+   (Content Plan → Brand kit), and never makes up facts, prices or dates.
 2. Pick the presets: **Platform**, **Length** (short, medium, long),
    **Hashtags** (none, a few, lots), **Emojis**, **Call to action**, and
    **Hooky first line** (opens with something that stops the scroll).
@@ -991,7 +1011,7 @@ When every part is linked the build becomes **Live**.
 
 **Client's portal:** **Show a button to this website/CRM on the client's portal** (on by default) gives the client a card on their portal home that opens it in a new tab. With migration **0079** there's a second switch, **Also show this month's visitors and leads on that card** (off by default): the card then says e.g. "312 visitors · 9 leads this month". Nothing else about the site is shown to them.
 
-**Leads, key and settings:** lead count, **Tell me about each new lead**, the Vercel settings again (with **Make a new key**), and changing the live address or code store. For a CRM there's also **Link to one lead in their CRM** (e.g. `https://their-crm.vercel.app/leads/{external_id}`); Claude Code gives it as `lead_url` in the hand-back block, so pasting the block fills it in. It adds **View in their CRM** to each lead on the client's Leads tab.
+**Leads, key and settings:** lead count, **Tell me about each new lead**, the Vercel settings again (with **Make a new key**), and changing the live address or code store. For a CRM there's also **Link to one lead in their CRM** (e.g. `https://their-crm.vercel.app/leads/{external_id}`); Claude Code gives it as `lead_url` in the hand-back block, so pasting the block fills it in. It adds **View in their CRM** to each lead on the client's Website → Leads.
 
 A build made with Claude Code can be deleted from here (it only removes it from the CRM; nothing on GitHub or Vercel is touched). Archiving and bringing back keeps it Live.
 
@@ -1016,9 +1036,9 @@ The AI's cost per build shows on the build and in Finance → AI spend as "Websi
 
 **Archive** tucks a build away at the bottom of the list (bring it back any time). **Delete** removes it and its brief.
 
-### Leads from client sites (client page → Leads)
-Needs migration **0077**. Every site and CRM the Builder makes gets **its own private key** and sends each enquiry (and, for a CRM, each new lead, status change and sale) to the Advatar CRM. They appear on that client's page under a new **Leads** tab. Only the CEO and an operations manager on that client can see them.
-- **On the Leads tab:** leads this month (against last month), won this month and the sales total, the conversion rate, where this month's leads came from (Meta ads, Google, the website…), and the list with names, contact details, status and value.
+### Leads from client sites (client page → Website → Leads)
+Needs migration **0077**. Every site and CRM the Builder makes gets **its own private key** and sends each enquiry (and, for a CRM, each new lead, status change and sale) to the Advatar CRM. They appear on that client's page under **Website → Leads**. Only the CEO and an operations manager on that client can see them.
+- **On Website → Leads:** leads this month (against last month), won this month and the sales total, the conversion rate, where this month's leads came from (Meta ads, Google, the website…), and the list with names, contact details, status and value.
 - **Commission:** if the client's proposal has a commission partnership, **Commission this month** shows what's owed: the commission % of sales from leads marked **Advatar**. A lead counts as Advatar's when it came from paid ads, or from a link tagged with "advatar" in utm_source or utm_campaign. So tag Advatar's ad and content links (e.g. utm_source=advatar).
 - **On the build page,** under the site: whether leads are **Connected** (and how many so far, with a link to them), **Tell me about each new lead** (a notification for each new one), and **Make a new key** (the old key stops working at once; the site uses the new one from its next publish). Sites built before this update show **Connect leads**.
 - New builds connect themselves. Set `NEXT_PUBLIC_SITE_URL` in Vercel (e.g. https://app.advatar.co.uk) so sites know where to send.
@@ -1027,7 +1047,7 @@ Needs migration **0077**. Every site and CRM the Builder makes gets **its own pr
 - **Their own stage names:** a CRM can send its own stage (e.g. "Viewing booked", "Deposit paid"); it shows under the status. **View in their CRM** opens the lead in the client's CRM when its lead link is set (see above); otherwise the lead's number in their system is shown.
 - **For developers:** sites send from server code only (a daily `POST {ADVATAR_INGEST_URL}/heartbeat` with the key says the site is alive): `POST {ADVATAR_INGEST_URL}/leads` with `Authorization: Bearer {ADVATAR_CLIENT_KEY}` and JSON `{external_id, name, email, phone, source, utm_source, utm_medium, utm_campaign, page, message, created_at, status, stage, value, extra}` (`extra` is up to 30 short fields of their own, e.g. `{"ring_size": "M"}`, under 4KB; a resend merges them, `null` removes one; where a lead first came from is never overwritten). `POST {ADVATAR_INGEST_URL}/leads/batch` takes `{"leads": [...]}` with up to 100 (the CRMs' nightly 48-hour catch-up uses it; a big batch gives one notification, not one per lead). Status and sales go to `POST {ADVATAR_INGEST_URL}/leads/{external_id}/events` with `{type: "status", status, stage}` (stage alone is fine) or `{type: "sale", value, currency}`. Each site can send up to 120 requests a minute.
 
-### Website visitors (client page → Website)
+### Website visitors (client page → Website → Visitors)
 Needs migration **0079**. For every site in the Builder (built, Claude Code or linked) that has the tracker on it. Only the CEO and an operations manager on that client can see it.
 - **Pick the site** (when the client has more than one) and the period: **7 days, 28 days, 90 days, This month, Last month**. Each figure is compared with the period just before.
 - **Tiles:** visitors, visits (and pages a visit), page views, time on site (only while the page is on screen), **left after one page** (lower is better), **goals reached** (and the % of visits), and **leads from the site**.
@@ -1040,7 +1060,7 @@ Needs migration **0079**. For every site in the Builder (built, Claude Code or l
 - **Goals:** the build pack marks the main buttons with `data-advatar-goal` (enquiry, call, email, or a name like donate or book). Anything else can be marked the same way.
 
 
-### Google search, the SEO score and site health (client page → Search & SEO)
+### Google search, the SEO score and site health (client page → Website → Search & SEO)
 Needs migration **0082**. For every client website in the Builder (built, Claude Code or linked) with a live address. Only the CEO and an operations manager on that client can see it. Everything here is free (Google Search Console and PageSpeed cost nothing).
 
 **One-time setup (Builder → Setup → Google search and speed).** Both keys go in Vercel only, never in a chat. The Setup tab walks you through it click by click, with links:
@@ -1048,7 +1068,7 @@ Needs migration **0082**. For every client website in the Builder (built, Claude
 - **PageSpeed:** in the same project turn on the PageSpeed Insights API, make an API key (restrict it to PageSpeed) and add it to Vercel as `PAGESPEED_API_KEY`.
 - **Test Google** checks both work.
 
-**Connecting each client's site (2 minutes).** On the site's Search & SEO tab, follow the steps: in Search Console, open the client's property → **Settings → Users and permissions → Add user**, paste the email shown (Copy button), choose **Restricted**, **Add**. Then press **Check access**. The first time it connects it fills in **16 months** of Google's numbers. It's also checked every morning, so a site connects by itself once the client has added the email. A brand-new site can be verified in Search Console with the **HTML tag** method: copy just the code from Google's tag into the site's own Vercel settings as `GOOGLE_SITE_VERIFICATION` (sites built or connected with Claude Code read it, no code change needed).
+**Connecting each client's site (2 minutes).** On the client's Website → Search & SEO, follow the steps: in Search Console, open the client's property → **Settings → Users and permissions → Add user**, paste the email shown (Copy button), choose **Restricted**, **Add**. Then press **Check access**. The first time it connects it fills in **16 months** of Google's numbers. It's also checked every morning, so a site connects by itself once the client has added the email. A brand-new site can be verified in Search Console with the **HTML tag** method: copy just the code from Google's tag into the site's own Vercel settings as `GOOGLE_SITE_VERIFICATION` (sites built or connected with Claude Code read it, no code change needed).
 
 **The SEO score (0–100).** Checked automatically every week (a few sites each morning, so they spread across the week), or press **Run audit now** (takes up to a minute). It combines Google's PageSpeed test (phone and computer: speed, search basics, accessibility, best practice, and Core Web Vitals from real visitors when there are enough) with Advatar's own check of up to 50 pages from the sitemap: page titles and descriptions (missing, length, copies), one main heading, image descriptions, canonical tags, pages hidden from Google, broken links and redirect chains, https and phone-friendly pages, page weight, thin pages and links between pages, social sharing tags, business structured data (e.g. JewelryStore, LocalBusiness, NGO), sitemap and robots.txt, the same phone and address everywhere, and a link to the Google Business Profile.
 - **Parts:** Technical 30, On-page 25, Speed & Core Web Vitals 20, Search visibility 15 (from Search Console), Content & local 10. A part that can't be measured yet (no PageSpeed key, Search Console not connected) is left out and the rest scaled to 100.
