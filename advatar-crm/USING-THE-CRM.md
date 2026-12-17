@@ -467,6 +467,39 @@ On a client's **Performance** tab:
   until it's sent; **Take it out of their portal** undoes that. Needs
   database update 0064.
 
+### Website & leads (on Performance)
+When a client's website or CRM is connected (client → **Website**), their
+Performance tab gets a **Website & leads** section for the same time as the
+rest of the page. The CEO and operations managers on the client see it;
+staff don't.
+
+- **From videos to sales**, along the top: videos posted → views → visits
+  from social media → leads → won (with the sales value). Each step says
+  where most came from, e.g. "Most from Instagram" or "9 from social".
+- **Website:** visitors, visits, visits from social media (and how many from
+  ads), goals reached and the % of visits, time on site, and how many left
+  after one page. Then where visits came from, which social media sent them,
+  top pages, goals and forms (started → sent).
+- **Leads:** leads, booked, won, sales, leads from Advatar (and their sales),
+  leads from social media, and where leads came from.
+- **Google search:** clicks, times seen in Google, average position (lower is
+  better), the latest SEO score, and the top searches. Google runs a few days
+  behind, and it says so.
+- For a set time (e.g. the last month) each figure shows its change against
+  the same length of time just before. "All time" has nothing to compare
+  with.
+- A part that isn't connected is left out (e.g. no Google numbers until
+  Search Console is connected).
+- **Reports** made from Performance include it, as it was on the day the
+  report was made (it doesn't change afterwards), and the written analysis
+  covers it. The client sees it in their report once it's sent. Only totals
+  are included: never a lead's name or contact details.
+- Visits and leads are counted on the client's website and CRM; views on the
+  videos. The section shows how people moved from one to the next; it
+  doesn't claim one video made one sale.
+- Business numbers their CRM keeps for itself (e.g. classes taught or
+  pupils enrolled) aren't included yet.
+
 ## Client calendars
 
 The **Calendar** tab on a client shows exactly what the client sees in

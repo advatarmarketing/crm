@@ -10,6 +10,8 @@ import { applyToVideoPosts } from "@/lib/social/sync";
 import { writeAnalysis, type ReportContent } from "@/lib/performance/read";
 import { linkFromPaste } from "@/lib/video-links";
 import { filterPlatform, followerSpan, loadGrowth, platformName, type PlatformFilter } from "@/lib/performance/growth";
+import { loadWebPerf } from "@/lib/web-performance-server";
+import { hasWebPerf, type WebPerf } from "@/lib/web-performance";
 
 /**
  * Post links, their numbers, and reports (0046). Everything is written
@@ -250,7 +252,12 @@ export async function createReportAction(
   const span = followerSpan(growth.points, from, to, only);
   if (summary.totals.videos === 0) return { error: "No videos in that time have numbers yet, so there is nothing to report on." };
 
-  const { analysis, written, problem } = await writeAnalysis({ clientName, range: label, summary, clientId });
+  // Phase 4: their website, leads and Google numbers for the same time,
+  // frozen into the report. Only for the people who manage the client
+  // (others get the video report as before).
+  const web = await loadWebPerf(supabase, clientId, from, to).catch(() => null);
+
+  const { analysis, written, problem } = await writeAnalysis({ clientName, range: label, summary, clientId, web: hasWebPerf(web) ? web : null });
   const content: ReportContent = {
     clientName,
     range: label,
@@ -262,6 +269,7 @@ export async function createReportAction(
     written,
     platform: only,
     followers: span.total ? { ...span.total, rows: span.rows } : null,
+    web: hasWebPerf(web) ? web : null,
   };
 
   const { data, error } = await supabase
@@ -283,4 +291,21 @@ export async function deleteReportAction(reportId: string): Promise<PerfResult> 
   if (error) return { error: friendly(error.message, error.code) };
   if (!wrote(data)) return { error: friendly("row-level security") };
   return { error: null };
+}
+
+/**
+ * Performance → "Website & leads" for the time picked (Phase 4). Only
+ * for the CEO and operations managers on the client; null otherwise, or
+ * when they have no website or CRM with us.
+ */
+export async function webPerfAction(clientId: string, from: string | null, to: string | null): Promise<WebPerf | null> {
+  const { supabase, user } = await signedIn();
+  if (!user) return null;
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  if ((from && !DATE.test(from)) || (to && !DATE.test(to))) return null;
+  try {
+    return await loadWebPerf(supabase, clientId, from, to);
+  } catch {
+    return null;
+  }
 }

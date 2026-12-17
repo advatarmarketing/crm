@@ -395,8 +395,10 @@ export default async function ClientDetailPage({
             ? "visitors"
             : "overview";
   let websitePanel: React.ReactNode = null;
+  let webPerfOn = false;
   if (canAssign) {
     const web = await loadClientWebsite(leadsClientId);
+    webPerfOn = web.sites.length > 0;
     const views: Record<string, SiteView[]> = {};
     if (callerRole === "ceo") {
       for (const p of web.linkedProjects) views[p.id] = await loadView(p.id).catch(() => []);
@@ -530,6 +532,7 @@ export default async function ClientDetailPage({
         scriptsPanel={scriptsPanel}
         filesPanel={filesPanel}
         websitePanel={websitePanel}
+        webPerfOn={webPerfOn}
         client={client}
         documents={documents ?? []}
         monthlyValue={finance ? finance.monthly_value : undefined}

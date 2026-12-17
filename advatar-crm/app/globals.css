@@ -6939,3 +6939,46 @@ textarea.vsl-input {
   .cw-card { transition: none; }
   .cw-card:hover:not(:disabled):not([aria-disabled="true"]) { transform: none; }
 }
+
+/* ---------- Performance → Website & leads (Phase 4) ---------- */
+.wpp { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.wpp-head h3 { font-family: var(--font-display); font-size: 20px; margin: 0; }
+.wpp-sub { margin: 2px 0 0; color: var(--text-3); font-size: 13px; }
+.wpp-chain { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.wpp-step { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px 14px 12px; border-radius: var(--radius-md); background: var(--accent-soft); border: 1px solid var(--border); min-width: 0; }
+.wpp-step[data-empty] { background: var(--surface-2); }
+.wpp-step-label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.wpp-step-value { font-family: var(--font-display); font-size: 26px; line-height: 1.15; color: var(--text-1); font-variant-numeric: tabular-nums; }
+.wpp-step-note { font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+.wpp-arrow { position: absolute; right: -9px; top: 50%; width: 8px; height: 8px; border-top: 2px solid var(--text-3); border-right: 2px solid var(--text-3); transform: translateY(-50%) rotate(45deg); z-index: 1; }
+.wpp-part { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--border); padding-top: 16px; min-width: 0; }
+.wpp-part-title { margin: 0; font-size: 16px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.wpp-part-sub { font-weight: 400; font-size: 13px; color: var(--text-3); overflow-wrap: anywhere; }
+.wpp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.wpp-tile { display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-radius: var(--radius-sm); padding: 12px; min-width: 0; }
+.wpp-tile-label { font-size: 12.5px; color: var(--text-2); }
+.wpp-tile-value { font-size: 22px; font-variant-numeric: tabular-nums; color: var(--text-1); overflow-wrap: anywhere; }
+.wpp-tile-note { font-size: 12px; color: var(--text-3); }
+.wpp-change { align-self: flex-start; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); }
+.wpp-change[data-dir="up"] { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-fg); }
+.wpp-change[data-dir="down"] { background: var(--danger-bg, var(--warn-bg)); border-color: var(--danger-border, var(--warn-border)); color: var(--danger-fg, var(--warn-fg)); }
+.wpp-lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.wpp-lists:empty { display: none; }
+.wpp-list { min-width: 0; }
+.wpp-list h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.wpp-list ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.wpp-list li { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; border-bottom: 1px dashed var(--border); padding-bottom: 4px; }
+.wpp-list-key { overflow-wrap: anywhere; min-width: 0; }
+.wpp-list-val { color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wpp-note { margin: 0; font-size: 12.5px; color: var(--text-3); }
+@media (max-width: 760px) {
+  .wpp-chain { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .wpp-step { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .wpp-step-label { flex: 1 1 100%; }
+  .wpp-arrow { right: auto; left: 50%; top: auto; bottom: -11px; transform: translateX(-50%) rotate(135deg); }
+}
+/* In a saved report. */
+.report h3 { font-size: 15px; font-weight: 700; margin: 18px 0 6px; color: #111; }
+.report-chain td { font-size: 18px; }
+.report-chain small { font-size: 12px; }
+.report .report-web { break-inside: auto; }
