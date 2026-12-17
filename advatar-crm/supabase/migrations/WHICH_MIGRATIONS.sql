@@ -244,6 +244,10 @@ from (
     (
       '0082', 'Google search, the SEO score and site health (client page → Search & SEO)',
       case when to_regclass('public.seo_audits') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0083', 'Clicking a video in the client''s portal opens it; posted videos can always be watched',
+      case when exists (select 1 from pg_trigger where tgname = 'content_videos_share_posted' and not tgisinternal) then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

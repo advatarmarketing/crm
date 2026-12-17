@@ -56,7 +56,10 @@ export function ClientVideoReview({
   roundsLeft,
   notes,
   aspect = null,
+  hideHeading = false,
 }: {
+  /** Inside the opened video, which already shows the title and dates. */
+  hideHeading?: boolean;
   /** 0046: the video's shape, when the team has set it. */
   aspect?: string | null;
   anchorId: string;
@@ -183,10 +186,16 @@ export function ClientVideoReview({
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-          <div>
-            <h3 style={{ fontFamily: "var(--font-display)", fontSize: 20, margin: "0 0 4px" }}>{title}</h3>
-            {meta && <p style={{ ...mono, margin: 0 }}>{meta}</p>}
-          </div>
+          {hideHeading ? (
+            <h3 className="vm-sub" style={{ margin: 0 }}>
+              {mode === "none" || posted ? "About this video" : "Your feedback"}
+            </h3>
+          ) : (
+            <div>
+              <h3 style={{ fontFamily: "var(--font-display)", fontSize: 20, margin: "0 0 4px" }}>{title}</h3>
+              {meta && <p style={{ ...mono, margin: 0 }}>{meta}</p>}
+            </div>
+          )}
 
           {decision === "approved" && <span className="pill pill-ok" style={{ alignSelf: "flex-start" }}>✓ Approved</span>}
           {decision === "changes_requested" && (
