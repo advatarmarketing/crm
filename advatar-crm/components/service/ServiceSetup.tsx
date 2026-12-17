@@ -2,14 +2,15 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { DeliverablesView } from "@/components/service/DeliverablesView";
+import { ServiceStory } from "@/components/service/ServiceStory";
 import { ICONS, type IconName } from "@/lib/proposals/content";
-import { GROUP_LABELS, emptyDeliverables, newId, type Deliverables, type ItemTag, type ServiceSection } from "@/lib/service-view";
+import { GROUP_LABELS, emptyDeliverables, newId, type Deliverables, type ItemTag, type ServicePrice, type ServiceSection, type ServiceStory as Story } from "@/lib/service-view";
 import {
   applyProposalAction,
   applyTemplateAction,
   clearServiceAction,
   saveServiceAction,
+  setServicePriceAction,
   setServiceShownAction,
 } from "@/app/app/clients/[id]/service-actions";
 
@@ -33,14 +34,26 @@ interface Props {
   sourceLabel: string;
   proposals: SetupOption[];
   templates: SetupOption[];
+  /** The proposal's words and pictures per area (0084). */
+  story: Story;
+  /** What they pay, worked out on the server; null when not known. */
+  price: ServicePrice | null;
+  /** Whether the client sees the price (0084). Off by default. */
+  showPrice: boolean;
+  /** false before 0084. */
+  priceSwitch: boolean;
+  /** The price comes from the Payment agreement, which only the CEO may see. */
+  priceWithheld?: boolean;
+  who: { business: string; firstName: string | null };
 }
 
 type Mode = "view" | "choose" | "edit";
 
 /**
  * The "Your service" box at the top of a client's Package tab: what
- * the client sees (with no prices), where it came from, and every way
- * to set it up: from any proposal, from a template, or typed in.
+ * the client sees, where it came from, every way to set it up (from
+ * any proposal, from a template, or typed in), and whether the client
+ * sees what they pay at the end (0084, off by default).
  */
 export function ServiceSetup(p: Props) {
   const router = useRouter();
@@ -81,7 +94,7 @@ export function ServiceSetup(p: Props) {
             {p.deliverables ? (
               <p>
                 {p.shown ? "Showing in their portal under " : "Hidden from the client. Normally under "}
-                <strong>Your service</strong>, with no prices. <span className="vm-hint">{p.sourceLabel}</span>
+                <strong>Your service</strong>, {p.showPrice && (p.price || p.priceWithheld) ? "with what they pay at the end." : "with no prices."} <span className="vm-hint">{p.sourceLabel}</span>
               </p>
             ) : (
               <p data-testid="service-missing">
@@ -126,11 +139,12 @@ export function ServiceSetup(p: Props) {
               </div>
             )}
           </div>
+          {p.deliverables && <PriceSwitch {...p} pending={pending} onChange={(on) => run(() => setServicePriceAction(p.clientId, on))} />}
           {p.deliverables && (
             <details className="card card-pad" open>
               <summary style={{ cursor: "pointer", fontWeight: 600 }}>Preview what they see</summary>
               <div style={{ marginTop: 14 }}>
-                <DeliverablesView d={p.deliverables} audience="team" />
+                <ServiceStory d={p.deliverables} story={p.story} price={p.price} audience="team" showPrice={p.showPrice} who={p.who} />
               </div>
             </details>
           )}
@@ -170,6 +184,49 @@ export function ServiceSetup(p: Props) {
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * "Show the price to the client": off by default. Greyed out, with the
+ * reason, until there's a price to show or while 0084 isn't run.
+ */
+function PriceSwitch(p: Props & { pending: boolean; onChange: (on: boolean) => void }) {
+  const where = p.price?.from === "proposal" ? "the proposal they paid" : "the Payment agreement on their Info tab";
+  const amount = p.price ? `${p.price.amount}${p.price.per ? ` ${p.price.per}` : ""}` : "";
+  const reason = !p.priceSwitch
+    ? "Needs database update 0084 first (see WHICH_MIGRATIONS.sql)."
+    : p.priceWithheld
+      ? `Their price comes from the Payment agreement, which only the CEO can see, so only the CEO can change this. It's ${p.showPrice ? "on: the client sees it" : "off: the client doesn't see it"}.`
+      : !p.price
+      ? "There's no price to show yet: they didn't pay through a proposal and there's no Payment agreement on their Info tab. Add the agreement there first."
+      : !p.canEdit
+        ? "Only the CEO, or an operations manager on this client, can change this."
+        : null;
+  const blocked = !p.priceSwitch || !p.price || !p.canEdit || !!p.priceWithheld;
+  return (
+    <div className={`card card-pad ss-price${blocked ? " is-blocked" : ""}`} data-testid="service-price-switch">
+      <label className="ss-switch">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={p.showPrice && (!!p.price || !!p.priceWithheld)}
+          disabled={blocked || p.pending}
+          onChange={(e) => p.onChange(e.target.checked)}
+          data-testid="service-price-toggle"
+        />
+        <span className="ss-switch-track" aria-hidden="true" />
+        <span className="ss-switch-text">
+          <strong>Show the price to the client</strong>
+          <small data-testid="service-price-reason">
+            {reason ??
+              (p.showPrice
+                ? `On: the end of their page shows ${amount}, from ${where}.`
+                : `Off: they don't see what they pay. Turn on to show ${amount} (from ${where}) at the end.`)}
+          </small>
+        </span>
+      </label>
+    </div>
   );
 }
 
@@ -369,6 +426,16 @@ function Editor({
             <button type="button" className="btn" onClick={() => setSec(i, { items: [...s.items, { id: newId(), label: "", detail: "", tag: null }] })} data-testid="service-add-item">
               + Add a line
             </button>
+          </div>
+          <div className="ss-field">
+            <label>Pictures or videos (optional): one link per line, starting with https://</label>
+            <textarea
+              rows={2}
+              value={(s.media ?? []).map((m) => m.url).join("\n")}
+              onChange={(e) => setSec(i, { media: e.target.value.split("\n").map((url) => ({ url, caption: "" })) })}
+              placeholder="Leave empty to use the pictures from the proposal (or a drawn icon)."
+              data-testid="service-sec-media"
+            />
           </div>
           <div className="ss-field">
             <label>Small note under this section (optional)</label>

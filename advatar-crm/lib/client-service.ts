@@ -1,7 +1,18 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Choice, ProposalContent } from "@/lib/proposals/content";
-import { fromProposal, packagesOf, readDeliverables, type Deliverables } from "@/lib/service-view";
+import {
+  emptyStory,
+  fromProposal,
+  packagesOf,
+  priceFromAgreement,
+  priceFromProposal,
+  readDeliverables,
+  storyFrom,
+  type Deliverables,
+  type ServicePrice,
+  type ServiceStory,
+} from "@/lib/service-view";
 
 /**
  * "Your service" (0080): the deliverables a client sees, with no
@@ -11,6 +22,10 @@ import { fromProposal, packagesOf, readDeliverables, type Deliverables } from "@
  * In order:
  * 1. what the team set up for the client (client_service), or
  * 2. the proposal they paid, worked out from it every time (as before).
+ *
+ * With `story` (the "Your service" page itself, 0084): the proposal's
+ * own words and pictures for each area, and what the client pays,
+ * which only reaches the client while the team has switched it on.
  *
  * Read with the service key, because proposals belong to the sales
  * team and a client login can't read them. Callers must already know
@@ -36,6 +51,19 @@ export interface ServiceState {
   } | null;
   /** The paid proposal, when there is one (for the team's label). */
   paid: { proposalId: string; dealId: string; business: string } | null;
+  /** The proposal's words and pictures per area (only with `story`). */
+  story: ServiceStory;
+  /**
+   * What they pay (only with `story`). For the client, null unless the
+   * team switched it on.
+   */
+  price: ServicePrice | null;
+  /** Whether the team switched the price on (0084). Off by default. */
+  showPrice: boolean;
+  /** false before 0084: the switch can't be used yet. */
+  priceSwitch: boolean;
+  /** For the greeting at the top (only with `story`). */
+  who: { business: string; firstName: string | null };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -61,8 +89,20 @@ async function paidProposal(admin: Db, clientId: string) {
   return row as { id: string; deal_id: string; content: ProposalContent; choice: Choice; paid_at: string; proposal_deals?: { business_name?: string } | null };
 }
 
-export async function loadService(clientId: string, opts: { forClient?: boolean } = {}): Promise<ServiceState> {
-  const empty: ServiceState = { available: true, deliverables: null, origin: null, shown: false, saved: null, paid: null };
+export async function loadService(clientId: string, opts: { forClient?: boolean; story?: boolean } = {}): Promise<ServiceState> {
+  const empty: ServiceState = {
+    available: true,
+    deliverables: null,
+    origin: null,
+    shown: false,
+    saved: null,
+    paid: null,
+    story: emptyStory(),
+    price: null,
+    showPrice: false,
+    priceSwitch: false,
+    who: { business: "", firstName: null },
+  };
   let admin: Db;
   try {
     admin = createAdminClient();
@@ -97,9 +137,43 @@ export async function loadService(clientId: string, opts: { forClient?: boolean 
     state.shown = true;
   }
 
+  state.showPrice = row?.show_price === true;
+  state.priceSwitch = row ? "show_price" in row : false;
+
   // The client only ever gets what's switched on.
   if (opts.forClient && !state.shown) return { ...state, deliverables: null };
+  if (!opts.story) return state;
+
+  const [source, finance, who, probe] = await Promise.all([
+    state.deliverables ? sourceContent(admin, row, paid).catch(() => null) : null,
+    paid ? null : admin.from("client_finance").select("billing_amount, billing_frequency").eq("client_id", clientId).maybeSingle().then((r: Db) => r.data, () => null),
+    admin.from("clients").select("name, contact_name").eq("id", clientId).maybeSingle().then((r: Db) => r.data, () => null),
+    // Before 0084 there's no switch; with no saved row yet, ask once.
+    !row && !opts.forClient && state.available ? admin.from("client_service").select("show_price").limit(1).then((r: Db) => !r.error, () => false) : null,
+  ]);
+  if (probe !== null) state.priceSwitch = probe;
+  if (state.deliverables) state.story = storyFrom(source, state.deliverables);
+  const price = paid ? priceFromProposal(paid.content, paid.choice) : priceFromAgreement(finance?.billing_amount, finance?.billing_frequency);
+  const first = typeof who?.contact_name === "string" ? who.contact_name.trim().split(/\s+/)[0] : "";
+  state.who = { business: who?.name ?? state.paid?.business ?? "", firstName: first || null };
+  // A price only ever leaves the server for the client while it's switched on.
+  state.price = opts.forClient && !state.showPrice ? null : price;
   return state;
+}
+
+/** The proposal or template the saved service came from, or the paid proposal. */
+async function sourceContent(admin: Db, row: Db, paid: Awaited<ReturnType<typeof paidProposal>>): Promise<ProposalContent | null> {
+  if (row?.proposal_id) {
+    if (paid && paid.id === row.proposal_id) return paid.content;
+    const { data } = await admin.from("proposals").select("content").eq("id", row.proposal_id).maybeSingle();
+    return (data?.content as ProposalContent) ?? null;
+  }
+  if (row?.template_id) {
+    const { data } = await admin.from("proposal_templates").select("content").eq("id", row.template_id).maybeSingle();
+    return (data?.content as ProposalContent) ?? null;
+  }
+  if (!row && paid) return paid.content;
+  return null;
 }
 
 /** Proposals the team can pick from, whatever name they were made under. */

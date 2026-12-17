@@ -269,18 +269,58 @@ The CRM is only as good as what goes into it. Three things matter most:
   billing and **their login**, and emails them the login if email is set
   up (otherwise use **Get login details** on the deal).
 - **"Your service"** appears in their portal menu (see below): everything
-  we deliver, area by area, **with no prices**. It never says "proposal".
+  we deliver, area by area, in the proposal's look. **No prices** unless you
+  switch on *Show the price to the client*. It never says "proposal".
 - The priced breakdown (prices, plan and the agreement they accepted) is
   on the client's **Package** tab for the team only, under *What they
   signed up for*, with a link to the deal.
 
 ### "Your service" for every client (client page → Package)
 
-Needs database update **0080**. Every client can see everything we deliver
-for them, laid out by area (Strategy, Shoots, Editing, Social media
-management, Meta ads…) with how much of each ("16 hours a month · we
-expect 20–25 videos", "2 shoots a month"). **No prices are ever shown** on
-it: not per line, not a total, not the payment plan.
+Needs database update **0080** (and **0084** for the proposal look's price
+switch). Every client can see everything we deliver for them, laid out by
+area (Strategy, Shoots, Editing, Social media management, Meta ads…) with
+how much of each ("16 hours a month · we expect 20–25 videos", "2 shoots a
+month"). Nothing in the list itself is ever priced: not per line, not per
+area.
+
+**It looks like the proposal**: the same dark page with the drifting orange
+glow, words that rise in as you scroll, pictures and videos that open full
+screen when tapped, and icon tiles. It reads top to bottom:
+1. "{First name}, here's everything we do for {business}", the package
+   name, the line under it, the start date, and a card for every area (tap
+   one to jump to it);
+2. each heading's opening page from the proposal (e.g. *Premium visuals =
+   premium clients*, with its pictures);
+3. each area with the proposal's own headline, pictures and tiles, then
+   **What you get**: every line with its amount in words, marked *Added* or
+   *One-off* where it applies;
+4. **Everything, on one page**: one tab per heading that opens to list its
+   areas;
+5. **the price**, only if you've switched it on (below).
+
+The words and pictures come from the proposal or template it was set up
+from. A typed-in service (or an area you added yourself) gets drawn icon
+artwork instead; to use your own pictures or videos there, press **Edit
+what they see** and paste the links (https://…, one per line) under that
+area. Anything in the proposal that mentions a price is left out. Printing
+gives a plain light version.
+
+**Show the price to the client** (the switch under the status box on the
+Package tab): **off for every client to start with**. Turned on, the end of
+their page shows what they pay:
+- from the **proposal they paid**: their monthly price, with any discount,
+  first-month tester price, 3 months upfront, one-offs, commission
+  partnership and the suggested ad spend (explained as paid to the
+  platforms, not to us);
+- otherwise from the **Payment agreement** on their Info tab (e.g. £1,500 a
+  month).
+
+The switch says exactly what would show and where it comes from. It's
+greyed out, with the reason, when there's no price to show yet (no paid
+proposal and no Payment agreement). Your preview always shows the price
+box, marked **Hidden from client** or **The client sees this**. The price is
+never sent to the client's page while the switch is off.
 
 Where the client sees it:
 - a **Your service** tab in their portal menu, with *Print or save as PDF*;
@@ -308,7 +348,8 @@ Then:
   extra* or *One-off*. If you type a price anywhere (£, $, €, GBP…) it
   won't save and tells you which line has it.
 - **Hide from client** takes the tab and card away until you press **Show
-  to client**.
+  to client**. (This hides the whole page; the price switch only hides the
+  price.)
 - **Remove** clears it. A client who paid through a proposal then goes back
   to the automatic list from that proposal.
 - **Use a different proposal** replaces it with another proposal, package

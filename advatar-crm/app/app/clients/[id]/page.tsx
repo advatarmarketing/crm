@@ -383,7 +383,7 @@ export default async function ClientDetailPage({
   // 0080: what the client sees under "Your service" (no prices), and
   // every way to set it up, for the people who manage the client.
   const me = client as unknown as { id: string; name: string };
-  const clientView = await loadService(me.id);
+  const clientView = await loadService(me.id, { story: true });
   let proposalOpts: SetupOption[] = [];
   let templateOpts: SetupOption[] = [];
   if (canAssign) {
@@ -413,6 +413,9 @@ export default async function ClientDetailPage({
           : clientView.saved
             ? "Typed in by the team."
             : "";
+  // The Payment agreement is the CEO's alone (client_finance), so a
+  // price worked out from it is never shown to anyone else on the team.
+  const agreementWithheld = clientView.price?.from === "agreement" && callerRole !== "ceo";
   const servicePanel = (
     <>
       <ServiceSetup
@@ -426,6 +429,12 @@ export default async function ClientDetailPage({
         sourceLabel={sourceLabel}
         proposals={proposalOpts}
         templates={templateOpts}
+        story={clientView.story}
+        price={agreementWithheld ? null : clientView.price}
+        priceWithheld={agreementWithheld}
+        showPrice={clientView.showPrice}
+        priceSwitch={clientView.priceSwitch}
+        who={clientView.who}
       />
       {service && (
         <section style={{ marginBottom: 28 }}>

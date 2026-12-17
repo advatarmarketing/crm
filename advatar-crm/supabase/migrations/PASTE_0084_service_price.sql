@@ -1,0 +1,1 @@
+alter table public.client_service add column if not exists show_price boolean not null default false; comment on column public.client_service.show_price is 'Show the client what they pay, at the end of "Your service". Off by default.';
