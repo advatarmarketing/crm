@@ -256,6 +256,10 @@ from (
     (
       '0085', 'Builder: website + CRM in one app (e.g. an online school), and business numbers from client apps',
       case when to_regclass('public.site_metrics') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0086', 'Drag to-dos up and down to put them in your own order',
+      case when to_regprocedure('public.reorder_tasks(uuid[])') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

@@ -11,7 +11,7 @@ import { AttentionList, type AttentionItem } from "@/components/AttentionList";
 import { RevenueChart, type PaidInvoice } from "@/components/RevenueChart";
 import { SchedulePanel, type ScheduleEntry, type ClientChoice, type EventCategory } from "@/components/SchedulePanel";
 import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
-import { withTaskExtras, withTaskPriorities } from "@/lib/tasks";
+import { withTaskExtras, withTaskPositions, withTaskPriorities } from "@/lib/tasks";
 import { PinnedTodos } from "@/components/PinnedTodos";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { MonthCalendar } from "@/components/MonthCalendar";
@@ -347,7 +347,9 @@ export default async function DashboardPage() {
    * forgotten -- putting it in the collapsed half would hide the one
    * item that most needs picking up.
    */
-  const { tasks: todoEntries, pinsAvailable } = await withTaskExtras(supabase, allTodos.filter((t) => !t.assigned_to || t.assigned_to === user?.id));
+  const { tasks: todoExtras, pinsAvailable } = await withTaskExtras(supabase, allTodos.filter((t) => !t.assigned_to || t.assigned_to === user?.id));
+  // 0086: your own order, the same as on the To-do page.
+  const { tasks: todoEntries, orderAvailable } = await withTaskPositions(supabase, todoExtras);
 
   const staffTodos = allTodos
     .filter((t) => t.assigned_to && t.assigned_to !== user?.id)
@@ -448,6 +450,7 @@ export default async function DashboardPage() {
               clients={clientChoices}
               showPerson
               priorityAvailable={priorityAvailable}
+              reorderable={orderAvailable}
               emptyMessage="Nothing outstanding."
             />
 

@@ -122,3 +122,42 @@ export async function withTaskExtras<T extends { id: string }>(
     pinsAvailable: !pins.error,
   };
 }
+
+/**
+ * 0086: each to-do's place in its person's list (1 = top; null = not
+ * placed yet). Asked separately, like priority, so the lists still load
+ * before that migration has been run (orderAvailable is then false and
+ * no drag handles are shown).
+ */
+export async function withTaskPositions<T extends { id: string }>(
+  supabase: QueryableClient,
+  entries: T[]
+): Promise<{ tasks: (T & { position: number | null })[]; orderAvailable: boolean }> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any;
+  const ids = entries.map((e) => e.id);
+  const { data, error } = ids.length ? await db.from("tasks").select("id, position").in("id", ids) : await db.from("tasks").select("position").limit(1);
+  if (error) return { tasks: entries.map((e) => ({ ...e, position: null })), orderAvailable: false };
+  const byId = new Map<string, number>();
+  for (const r of (data ?? []) as { id?: string; position: number | null }[]) if (r.id && typeof r.position === "number") byId.set(r.id, r.position);
+  return { tasks: entries.map((e) => ({ ...e, position: byId.get(e.id) ?? null })), orderAvailable: true };
+}
+
+/**
+ * The order a person's list reads in: to-dos not placed yet first (most
+ * urgent, then in the order given, i.e. by due date), then the ones
+ * they've dragged into place, top to bottom. Pure.
+ */
+export function inListOrder<T extends { priority?: TaskPriority | null; position?: number | null }>(list: T[]): T[] {
+  return list
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => {
+      const pa = a.t.position ?? null;
+      const pb = b.t.position ?? null;
+      if (pa === null && pb !== null) return -1;
+      if (pa !== null && pb === null) return 1;
+      if (pa !== null && pb !== null && pa !== pb) return pa - pb;
+      return priorityRank(a.t.priority) - priorityRank(b.t.priority) || a.i - b.i;
+    })
+    .map((x) => x.t);
+}

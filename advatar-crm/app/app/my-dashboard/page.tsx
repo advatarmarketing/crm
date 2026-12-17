@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SchedulePanel, type ScheduleEntry, type EventCategory } from "@/components/SchedulePanel";
 import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
-import { withTaskExtras, withTaskPriorities } from "@/lib/tasks";
+import { withTaskExtras, withTaskPositions, withTaskPriorities } from "@/lib/tasks";
 import { PinnedTodos } from "@/components/PinnedTodos";
 import { StatTile } from "@/components/StatTile";
 import { UpcomingStrip } from "@/components/UpcomingStrip";
@@ -122,7 +122,8 @@ export default async function MyDashboardPage() {
       clientName: t.clients?.name ?? null,
     }))
   );
-  const { tasks: todoEntries, pinsAvailable } = await withTaskExtras(supabase, todoBase);
+  const { tasks: todoExtras, pinsAvailable } = await withTaskExtras(supabase, todoBase);
+  const { tasks: todoEntries, orderAvailable } = await withTaskPositions(supabase, todoExtras);
 
   const overdue = myTasks.filter((t) => t.due_date && isPast(t.due_date));
   const dueToday = myTasks.filter(
@@ -388,6 +389,7 @@ export default async function MyDashboardPage() {
           pinsAvailable={pinsAvailable}
           editable={false}
           priorityAvailable={priorityAvailable}
+          reorderable={orderAvailable}
           emptyMessage="Nothing assigned to you right now."
           showClientLink={false}
         />
