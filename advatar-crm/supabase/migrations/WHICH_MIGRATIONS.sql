@@ -240,6 +240,10 @@ from (
     (
       '0081', 'Add, move and remove things on each client''s calendar (client page → Calendar)',
       case when to_regclass('public.client_calendar_hidden') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0082', 'Google search, the SEO score and site health (client page → Search & SEO)',
+      case when to_regclass('public.seo_audits') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

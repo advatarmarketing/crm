@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { syncYoutubeLinks } from "@/lib/social/sync";
+import { seoUpkeep } from "@/lib/seo/server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -16,10 +17,14 @@ export const maxDuration = 300;
  * It also finishes yesterday's website visitor numbers for every client
  * site and clears visitor events older than 90 days (site_upkeep, 0079).
  *
+ * Then the websites' SEO upkeep (0082): health checks, Google Search
+ * Console numbers, weekly audits and monthly AI summaries.
+ *
  * Vercel sends `Authorization: Bearer <CRON_SECRET>` when CRON_SECRET is
  * set; anyone else is turned away.
  */
 export async function GET(request: Request) {
+  const started = Date.now();
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -33,5 +38,14 @@ export async function GET(request: Request) {
     /* before 0079: nothing to do */
   }
   const youtube = await syncYoutubeLinks(createAdminClient());
-  return NextResponse.json({ videoLinksUpdated: youtube, sitesTotalled });
+  // Phase 3 (0082): site health, Google search numbers, the weekly SEO
+  // audits (a few each morning) and monthly AI summaries. Vercel allows
+  // two crons, so it rides on this one and stops before the time limit.
+  let seo: unknown = null;
+  try {
+    seo = await seoUpkeep(started + (maxDuration - 25) * 1000);
+  } catch (e) {
+    seo = { error: e instanceof Error ? e.message : "failed" };
+  }
+  return NextResponse.json({ videoLinksUpdated: youtube, sitesTotalled, seo });
 }

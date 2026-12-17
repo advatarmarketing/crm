@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { saveBudgetAction, setupBuilderAction, testConnectionsAction } from "@/app/app/builder/build-actions";
+import { GoogleSetup, type GoogleSetupProps } from "@/components/builder/GoogleSetup";
 
 interface Conn {
   key: string;
@@ -17,7 +18,7 @@ interface Conn {
  * keys), a one-press setup of the AI builder, a connection test, and the
  * spending cap per build.
  */
-export function SetupPanel({ conns, agentReady, budget, tablesReady }: { conns: Conn[]; agentReady: boolean; budget: number; tablesReady: boolean }) {
+export function SetupPanel({ conns, agentReady, budget, tablesReady, google }: { conns: Conn[]; agentReady: boolean; budget: number; tablesReady: boolean; google: GoogleSetupProps }) {
   const [results, setResults] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [agentOn, setAgentOn] = useState(agentReady);
   const [cap, setCap] = useState(String(budget));
@@ -114,6 +115,8 @@ export function SetupPanel({ conns, agentReady, budget, tablesReady }: { conns: 
           </button>
         </div>
       </section>
+
+      <GoogleSetup {...google} />
 
       <section className="bd-card">
         <h2>Spending cap per build</h2>

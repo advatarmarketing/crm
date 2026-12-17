@@ -49,6 +49,8 @@ const TABS = [
   { id: "leads", label: "Leads" },
   // 0079: visitors to their website, from the Advatar tracker (management only).
   { id: "website", label: "Website" },
+  // 0082: Google search, the SEO score and site health (management only).
+  { id: "seo", label: "Search & SEO" },
   { id: "plan", label: "Content Plan" },
   // 0053: the script library; a script can be put on a planned video.
   { id: "scripts", label: "Scripts" },
@@ -79,6 +81,7 @@ export function ClientDetailTabs({
   filesPanel,
   leadsPanel = null,
   websitePanel = null,
+  seoPanel = null,
   scriptsPanel,
   documents,
   tasks,
@@ -190,6 +193,7 @@ export function ClientDetailTabs({
   filesPanel?: ReactNode;
   leadsPanel?: ReactNode;
   websitePanel?: ReactNode;
+  seoPanel?: ReactNode;
   /** 0043: the client-facing account details; null for non-management. */
   account?: { available: boolean; paymentDay: number | null; note: string | null } | null;
   /** Phase 18: the client's payment agreement. CEO-only, so undefined for everyone else. */
@@ -219,7 +223,8 @@ export function ClientDetailTabs({
       (t.id !== "scripts" || Boolean(scriptsPanel)) &&
       (t.id !== "files" || Boolean(filesPanel)) &&
       (t.id !== "leads" || Boolean(leadsPanel)) &&
-      (t.id !== "website" || Boolean(websitePanel))
+      (t.id !== "website" || Boolean(websitePanel)) &&
+      (t.id !== "seo" || Boolean(seoPanel))
   );
 
   return (
@@ -451,6 +456,7 @@ export function ClientDetailTabs({
 
       {tab === "leads" && leadsPanel}
       {tab === "website" && websitePanel}
+      {tab === "seo" && seoPanel}
 
       {tab === "videos" && (
         <VideoSchedule key={openVideo ?? "videos"} clientId={client.id} editable={canEditVideos} canApprove={canApproveVideos} pkg={clientPackage} initialOpenId={openVideo} />

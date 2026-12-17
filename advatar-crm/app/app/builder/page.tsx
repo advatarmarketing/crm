@@ -6,6 +6,8 @@ import { KIND_LABEL, STATUS_LABEL, missingRequired, unanswered, type BuildStatus
 import { ceoSession, loadTemplates, notRunYet, PROJECT_COLUMNS, toProject, type BuildProject } from "@/lib/builder/server";
 import { SetupPanel } from "@/components/builder/SetupPanel";
 import { connections } from "@/lib/builder/config";
+import { serviceKey } from "@/lib/seo/google";
+import { psiReady } from "@/lib/seo/psi";
 
 export const dynamic = "force-dynamic";
 
@@ -165,6 +167,7 @@ export default async function BuilderPage({ searchParams }: { searchParams: { ta
                   agentReady={!!settings?.agent_id}
                   budget={Number(settings?.budget_usd ?? 15)}
                   tablesReady={!settingsError}
+                  google={{ email: serviceKey().key?.email ?? null, keyProblem: serviceKey().problem, psiReady: psiReady() }}
                 />
               ),
             },
