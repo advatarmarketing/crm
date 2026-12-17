@@ -148,6 +148,51 @@ export async function setServiceShownAction(clientId: string, shown: boolean): P
   return { error: null };
 }
 
+/**
+ * "Show the price to the client" (0084), off by default. The number is
+ * never saved here: the page works it out from the proposal they paid
+ * or their Payment agreement. A client whose page is still made from
+ * the paid proposal gets it saved first, exactly as it is, so the
+ * switch has somewhere to live.
+ */
+export async function setServicePriceAction(clientId: string, on: boolean): Promise<ServiceResult> {
+  const { supabase, user } = await signedIn();
+  if (!user) return { error: "Not signed in." };
+  const show = on === true;
+  const { data, error } = await supabase.from("client_service").update({ show_price: show }).eq("client_id", clientId).select("client_id");
+  if (error) return { error: priceProblem(error) };
+  if (!data?.length) {
+    // Nothing saved yet: save what the paid proposal gives, with the switch.
+    const { data: rows } = await supabase
+      .from("proposals")
+      .select("id, content, choice, paid_at")
+      .eq("client_id", clientId)
+      .not("paid_at", "is", null)
+      .order("paid_at", { ascending: false })
+      .limit(1);
+    const p = ((rows ?? []) as Db[])[0];
+    if (!p?.content || !p.choice) return { error: "Set up their \"Your service\" first, then you can show the price." };
+    const deliverables = fromProposal(p.content as ProposalContent, p.choice as Choice, p.paid_at ? String(p.paid_at).slice(0, 10) : "");
+    const { data: added, error: addError } = await supabase
+      .from("client_service")
+      .upsert(
+        { client_id: clientId, source: "proposal", proposal_id: p.id, template_id: null, package_id: (p.choice as Choice).package, content: deliverables, show_price: show },
+        { onConflict: "client_id" }
+      )
+      .select("client_id");
+    if (addError) return { error: priceProblem(addError) };
+    if (!added?.length) return { error: "Only the CEO, or an operations manager on this client, can change this." };
+  }
+  await logActivity(supabase, { clientId, kind: "service_set", summary: show ? `"Your service" now shows the client their price` : `"Your service" no longer shows the client their price`, actorId: user.id });
+  refresh(clientId);
+  return { error: null };
+}
+
+function priceProblem(error: { message: string; code?: string }): string {
+  if (error.code === "42703" || error.code === "PGRST204" || /show_price/.test(error.message)) return "This needs database update 0084 first (see WHICH_MIGRATIONS.sql).";
+  return friendly(error.message, error.code);
+}
+
 /** Remove what was set up: back to the paid proposal (if any). */
 export async function clearServiceAction(clientId: string): Promise<ServiceResult> {
   const { supabase, user } = await signedIn();

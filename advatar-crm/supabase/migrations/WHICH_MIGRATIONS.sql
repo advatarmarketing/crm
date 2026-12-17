@@ -248,6 +248,10 @@ from (
     (
       '0083', 'Clicking a video in the client''s portal opens it; posted videos can always be watched',
       case when exists (select 1 from pg_trigger where tgname = 'content_videos_share_posted' and not tgisinternal) then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0084', '"Your service" looks like the proposal and can show the client their price (client page → Package)',
+      case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'client_service' and column_name = 'show_price') then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;
