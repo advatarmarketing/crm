@@ -7,7 +7,9 @@ import { StatTile } from "@/components/StatTile";
 import { BarChart } from "@/components/BarChart";
 import { todayKey, type VideoCycle } from "@/lib/videos";
 import { compact, loadPerformance, percent, platformLabel, summarise, viewsUnknown, PLATFORMS, type Group, type PerfVideo } from "@/lib/performance";
-import { createReportAction, deleteReportAction, gatherMetricsAction, metricsSetupAction, type GatherResult } from "@/app/app/performance/actions";
+import { createReportAction, deleteReportAction, gatherMetricsAction, metricsSetupAction, webPerfAction, type GatherResult } from "@/app/app/performance/actions";
+import { WebPerfPanel } from "./WebPerfPanel";
+import { hasWebPerf, type WebPerf } from "@/lib/web-performance";
 import { PostRow, type MetricsSetup } from "./PostRow";
 import { LineChart } from "./LineChart";
 import {
@@ -79,7 +81,16 @@ function Change({ from, to }: { from: number; to: number }) {
   );
 }
 
-export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; onOpenVideo: (videoId: string) => void }) {
+export function PerformancePanel({
+  clientId,
+  onOpenVideo,
+  webOn = false,
+}: {
+  clientId: string;
+  onOpenVideo: (videoId: string) => void;
+  /** Phase 4: they have a website or CRM with us, and this person manages them. */
+  webOn?: boolean;
+}) {
   const supabase = useMemo(() => createClient(), []);
   const [videos, setVideos] = useState<PerfVideo[]>([]);
   const [cycles, setCycles] = useState<VideoCycle[]>([]);
@@ -159,6 +170,22 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
   const shown = useMemo(() => filterPlatform(videos, platform), [videos, platform]);
   const s = useMemo(() => summarise(shown, range.from, range.to), [shown, range.from, range.to]);
   const followers = useMemo(() => followerSpan(growth.points, range.from, range.to, platform), [growth.points, range.from, range.to, platform]);
+
+  // Website & leads for the same time (Phase 4).
+  const [web, setWeb] = useState<WebPerf | null>(null);
+  const [webLoading, setWebLoading] = useState(false);
+  useEffect(() => {
+    if (!webOn) return;
+    let live = true;
+    setWebLoading(true);
+    webPerfAction(clientId, range.from, range.to)
+      .then((w) => live && setWeb(w))
+      .catch(() => live && setWeb(null))
+      .finally(() => live && setWebLoading(false));
+    return () => {
+      live = false;
+    };
+  }, [webOn, clientId, range.from, range.to]);
   // The chart's window: its own, or the page's.
   const chartRange = useMemo(() => {
     if (chartWin === "page") return { from: range.from, to: range.to };
@@ -453,6 +480,18 @@ export function PerformancePanel({ clientId, onOpenVideo }: { clientId: string; 
           </p>
         )}
       </section>
+
+      {webOn && (
+        <div className="card card-pad perf-card" aria-busy={webLoading}>
+          {web && hasWebPerf(web) ? (
+            <WebPerfPanel web={web} videos={{ videos: t.videos, views: t.views }} />
+          ) : (
+            <p className="vm-hint" data-testid="web-perf-empty">
+              {webLoading ? "Loading their website and leads…" : "Nothing from their website or CRM in this time yet. It shows here once visitors, leads or Google numbers come in (client → Website)."}
+            </p>
+          )}
+        </div>
+      )}
 
       <section className="card card-pad perf-card" aria-labelledby="perf-growth-h">
         <div className="perf-growth-head">

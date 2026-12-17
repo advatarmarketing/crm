@@ -76,6 +76,7 @@ export function ClientDetailTabs({
   dashboardPanel,
   filesPanel,
   websitePanel = null,
+  webPerfOn = false,
   scriptsPanel,
   documents,
   monthlyValue,
@@ -185,6 +186,8 @@ export function ClientDetailTabs({
   filesPanel?: ReactNode;
   /** Phase 3: the Website tab (connect, visitors, leads, search). */
   websitePanel?: ReactNode;
+  /** Phase 4: Performance shows "Website & leads" (a site or CRM is connected, and they manage the client). */
+  webPerfOn?: boolean;
   /** 0043: the client-facing account details; null for non-management. */
   account?: { available: boolean; paymentDay: number | null; note: string | null } | null;
   /** Phase 18: the client's payment agreement. CEO-only, so undefined for everyone else. */
@@ -461,6 +464,7 @@ export function ClientDetailTabs({
       {tab === "performance" && canEditVideos && (
         <PerformancePanel
           clientId={client.id}
+          webOn={webPerfOn}
           onOpenVideo={(id) => {
             setOpenVideo(id);
             setTab("videos");

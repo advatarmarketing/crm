@@ -4,6 +4,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { MEETING_KEY_ENV, MEETING_MODEL } from "@/lib/onboarding/meeting";
 import { compact, monthName, percent, platformLabel, type Summary } from "./index";
+import { money, webForAnalysis, type WebPerf } from "@/lib/web-performance";
 
 /**
  * Where the Performance tab asks Claude for help: writing up what the
@@ -54,10 +55,15 @@ How to write:
 - headline: one line that sums up the period.
 - overview: three to five sentences: what went out, how many views, what stood out.
 - worked: what kinds of video did well and the evidence. improve: what underperformed or needs changing. tested: things tried that it is too early to judge, and what was seen so far. next: specific things we will do next period because of these results.
-- Two to five points per list, each one sentence or two with its figure. An empty list is fine where there is nothing true to say.`;
+- Two to five points per list, each one sentence or two with its figure. An empty list is fine where there is nothing true to say.
+
+Sometimes you are also given "website_and_leads": their website visitors, the leads their website or CRM sent in, and their Google search numbers for the same time. When it is there:
+- Mention it in the overview and the lists where it adds something: visits from social media, leads, what was won, how Google search moved.
+- Link videos to visits or leads only as far as the figures show it (for example "visits from Instagram rose while we posted more Reels"). Visits and leads are counted separately from views, so never claim one video caused a sale.
+- A part that is missing (null) was not connected: do not mention it or guess it.`;
 
 /** What the report says when Claude is not available: the same facts, read straight off the sums. */
-export function basicAnalysis(s: Summary, range: string): Analysis {
+export function basicAnalysis(s: Summary, range: string, web: WebPerf | null = null): Analysis {
   const t = s.totals;
   const top = s.ranked[0];
   const solid = s.byPillar.filter((p) => p.videos >= 3);
@@ -74,6 +80,9 @@ export function basicAnalysis(s: Summary, range: string): Analysis {
       best ? `${best.name} videos averaged ${compact(best.avgViews)} views each across ${best.videos} videos, the highest of any pillar.` : "",
       top ? `${label(top)} was the most watched video with ${compact(top.views)} views.` : "",
       s.byPlatform[0] && s.byPlatform.length > 1 ? `${platformLabel(s.byPlatform[0].name)} brought the most views: ${compact(s.byPlatform[0].views)}.` : "",
+      web?.website && web.website.social.visits ? `Social media sent ${compact(web.website.social.visits)} visits to your website${web.website.social.platforms[0] ? `, most from ${web.website.social.platforms[0].key}` : ""}.` : "",
+      web?.crm && web.crm.leads ? `${web.crm.leads} lead${web.crm.leads === 1 ? "" : "s"} came in${web.crm.won ? `, and ${web.crm.won} ${web.crm.won === 1 ? "was" : "were"} won${web.crm.sales ? ` (${money(web.crm.sales, web.crm.currency)})` : ""}` : ""}.` : "",
+      web?.google && web.google.clicks ? `Google search brought ${compact(web.google.clicks)} clicks to your website.` : "",
     ].filter(Boolean),
     improve: [
       worst && best && worst.name !== best.name ? `${worst.name} videos averaged ${compact(worst.avgViews)} views each across ${worst.videos} videos, the lowest of the pillars with enough videos to compare.` : "",
@@ -90,8 +99,10 @@ export async function writeAnalysis(input: {
   summary: Summary;
   /** For the AI spend log. */
   clientId?: string | null;
+  /** Their website, leads and Google numbers for the same time (Phase 4). */
+  web?: WebPerf | null;
 }): Promise<{ analysis: Analysis; written: boolean; problem: string | null }> {
-  const fallback = basicAnalysis(input.summary, input.range);
+  const fallback = basicAnalysis(input.summary, input.range, input.web ?? null);
   if (!readerOn() || input.summary.totals.videos === 0) return { analysis: fallback, written: false, problem: null };
 
   const s = input.summary;
@@ -109,6 +120,7 @@ export async function writeAnalysis(input: {
       views: v.views, likes: v.likes, comments: v.comments, shares: v.shares, saves: v.saves, engagement_rate: percent(v.rate),
     })),
     not_counted: { posted_without_a_link: s.missingLinks.length, links_without_numbers: s.missingNumbers.length },
+    ...(input.web ? { website_and_leads: webForAnalysis(input.web) } : {}),
   };
 
   const client = new Anthropic();
@@ -153,4 +165,6 @@ export interface ReportContent {
   platform?: string;
   /** Followers at the start and end of the time (null: no counts then). */
   followers?: { start: number; end: number; rows: { platform: string; start: number; startDay: string; end: number; endDay: string; lateStart: boolean }[] } | null;
+  /** Their website, leads and Google numbers, as they were when made (Phase 4). */
+  web?: WebPerf | null;
 }

@@ -1,5 +1,7 @@
 import { compact, monthName, percent, platformLabel, viewsUnknown, type Group } from "@/lib/performance";
 import type { ReportContent } from "@/lib/performance/read";
+import { WebPerfPanel } from "@/components/performance/WebPerfPanel";
+import { hasWebPerf } from "@/lib/web-performance";
 
 /**
  * One performance report, laid out to be read, printed, saved as a
@@ -165,6 +167,9 @@ export function ReportView({ content, internal = false }: { content: ReportConte
           {c.followers.rows.some((r) => r.lateStart) && <p className="report-note">Where counting began after the start of this time, the change is from the first count.</p>}
         </section>
       )}
+
+      {/* Phase 4: their website, leads and Google numbers, as they were when this was made. */}
+      {hasWebPerf(c.web) && <WebPerfPanel web={c.web} videos={{ videos: t.videos, views: t.views }} report />}
 
       {list("What worked", c.analysis.worked)}
       {list("What needs improving", c.analysis.improve)}
