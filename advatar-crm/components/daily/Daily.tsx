@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { DragDots, useDragOrder } from "@/components/useDragOrder";
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   addDays,
   amountText,
@@ -245,10 +246,16 @@ function Checklist({
   onError?: (e: string | null) => void;
 }) {
   const [order, setOrder] = useState(tasks.map((t) => t.id));
-  const [dragId, setDragId] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  const startOrder = useRef<string[]>([]);
+  // Followed on the whole page (see useDragOrder): capturing the pointer
+  // on the handle lost the drop whenever a task was dragged downward.
+  const { order: dragOrder, dragId, listRef, handleProps } = useDragOrder({
+    ids: order,
+    onDrop: (next) => {
+      setOrder(next);
+      onReorder?.(next);
+    },
+  });
   // Keep the order in step with the tasks, unless mid-drag.
   const key = tasks.map((t) => t.id).join(",");
   useEffect(() => {
@@ -256,43 +263,7 @@ function Checklist({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const byId = new Map(tasks.map((t) => [t.id, t]));
-  const shown = order.map((id) => byId.get(id)).filter(Boolean) as DailyTask[];
-
-  const moveTo = (clientY: number) => {
-    if (!dragId || !listRef.current) return;
-    const items = Array.from(listRef.current.querySelectorAll<HTMLLIElement>("li[data-id]"));
-    let index = items.length - 1;
-    for (let i = 0; i < items.length; i++) {
-      const r = items[i].getBoundingClientRect();
-      if (clientY < r.top + r.height / 2) {
-        index = i;
-        break;
-      }
-    }
-    setOrder((o) => {
-      const from = o.indexOf(dragId);
-      if (from === index || from < 0) return o;
-      const next = o.slice();
-      next.splice(from, 1);
-      next.splice(index, 0, dragId);
-      return next;
-    });
-  };
-  const finish = () => {
-    if (!dragId) return;
-    setDragId(null);
-    if (order.join() !== startOrder.current.join()) onReorder?.(order);
-  };
-  const nudge = (id: string, by: number) => {
-    const i = order.indexOf(id);
-    const j = i + by;
-    if (i < 0 || j < 0 || j >= order.length) return;
-    const next = order.slice();
-    next.splice(i, 1);
-    next.splice(j, 0, id);
-    setOrder(next);
-    onReorder?.(next);
-  };
+  const shown = dragOrder.map((id) => byId.get(id)).filter(Boolean) as DailyTask[];
 
   if (!shown.length) return null;
   return (
@@ -301,35 +272,16 @@ function Checklist({
         const done = doneSet.has(t.id);
         if (editing === t.id) return <EditTask key={t.id} task={t} onClose={() => setEditing(null)} onError={onError} />;
         return (
-          <li key={t.id} data-id={t.id} data-done={done ? "true" : undefined} data-drag={dragId === t.id ? "true" : undefined}>
+          <li key={t.id} data-id={t.id} data-drag-id={t.id} data-done={done ? "true" : undefined} data-drag={dragId === t.id ? "true" : undefined}>
             {editable && (
               <button
                 type="button"
                 className="dl-handle"
                 aria-label={`Move "${t.text}" (drag, or use the arrow keys)`}
                 title="Drag to change the order"
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                  startOrder.current = order;
-                  setDragId(t.id);
-                }}
-                onPointerMove={(e) => dragId === t.id && moveTo(e.clientY)}
-                onPointerUp={finish}
-                onPointerCancel={finish}
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowUp") (e.preventDefault(), nudge(t.id, -1));
-                  if (e.key === "ArrowDown") (e.preventDefault(), nudge(t.id, 1));
-                }}
+                {...handleProps(t.id)}
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <circle cx="9" cy="6" r="1.8" />
-                  <circle cx="15" cy="6" r="1.8" />
-                  <circle cx="9" cy="12" r="1.8" />
-                  <circle cx="15" cy="12" r="1.8" />
-                  <circle cx="9" cy="18" r="1.8" />
-                  <circle cx="15" cy="18" r="1.8" />
-                </svg>
+                <DragDots />
               </button>
             )}
             <button type="button" className="dl-tick" role="checkbox" aria-checked={done} onClick={() => onTick(t)}>

@@ -20,15 +20,15 @@ export function useDragOrder({ ids, onDrop }: { ids: string[]; onDrop: (ids: str
 
   function dragTo(clientY: number) {
     if (!dragId || !listRef.current) return;
+    // Its new place = how many of the OTHER rows sit above the pointer.
+    // Counting the dragged row too made a row moved downward jump one
+    // place past where it was dropped.
     const rows = Array.from(listRef.current.querySelectorAll<HTMLElement>("[data-drag-id]"));
-    let index = rows.length - 1;
-    for (let i = 0; i < rows.length; i++) {
-      const box = rows[i].getBoundingClientRect();
-      if (clientY < box.top + box.height / 2) {
-        index = i;
-        break;
-      }
-    }
+    const index = rows.filter((r) => {
+      if (r.dataset.dragId === dragId) return false;
+      const box = r.getBoundingClientRect();
+      return box.top + box.height / 2 < clientY;
+    }).length;
     setDragOrder((o) => {
       if (!o) return o;
       const from = o.indexOf(dragId);
