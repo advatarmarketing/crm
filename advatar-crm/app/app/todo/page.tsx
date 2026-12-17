@@ -5,7 +5,7 @@ import { withTaskExtras, withTaskPositions, withTaskPriorities } from "@/lib/tas
 import { PersonPicker, type Person } from "@/components/PersonPicker";
 import { StatTile } from "@/components/StatTile";
 import { NoteTodoList } from "@/components/notes/NoteTodoList";
-import { loadNoteTodos } from "@/lib/notes";
+import { loadNoteTodos, withNoteItemDetails } from "@/lib/notes";
 import { displayName, firstName } from "@/lib/names";
 import type { ProfileRole } from "@/lib/supabase/types";
 import { SectionTabs } from "@/components/SectionTabs";
@@ -110,7 +110,10 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
   // viewing a colleague's list or everyone's does not see these — and
   // could not if they tried, because every note policy is owner-only.
   // Empty rather than an error when 0032 has not been run yet.
-  const noteTodos = !everyone && !lookingAtSomeoneElse ? await loadNoteTodos(supabase, user.id) : [];
+  const { items: noteTodos, detailsAvailable: noteDetails } = await withNoteItemDetails(
+    supabase,
+    !everyone && !lookingAtSomeoneElse ? await loadNoteTodos(supabase, user.id) : []
+  );
   const whose = lookingAtSomeoneElse ? personNameById.get(selectedPerson) ?? "them" : null;
 
   // Clients and staff can only link through to a client page that
@@ -218,7 +221,7 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
                     The to-do lists inside your notes. Private to you — ticking one here
                     ticks it in the note too.
                   </p>
-                  <NoteTodoList initial={noteTodos} notesHref="/app/notes" />
+                  <NoteTodoList initial={noteTodos} notesHref="/app/notes" detailsAvailable={noteDetails} clients={clientChoices} />
                 </section>
               )}
 

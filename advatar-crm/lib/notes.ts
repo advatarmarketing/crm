@@ -3,6 +3,8 @@
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type QueryableClient = { from: (table: string) => any };
 
+import { isTaskPriority, type TaskPriority } from "@/lib/tasks";
+
 /** The eight label colours. Null means no label. See 0035. */
 export const NOTE_COLOURS = [
   "red",
@@ -364,7 +366,66 @@ export interface NoteTodo {
   note_id: string;
   text: string;
   done: boolean;
+  /** Its place in the note's list (the order the Notes tab shows). */
+  position?: number;
   noteTitle: string;
+  /** Since 0087: the same details a to-do has. Absent before it's run. */
+  priority?: TaskPriority;
+  due_date?: string | null;
+  client_id?: string | null;
+  clientName?: string | null;
+}
+
+/**
+ * Adds how urgent, when due and which client to note to-do items.
+ *
+ * A second query, like the to-dos' priority (see lib/tasks.ts): asking
+ * for columns 0087 adds in the main query would empty the whole list on
+ * a database where it hasn't been run yet. If it fails, the items come
+ * back as they were and `detailsAvailable` is false, so the edit box
+ * only offers the wording.
+ */
+export async function withNoteItemDetails(
+  supabase: QueryableClient,
+  items: NoteTodo[]
+): Promise<{ items: NoteTodo[]; detailsAvailable: boolean }> {
+  if (items.length === 0) {
+    const probe = await supabase.from("note_checklist_items").select("id, priority, due_date, client_id").limit(1);
+    return { items, detailsAvailable: !probe.error };
+  }
+
+  const ids = items.map((i) => i.id);
+  const rows: { id: string; priority: string | null; due_date: string | null; client_id: string | null }[] = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const res = await supabase
+      .from("note_checklist_items")
+      .select("id, priority, due_date, client_id")
+      .in("id", ids.slice(i, i + 200));
+    if (res.error) return { items, detailsAvailable: false };
+    rows.push(...((res.data ?? []) as typeof rows));
+  }
+
+  const clientIds = Array.from(new Set(rows.map((r) => r.client_id).filter(Boolean))) as string[];
+  const names = new Map<string, string>();
+  if (clientIds.length > 0) {
+    const res = await supabase.from("clients").select("id, name").in("id", clientIds);
+    for (const c of (res.data ?? []) as { id: string; name: string | null }[]) names.set(c.id, c.name ?? "");
+  }
+
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return {
+    detailsAvailable: true,
+    items: items.map((i) => {
+      const r = byId.get(i.id);
+      return {
+        ...i,
+        priority: isTaskPriority(r?.priority) ? r.priority : "normal",
+        due_date: r?.due_date ?? null,
+        client_id: r?.client_id ?? null,
+        clientName: r?.client_id ? names.get(r.client_id) || null : null,
+      };
+    }),
+  };
 }
 
 /**
@@ -418,6 +479,7 @@ export async function loadNoteTodos(
       note_id: i.note_id,
       text: i.text,
       done: i.done,
+      position: i.position,
       noteTitle: titleById.get(i.note_id) ?? "Untitled note",
     }));
 }

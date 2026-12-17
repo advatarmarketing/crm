@@ -586,7 +586,7 @@ export function TodoPanel({
  * text; the client page is one tap away from the client list either
  * way.
  */
-function TaskLine({
+export function TaskLine({
   t,
   overdue,
   pill,
@@ -658,7 +658,7 @@ function TaskLine({
 // The editor
 // =================================================================
 
-type EditPatch = {
+export type EditPatch = {
   text: string;
   due_date: string | null;
   client_id: string | null;
@@ -675,16 +675,19 @@ type EditPatch = {
  * other four things due Friday" is unanswerable with the other four
  * hidden.
  */
-function TaskEditor({
+export function TaskEditor({
   task,
   clients,
   priorityAvailable,
+  wordingOnly = false,
   onSave,
   onCancel,
 }: {
   task: TodoEntry;
   clients: ClientChoice[];
   priorityAvailable: boolean;
+  /** Just the wording: for a notes to-do on a database without 0087. */
+  wordingOnly?: boolean;
   onSave: (patch: EditPatch) => Promise<boolean>;
   onCancel: () => void;
 }) {
@@ -754,48 +757,50 @@ function TaskEditor({
         />
       </label>
 
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        {priorityAvailable && (
-          <label style={{ flex: "1 1 130px", minWidth: 0 }}>
-            <span style={editorLabel}>How urgent</span>
-            <select
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as TaskPriority)}
-              style={{ ...field, width: "100%" }}
-            >
-              {TASK_PRIORITIES.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+      {!wordingOnly && (
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {priorityAvailable && (
+            <label style={{ flex: "1 1 130px", minWidth: 0 }}>
+              <span style={editorLabel}>How urgent</span>
+              <select
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as TaskPriority)}
+                style={{ ...field, width: "100%" }}
+              >
+                {TASK_PRIORITIES.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
-        <label style={{ flex: "1 1 150px", minWidth: 0 }}>
-          <span style={editorLabel}>Due</span>
-          <input type="date" value={due} onChange={(e) => setDue(e.target.value)} style={{ ...field, width: "100%" }} />
-        </label>
-
-        {clients.length > 0 && (
           <label style={{ flex: "1 1 150px", minWidth: 0 }}>
-            <span style={editorLabel}>Client</span>
-            <select value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ ...field, width: "100%" }}>
-              <option value="">No client</option>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <span style={editorLabel}>Due</span>
+            <input type="date" value={due} onChange={(e) => setDue(e.target.value)} style={{ ...field, width: "100%" }} />
           </label>
-        )}
-      </div>
+
+          {clients.length > 0 && (
+            <label style={{ flex: "1 1 150px", minWidth: 0 }}>
+              <span style={editorLabel}>Client</span>
+              <select value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ ...field, width: "100%" }}>
+                <option value="">No client</option>
+                {clients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
 
       {/* A date field can be typed into but not emptied on every
           browser, and "this no longer has a deadline" is a real
           decision rather than a mistake. */}
-      {due && (
+      {due && !wordingOnly && (
         <button
           type="button"
           onClick={() => setDue("")}
@@ -825,7 +830,7 @@ function TaskEditor({
         </button>
       </div>
 
-      {!priorityAvailable && (
+      {!priorityAvailable && !wordingOnly && (
         <p style={{ fontFamily: "var(--font-body)", fontSize: 12, color: "var(--text-3)", margin: 0 }}>
           Priorities need one database update (migration 0037) before they can be
           set. Everything else here saves as normal.
