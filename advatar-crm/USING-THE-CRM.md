@@ -554,18 +554,39 @@ can see.
 ## The client's Videos page
 
 The top of the client's **Videos** page shows the month at a glance: the
-same coloured video boxes as the Videos tab of their Content Plan.
-Clicking a box jumps to that video further down the page. Below that come
-the videos that need them, then everything delivered, then what's coming
-up.
+same coloured video boxes as the Videos tab of their Content Plan, month
+by month. Clicking any box opens that video right there (database update
+0083), laid out like your own view of it but with only what the client
+should see:
+
+- Its status, title, content pillar, the day it goes out (or went out) and
+  its month, the steps it goes through, and one line on what happens next.
+- **The script**, only while the video is still being planned. Once it's
+  filmed or posted, the script is no longer shown.
+- **The video** once you've shared it with them. Posted videos can always
+  be watched. A video that's filmed but not shared yet says "Being edited".
+- **Feedback only if their package includes it** (Package tab → Revisions):
+  no review means no buttons at all ("we'll post it for you"); approval
+  only means one Approve button; full revisions means approving or leaving
+  notes at exact moments, with the rounds they have left.
+
+Your team feedback, the filming and editing guides and anything editable
+are never shown. The arrows go to the previous or next video, and the
+address changes to that video, so the calendar and the "New video ready"
+notification open it straight away. It works the same in **Preview their
+CRM**. Below the boxes come the videos that need them, then everything
+delivered, then what's coming up.
 
 ## Posted videos go to the client's Videos page
 
 Ticking a video **Posted** also puts it on the client's **Videos** page
 (it's public on their social media anyway), even if nobody pressed
-**Approve and send to the client** first. The client gets one "New video
-ready to watch" notification, and the video says "It's live on your
-social media", with nothing for them to approve. Videos that are done but
+**Approve and send to the client** first. Since 0083 this happens however
+it was posted, including when the video link is added after it was
+posted, and staff or a videographer ticking it is fine too. The client
+isn't sent a "please check it" notification for a video that's already
+out, and the video says "It's live on your social media", with nothing
+for them to approve. Videos that are done but
 not posted still only reach the client when you approve them. Database
 update 0069 does this, without notifications, for videos posted before.
 

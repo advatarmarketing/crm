@@ -1,13 +1,19 @@
-"use client";
-
-import { VideoSchedule } from "./VideoSchedule";
+import { createClient } from "@/lib/supabase/server";
+import { loadClientBoard } from "@/lib/portal-video-board";
+import { ClientVideoBoard } from "./ClientVideoBoard";
 
 /**
- * The Videos tab of the client's Content Plan: exactly the team's
- * coloured box grid (components/videos/VideoSchedule), read-only. A
- * box opens that video on the client's own Videos page, where they
- * watch it and leave notes.
+ * The client's video boxes, on their Videos page and in the Videos part
+ * of their Content Plan: the team's coloured grid, read-only, where a
+ * box opens that video in place. Loaded on the server as the client
+ * (see lib/portal-video-board.ts).
  */
-export function ClientPlanGrid({ clientId }: { clientId: string }) {
-  return <VideoSchedule clientId={clientId} editable={false} openHref={(id) => `/app/portal/videos#video-${id}`} />;
+export async function ClientPlanGrid({ clientId }: { clientId: string }) {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  const board = await loadClientBoard(supabase, clientId, user.id);
+  return <ClientVideoBoard board={board} />;
 }

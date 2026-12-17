@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MonthCalendar, type CalendarMarker } from "@/components/MonthCalendar";
-import { loadVideos, todayKey, videoStage } from "@/lib/videos";
+import { loadVideos, todayKey } from "@/lib/videos";
 import { clientCategories, clientEvents, clientVideoMarkers, loadHidden } from "@/lib/client-calendar";
 import { loadClientAccount, paymentDates } from "@/lib/account";
 import { SchedulePanel, type ScheduleEntry, type EventCategory } from "@/components/SchedulePanel";
@@ -74,10 +74,8 @@ export default async function PortalCalendarPage() {
     events: entries,
     categories: allCategories,
     hidden,
-    videoHref: (v) => {
-      const stage = videoStage(v, v.submission_id ? uploads.get(v.submission_id) : null);
-      return stage === "planned" || stage === "editing" ? null : `/app/portal/videos#video-${v.id}`;
-    },
+    // Every video opens on their Videos page (0083), planned or made.
+    videoHref: (v) => `/app/portal/videos?video=${v.id}`,
   });
   // 0043: payment due dates, so "when do I pay" is on the same page as
   // "when is my shoot". Only their own; nothing before the migration.

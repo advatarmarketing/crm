@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
  *
  *   CEO, operations, staff  the client's Videos tab, with the video open
  *   videographer            their client page, with the video open
- *   client                  their Videos page, at that video
+ *   client                  their Videos page, with the video open
  *
  * The lookup is made as the signed-in person, so nobody is sent to a
  * video they couldn't open anyway. A link that isn't on the schedule
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
   const v = video as { id: string; client_id: string } | null;
   const clientId = v?.client_id ?? (sub as { client_id: string | null } | null)?.client_id ?? null;
 
-  if (role === "client") return to(v ? `/app/portal/videos#video-${v.id}` : "/app/portal/videos");
+  if (role === "client") return to(v ? `/app/portal/videos?video=${v.id}` : "/app/portal/videos");
   if (!v) return to(clientId ? `/app/uploads?client=${clientId}` : "/app/uploads");
   if (role === "videographer") return to(`/app/my-clients/${v.client_id}?video=${v.id}`);
   return to(`/app/clients/${v.client_id}?tab=videos&video=${v.id}`);

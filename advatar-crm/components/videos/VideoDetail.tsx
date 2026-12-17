@@ -351,8 +351,8 @@ export function VideoDetail({
               <span>{video.pillar || "None yet"}</span>
             )}
             {/* 0054: the team's guide for this kind of video. Only the
-                team ever opens this view (a client's grid links to
-                their own Videos page instead). */}
+                team ever opens this view (a client's boxes open
+                ClientVideoDetail instead). */}
             {video.pillar?.trim() && (
               <span className="vd-guides">
                 {GUIDE_STAGES.map((g) => (

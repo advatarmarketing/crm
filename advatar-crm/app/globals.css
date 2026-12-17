@@ -6760,3 +6760,22 @@ textarea.vsl-input {
 .seo-ring.is-poor { border-color: var(--danger-fg); }
 .seo-health { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
 .seo-health li { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13px; }
+
+/* ---------------------------------------------------------------
+   The client's opened video (0083): read-only details and script
+   --------------------------------------------------------------- */
+.vd-meta-read { margin: 0; }
+.vd-meta-read > div { display: grid; gap: 4px; min-width: 0; }
+.vd-meta-read dt { margin: 0; }
+.vd-meta-read dd { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 70%, transparent); font-size: 14px; color: var(--text-1); overflow-wrap: anywhere; }
+.vd-cols.vd-cols-one { grid-template-columns: minmax(0, 1fr); }
+.vd-script { margin: 0; display: grid; gap: 14px; }
+.vd-script > div { display: grid; gap: 4px; }
+.vd-script dt { margin: 0; }
+.vd-script dd { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--text-1); white-space: pre-wrap; overflow-wrap: anywhere; }
+.vd-client-cut { display: grid; gap: 18px; min-width: 0; }
+.vd-client-cut .video-review { min-width: 0; }
+@media (max-width: 520px) {
+  .vd-meta-read { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .vd-meta-read > div:first-child { grid-column: 1 / -1; }
+}
