@@ -7,10 +7,12 @@ import { ScrollReveal } from "@/components/ScrollReveal";
 import { loadMyAccess } from "@/lib/team-access";
 import { PreviewNavigation } from "@/components/PreviewNavigation";
 import { NotificationToasts } from "@/components/NotificationToasts";
+import { AlertSync } from "@/components/alerts/AlertSync";
+import { SwitchOnPrompt } from "@/components/alerts/SwitchOn";
 import { TeamTour } from "@/components/TeamTour";
 import { internalClientIds } from "@/lib/internal-clients";
 import type { TeamTourKind } from "@/lib/team-tour";
-import { VIEW_AS_HEADER } from "@/lib/view-as";
+import { HOME_BY_ROLE, VIEW_AS_HEADER } from "@/lib/view-as";
 import type { AppNotification } from "@/components/NotificationBell";
 import type { ProfileRole } from "@/lib/supabase/types";
 
@@ -60,10 +62,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // very first visit it's now. Read on its own, so a database without
   // the column keeps the old behaviour.
   let popupsFrom: string | null = null;
+  let toured = false;
   if ((profile as { role?: string }).role === "client") {
     const { data: seenRow, error: seenError } = await supabase.from("profiles").select("tour_seen_at").eq("id", user.id).maybeSingle();
     if (!seenError) popupsFrom = (seenRow as { tour_seen_at?: string | null } | null)?.tour_seen_at ?? new Date().toISOString();
+    toured = Boolean((seenRow as { tour_seen_at?: string | null } | null)?.tour_seen_at);
   }
+
+  // Phone alerts: offered once 0092 has been run.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const alertsReady = !(await (supabase as any).from("alert_settings").select("user_id").limit(1)).error;
 
   // Staff whose Logins switch is off (0044) have nothing behind Passwords.
   const access = await loadMyAccess(supabase, user.id, (profile as { role?: string }).role);
@@ -86,6 +94,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       {/* Not while previewing somebody else's login: their toasts are
           not yours to dismiss. */}
       {!isPreview && <NotificationToasts userId={user.id} from={popupsFrom} />}
+      {!isPreview && <AlertSync userId={user.id} />}
+      {/* Not on a client's very first visit: the welcome comes first. */}
+      {!isPreview && alertsReady && !(role === "client" && !toured) && <SwitchOnPrompt home={HOME_BY_ROLE[role]} client={role === "client"} />}
       {children}
       {tour && (
         <Suspense fallback={null}>

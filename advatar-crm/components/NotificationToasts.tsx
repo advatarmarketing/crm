@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { AppNotification } from "@/components/NotificationBell";
+import { OPENED } from "@/components/alerts/AlertSync";
 
 /**
  * New notifications as a big pop-up in the middle of the screen: the
@@ -68,6 +69,16 @@ function lookFor(kind: string): Look {
   if (kind === "client_assigned" || kind === "client_created") return { label: "New client", icon: "🤝", tone: "green", action: "Open the client" };
   if (kind === "meeting") return { label: "Recorded call", icon: "🎙️", tone: "orange", action: "Open it" };
   if (kind === "training") return { label: "Sales training", icon: "🎓", tone: "green", action: "Open it" };
+  if (kind === "enquiry_waiting") return { label: "Still waiting", icon: "✉️", tone: "red", action: "See the enquiry" };
+  if (kind === "meeting_soon") return { label: "Starting soon", icon: "📞", tone: "blue", action: "Open it" };
+  if (kind.startsWith("shoot_")) return { label: "Shoot", icon: "🎥", tone: "violet", action: "Open the calendar" };
+  if (kind === "step_late" || kind === "steps_today") return { label: "Your steps", icon: "📌", tone: "red", action: "See them" };
+  if (kind === "videos_due" || kind === "running_low") return { label: "Videos", icon: "🎬", tone: "violet", action: "See them" };
+  if (kind === "video_approved") return { label: "Approved", icon: "✅", tone: "green", action: "Open it" };
+  if (kind === "video_live") return { label: "It's live", icon: "🎬", tone: "green", action: "See it" };
+  if (kind === "report_ready") return { label: "Your report", icon: "📈", tone: "blue", action: "Read it" };
+  if (kind === "journey") return { label: "Your Journey", icon: "🎓", tone: "green", action: "Open it" };
+  if (kind === "morning") return { label: "Today", icon: "☀️", tone: "orange", action: "Open it" };
   if (kind === "invoice_paid") return { label: "Payment received", icon: "💷", tone: "green", action: "Open it" };
   return { label: "New notification", icon: "🔔", tone: "orange", action: "Open it" };
 }
@@ -133,8 +144,9 @@ export function NotificationToasts({ userId, from = null }: { userId: string; fr
   }, [supabase, userId, check, push]);
 
   // Never over the script while someone is on a call, or on a proposal that's being
-  // shown to a client, or a practice call. They wait, and pop up on the next page.
-  const quiet = /^\/app\/clients\/[^/]+\/call$|^\/app\/prospects\/proposals\/[^/]+\/preview$|^\/app\/journey\/sales\/practice\//.test(usePathname() ?? "");
+  // shown to a client, a practice call, or while
+  // they're already in Messages. They wait, and pop up on the next page.
+  const quiet = /^\/app\/clients\/[^/]+\/call$|^\/app\/prospects\/proposals\/[^/]+\/preview$|^\/app\/journey\/sales\/practice\/|^\/app\/(portal\/)?messages$|^\/app\/open/.test(usePathname() ?? "");
   const current = quiet ? null : queue[0] ?? null;
 
   // Keyboard: Escape is Later. Focus lands on the big button.
@@ -174,6 +186,7 @@ export function NotificationToasts({ userId, from = null }: { userId: string; fr
   async function open(n: AppNotification) {
     setQueue((q) => q.filter((x) => x.id !== n.id));
     await supabase.from("notifications").update({ read: true }).eq("id", n.id);
+    window.dispatchEvent(new Event(OPENED));
     if (n.href) router.push(n.href);
     router.refresh();
   }

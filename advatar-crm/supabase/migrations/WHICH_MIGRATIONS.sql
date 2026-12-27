@@ -280,6 +280,10 @@ from (
     (
       '0091', 'Sales training: the 14 days, practice calls, the 10-point score and the scoreboard',
       case when to_regclass('public.practice_runs') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0092', 'Notifications on people''s phones, reminders, and who answers new enquiries',
+      case when to_regclass('public.push_devices') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

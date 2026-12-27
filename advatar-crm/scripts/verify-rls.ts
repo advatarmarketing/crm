@@ -360,7 +360,27 @@ async function verifyTraining() {
   expectRejected("sales_people: nobody can move themselves up", pass.data, pass.error);
 }
 
+async function verifyAlerts() {
+  console.log("\n--- Phone notifications (0092) ---");
+  for (const email of [TEST_EMAILS.client, TEST_EMAILS.videographer, TEST_EMAILS.staff]) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb = (await signInAs(email)) as any;
+    const uid = (await sb.auth.getUser()).data.user?.id;
+    const keys = await sb.from("push_keys").select("public_key").limit(1);
+    expectEmpty(`push_keys: never readable (${email})`, keys.data, keys.error);
+    const ends = await sb.from("push_devices").select("endpoint").limit(1);
+    expectEmpty(`push_devices: a phone's address is never readable (${email})`, ends.data, ends.error);
+    for (const t of ["push_devices", "alert_settings"]) {
+      const { data, error } = await sb.from(t).select("user_id").neq("user_id", uid).limit(5);
+      expectEmpty(`${t}: only your own (${email})`, data, error);
+    }
+    const fake = await sb.from("notifications").insert({ user_id: uid, kind: "x", title: "x" }).select("id");
+    expectRejected(`notifications: nobody can write one (${email})`, fake.data, fake.error);
+  }
+}
+
 async function main() {
+  await verifyAlerts();
   await verifyTraining();
   await verifySystem();
   await verifyMessages();
