@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { plainError } from "@/lib/system-format";
+import { fillPlanFromKickoffAction } from "@/app/app/clients/[id]/welcome-actions";
 import { CALL_NAME, OUTCOME, type CallKind, type Fit, type Outcome, type SalesCall, type ScriptRow } from "@/lib/sales/types";
 
 /**
@@ -38,6 +39,8 @@ export function CallMode({ clientId, kind, script, open, known, proposalId, isCe
   const [fit, setFit] = useState<string[]>([]);
   const [ended, setEnded] = useState<Outcome | "">("");
   const [result, setResult] = useState<Outcome | null>(null);
+  const [filled, setFilled] = useState<{ added: string[]; error: string | null } | null>(null);
+  const kickoff = kind === "kickoff";
   const top = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -129,7 +132,9 @@ export function CallMode({ clientId, kind, script, open, known, proposalId, isCe
       setBusy(false);
       return setError("The last answers haven't saved yet. Check your internet and press it again.");
     }
-    const r = await rpc("sales_call_finish", { p_call: callId, p_fit: kind === "discovery" ? fit : [], p_outcome: ended || null });
+    const r = kickoff ? await rpc("kickoff_finish", { p_call: callId }) : await rpc("sales_call_finish", { p_call: callId, p_fit: kind === "discovery" ? fit : [], p_outcome: ended || null });
+    // What was agreed goes into their plan. The call is saved whatever happens here.
+    if (kickoff && !r.error) setFilled(await fillPlanFromKickoffAction(callId!).catch(() => ({ added: [], error: "The plan wasn't filled in. What you typed is saved on the call." })));
     setBusy(false);
     if (r.error) return setError(plainError(r.error.message));
     setResult(r.data as Outcome);
@@ -160,10 +165,28 @@ export function CallMode({ clientId, kind, script, open, known, proposalId, isCe
                   ? "Accept the agreement, take the payment and book the kick-off while you're still together."
                   : result === "thinking"
                     ? "Write down the real reason and the exact day you'll talk next. Their follow-ups are ready on Prospects."
-                    : "Write down the real reason on their Steps tab."}
+                    : result === "done"
+                      ? "Check the plan reads well, then send it to them."
+                      : "Write down the real reason on their Steps tab."}
         </p>
+        {filled && filled.added.length > 0 && (
+          <div className="sl-missed">
+            <strong>Now in their content plan</strong>
+            <ul>
+              {filled.added.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {filled?.error && <p className="sy-error">{filled.error}</p>}
         <div className="sl-row">
-          <Link className="btn btn-primary" href={back}>
+          {kickoff && (
+            <Link className="btn btn-primary" href={`/app/clients/${clientId}?tab=plan`}>
+              Open their content plan
+            </Link>
+          )}
+          <Link className={kickoff ? "btn" : "btn btn-primary"} href={back}>
             {result === "good" ? "Next: draft their proposal" : "Go to their steps"}
           </Link>
         </div>
@@ -299,6 +322,8 @@ export function CallMode({ clientId, kind, script, open, known, proposalId, isCe
                 </div>
               )}
             </fieldset>
+          ) : kickoff ? (
+            <p className="sl-lead">What you agreed goes into the empty parts of their content plan. Nothing already written is changed.</p>
           ) : (
             <fieldset className="sl-fit">
               <legend>How did it end?</legend>

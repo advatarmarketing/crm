@@ -360,6 +360,31 @@ async function verifyTraining() {
   expectRejected("sales_people: nobody can move themselves up", pass.data, pass.error);
 }
 
+async function verifyWelcome() {
+  console.log("\n--- Welcome to posting (0093) ---");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const client = (await signInAs(TEST_EMAILS.client)) as any;
+  for (const t of ["system_checks", "check_ticks", "camera_people", "shoot_packs", "video_packs", "second_looks"]) {
+    const { data, error } = await client.from(t).select("*").limit(1);
+    expectEmpty(`${t}: a client never sees our own lists`, data, error);
+  }
+  const me = await client.from("profiles").select("client_id").eq("id", (await client.auth.getUser()).data.user?.id).maybeSingle();
+  for (const t of ["client_needs", "live_moments"]) {
+    const { data, error } = await client.from(t).select("client_id").neq("client_id", me.data?.client_id).limit(1);
+    expectEmpty(`${t}: a client sees only their own`, data, error);
+  }
+  const fake = await client.from("live_moments").insert({ client_id: me.data?.client_id, what: "x", answer: "yes" }).select("id");
+  expectRejected("live_moments: a client can't answer their own", fake.data, fake.error);
+  for (const email of [TEST_EMAILS.staff, TEST_EMAILS.videographer]) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb = (await signInAs(email)) as any;
+    const words = await sb.from("system_checks").insert({ list: "kit", text: "x" }).select("id");
+    expectRejected(`system_checks: only the CEO changes them (${email})`, words.data, words.error);
+    const look = await sb.from("second_looks").insert({ submission_id: "00000000-0000-0000-0000-000000000000", version: 1, client_id: "00000000-0000-0000-0000-000000000000" }).select("version");
+    expectRejected(`second_looks: nobody can write one by hand (${email})`, look.data, look.error);
+  }
+}
+
 async function verifyAlerts() {
   console.log("\n--- Phone notifications (0092) ---");
   for (const email of [TEST_EMAILS.client, TEST_EMAILS.videographer, TEST_EMAILS.staff]) {
@@ -380,6 +405,7 @@ async function verifyAlerts() {
 }
 
 async function main() {
+  await verifyWelcome();
   await verifyAlerts();
   await verifyTraining();
   await verifySystem();

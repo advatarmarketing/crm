@@ -11,13 +11,14 @@ const GROUPS: { id: ScriptRow["call"]; label: string }[] = [
   { id: "fit", label: "What makes a good fit" },
   { id: "meeting", label: CALL_NAME.meeting },
   { id: "worry", label: "Answers to common worries" },
+  { id: "kickoff", label: CALL_NAME.kickoff },
 ];
 
 /** The scripts (0090). The team reads them; the CEO changes any words here. */
 export function SalesScript({ rows, canEdit }: { rows: ScriptRow[]; canEdit: boolean }) {
   return (
     <div className="sl-script">
-      {GROUPS.map((g) => (
+      {GROUPS.filter((g) => rows.some((r) => r.call === g.id)).map((g) => (
         <details key={g.id} className="card card-pad-sm" open={g.id === "discovery" || undefined}>
           <summary>{g.label}</summary>
           {rows

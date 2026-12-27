@@ -884,6 +884,61 @@ in Vercel as `FATHOM_WEBHOOK_SECRET`, never in a chat.
 
 ---
 
+## From paid to posted: every client gets the same start
+
+Needs database update **0093** and the "welcome words". Every client runs
+through the same steps, so nothing depends on somebody remembering.
+
+### What we need from the client (their app → What we need)
+- One page, about 10 minutes. It saves as they go, and only asks for what
+  their package needs (ads clients are asked for ad account access).
+- **Logins** are locked away in Passwords the moment they're saved. Nobody
+  is asked to send one by message.
+- The client's **Steps** tab shows what's missing. **Draft the reminder**
+  writes the message for you to check and send.
+- On a call with them? **Fill it in with them** does the same for you.
+
+### The kick-off call (Steps → Start the kick-off)
+Eight parts, 30 minutes. What you agree goes into the empty places of their
+content plan: the goal, who it's for, content types and the mix, dates,
+accounts they like. It never changes anything already written.
+
+### Shoot pack (Steps, or the shoot alert)
+One page for the day: address with a map, phone numbers, what never to
+show, the shot list and script for each video, who's allowed to be on
+camera, and the kit list. Works on a phone. Tick videos as you film them.
+Anyone under 18 needs a parent or guardian's name.
+
+### Editor pack (on every video → Open editor pack)
+Footage, script, style guide, brand colours, music, sizes, the deadline,
+three approved videos to match and what this client asked to change
+lately. If something's missing it says **what** and **who to ask**.
+
+### The second look
+Someone who didn't make the video watches it through and ticks four things
+before it can be approved. The person who added it can't check their own
+(the CEO can, if they're on their own). A new version needs a new look.
+
+### Same person or shoot too often
+The Dashboard tab warns when one person or shoot is in 3 videos in a row.
+The CEO changes the number in **System → Checklists**.
+
+### Promised against delivered
+"11 of 16 videos this month." The team and the client see the same number,
+counted from what's ticked as posted.
+
+### Something's happening now
+The client presses one button in their app. The client lead is told at
+once, has an hour to reply, and gives a clear yes or no the same day. A yes
+makes the video, puts it first in the queue and tells the videographer.
+
+### Handing over their app, posting and ads
+Ready-made checklists: before you hand over the app, the 10-minute
+walkthrough, before and after posting, and before any ads go live. The CEO
+changes the words in **System → Checklists**.
+
+---
+
 ## Notifications on your phone
 
 Everything in the bell can reach your phone or computer, even when the

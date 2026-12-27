@@ -12,6 +12,8 @@ import { compact, type VideoPost } from "@/lib/performance";
 import { AddPost, PostRow, type MetricsSetup } from "@/components/performance/PostRow";
 import { EmailClientButton } from "@/components/videos/EmailClientButton";
 import { TeamFeedback } from "@/components/videos/TeamFeedback";
+import { SecondLook } from "@/components/packs/SecondLook";
+import { CheckList } from "@/components/packs/CheckList";
 import { VideoThumbnail } from "@/components/videos/VideoThumbnail";
 import { approveVideoAction, fixVideoLinkAction, sendVideoToClientAction, setVideoLinkAction, type VideoTextField } from "@/app/app/videos/actions";
 import type { Delivery, VideoPatch } from "./VideoSchedule";
@@ -398,6 +400,12 @@ export function VideoDetail({
         <p className="vd-next" role="status">
           <strong>Next:</strong> {next}
         </p>
+        {/* 0093: everything an editor needs for this one, on one page. */}
+        {linkMode !== "preview" && (
+          <a className="btn vd-pack" href={`/app/packs/video/${video.id}`}>
+            Open editor pack
+          </a>
+        )}
       </header>
 
       <div className="vd-cols">
@@ -465,7 +473,7 @@ export function VideoDetail({
                   {linking === "fix" ? " This replaces the wrong link; it doesn’t make a new version." : ""}
                   {hasVideo && shared
                     ? canApprove
-                      ? " The client is told a new version is ready."
+                      ? " It needs approving again before the client sees it."
                       : " It goes back to the CEO and operations to approve before the client sees it."
                     : ""}
                 </p>
@@ -564,10 +572,14 @@ export function VideoDetail({
                         Hide from the client
                       </button>
                     ) : (
-                      <button type="button" className="btn btn-primary" onClick={() => share(true)} disabled={busy}>
-                        {busy ? "Approving…" : "Approve and send to the client"}
-                      </button>
+                      <SecondLook submissionId={upload.id} version={upload.current_version}>
+                        <button type="button" className="btn btn-primary" onClick={() => share(true)} disabled={busy}>
+                          {busy ? "Approving…" : "Approve and send to the client"}
+                        </button>
+                      </SecondLook>
                     ))}
+                  {/* The client lead can be the second pair of eyes; approving stays with the CEO and operations. */}
+                  {!canApprove && !shared && linkMode !== "preview" && <SecondLook submissionId={upload.id} version={upload.current_version} />}
                 </div>
                 {editable && shared && !posted && <EmailClientButton key={`ready-${video.id}`} videoId={video.id} kind="ready" />}
               </>
@@ -601,6 +613,7 @@ export function VideoDetail({
                 />
               </label>
             )}
+            {linkable && <CheckList key={posted ? "after" : "before"} list={posted ? "after_post" : "before_post"} clientId={video.client_id} subjectId={video.id} title={posted ? "Just posted? Check these" : "Before you post"} folded />}
             {posted && linkable && <p className="vm-hint">Wrong day? Change it above. Click the tick again to untick.</p>}
             {editable && posted && <EmailClientButton key={`posted-${video.id}`} videoId={video.id} kind="posted" />}
           </section>

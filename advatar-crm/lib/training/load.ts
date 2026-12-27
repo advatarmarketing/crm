@@ -80,7 +80,8 @@ export async function loadTraining(supabase: Db, userId: string, isCeo: boolean)
     learned: Object.fromEntries(((learned.data ?? []) as Db[]).map((d) => [d.script_id, { streak: d.streak, best: d.best }])),
     runs: (runs.data ?? []) as PracticeRun[],
     clients: (clients.data ?? []) as PracticeClient[],
-    script: script.rows,
+    // The kick-off is for clients, so it isn't part of learning to sell.
+    script: script.rows.filter((r) => r.call !== "kickoff"),
   };
 }
 

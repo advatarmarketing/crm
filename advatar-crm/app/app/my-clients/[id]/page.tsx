@@ -1,3 +1,9 @@
+import { WelcomePanel } from "@/components/welcome/WelcomePanel";
+import { DeliveredCard } from "@/components/welcome/DeliveredCard";
+import { loadWelcome } from "@/lib/welcome/load";
+import { loadDelivered } from "@/lib/delivered";
+import { loadVariety } from "@/lib/variety";
+import { todayKey } from "@/lib/videos";
 import { StepsTab } from "@/components/system/StepsTab";
 import { loadClientSystem } from "@/lib/system";
 import { ClientWorkDashboard } from "@/components/clientwork/ClientWorkDashboard";
@@ -143,6 +149,13 @@ export default async function MyClientDetailPage({ params, searchParams }: { par
     loadClientSystem(supabase, clientRow.id, "videographer"),
   ]);
 
+  // 0093: the next shoot, anything happening now, and how many videos are out.
+  const [welcome, delivered, variety] = await Promise.all([
+    system?.state && !system.state.ended ? loadWelcome(supabase, clientRow.id, system.state.stage_id, system.state.services ?? []).catch(() => null) : null,
+    loadDelivered(supabase, clientRow.id).catch(() => null),
+    loadVariety(supabase, clientRow.id, todayKey()).catch(() => []),
+  ]);
+
   const messages = thread.data
     ? (await settle<{ id: string; body: string; sender_role: string | null; created_at: string }[]>(
         supabase
@@ -174,6 +187,8 @@ export default async function MyClientDetailPage({ params, searchParams }: { par
           <h2 className="section-title" style={{ marginBottom: 16 }}>
             Dashboard
           </h2>
+          {welcome && <WelcomePanel clientId={clientRow.id} welcome={welcome} stage={system?.state?.stage_id ?? 1} role="videographer" />}
+          <DeliveredCard delivered={delivered} variety={variety} active packageHref={null} hasPackage />
           <ClientWorkDashboard work={work} client={{ id: clientRow.id, name: clientRow.name }} canTick canAdd={false} me={user?.id ?? null} />
         </section>
       )}

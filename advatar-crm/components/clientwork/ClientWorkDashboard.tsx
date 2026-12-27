@@ -114,6 +114,9 @@ function VideoRow({ v, canTick, today, clientId }: { v: WorkVideo; canTick: bool
           <span>{v.label}</span>
           {v.pillar && <span className="pill">{v.pillar}</span>}
           {!v.hasScript && !v.finished && <span className="pill pill-info">No script yet</span>}
+          <Link className="cw-pack" href={`/app/packs/video/${v.id}`}>
+            Editor pack
+          </Link>
           {v.pillar && (
             <span className="cw-guide">
               {GUIDE_STAGES.map((g) => {

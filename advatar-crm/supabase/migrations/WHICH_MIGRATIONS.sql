@@ -284,6 +284,10 @@ from (
     (
       '0092', 'Notifications on people''s phones, reminders, and who answers new enquiries',
       case when to_regclass('public.push_devices') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0093', 'What we need page, kick-off call, shoot and editor packs, second look, live moments',
+      case when to_regclass('public.live_moments') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

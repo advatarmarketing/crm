@@ -2,6 +2,12 @@ import { StepsTab } from "@/components/system/StepsTab";
 import { loadClientSystem } from "@/lib/system";
 import { SalesPanel } from "@/components/sales/SalesPanel";
 import { loadSales } from "@/lib/sales/load";
+import { WelcomePanel } from "@/components/welcome/WelcomePanel";
+import { DeliveredCard } from "@/components/welcome/DeliveredCard";
+import { loadWelcome } from "@/lib/welcome/load";
+import { loadDelivered } from "@/lib/delivered";
+import { loadVariety } from "@/lib/variety";
+import { todayKey } from "@/lib/videos";
 import { notFound } from "next/navigation";
 import { ClientFilesTab } from "@/components/uploads/ClientFilesTab";
 import { loadAssets } from "@/lib/uploads";
@@ -500,8 +506,15 @@ export default async function ClientDetailPage({
     ) : null;
 
   // 0053: the work dashboard and the scripts, for everyone on the team.
-  const [work, scripts] = await Promise.all([loadClientWork(supabase, client.id), loadScripts(supabase, client.id)]);
+  const [work, scripts, delivered, variety] = await Promise.all([
+    loadClientWork(supabase, client.id),
+    loadScripts(supabase, client.id),
+    loadDelivered(supabase, me.id).catch(() => null),
+    loadVariety(supabase, me.id, todayKey()).catch(() => []),
+  ]);
   const dashboardPanel = (
+    <>
+    <DeliveredCard delivered={delivered} variety={variety} active={(client as { stage?: string }).stage === "active"} packageHref={canAssign ? `/app/clients/${me.id}?tab=package` : null} hasPackage={Boolean(packageRow)} />
     <ClientWorkDashboard
       work={work}
       client={{ id: client.id, name: client.name }}
@@ -510,6 +523,7 @@ export default async function ClientDetailPage({
       me={user?.id ?? null}
       videosHref={`/app/clients/${client.id}?tab=videos`}
     />
+    </>
   );
   // 0088: their stage and steps. Not for your own content, which isn't a client.
   const forSystem = client as { id: string; stage: string; internal_kind?: string | null };
@@ -518,8 +532,11 @@ export default async function ClientDetailPage({
   const stageNow = system?.state?.stage_id ?? 1;
   const selling = forSystem.stage !== "active" && stageNow <= 4 && !system?.state?.ended && !forSystem.internal_kind && callerRole !== "videographer" && user;
   const sales = selling ? await loadSales(supabase, forSystem.id, { id: user.id, role: callerRole ?? "" }) : null;
+  // 0093: what's missing, the kick-off, the next shoot and live moments.
+  const welcome = system?.state && !system.state.ended && forSystem.stage === "active" ? await loadWelcome(supabase, forSystem.id, stageNow, system.state.services ?? []).catch(() => null) : null;
   const stepsPanel = system?.available ? (
     <>
+      {welcome && <WelcomePanel clientId={forSystem.id} welcome={welcome} stage={stageNow} role={callerRole ?? ""} />}
       {sales?.available && <SalesPanel clientId={forSystem.id} sales={sales} stage={stageNow} isCeo={callerRole === "ceo"} names={system.names} />}
       <StepsTab clientId={forSystem.id} isClient={forSystem.stage === "active"} system={system} role={callerRole ?? ""} canManage={canAssign} now={Date.now()} />
     </>

@@ -42,8 +42,8 @@ export const WANTED: { key: string; label: string; ask: boolean }[] = [
   { key: "start", label: "When they want to start", ask: true },
 ];
 
-export type CallKind = "discovery" | "meeting";
-export const CALL_NAME: Record<CallKind, string> = { discovery: "Discovery call", meeting: "Formal meeting" };
+export type CallKind = "discovery" | "meeting" | "kickoff";
+export const CALL_NAME: Record<CallKind, string> = { discovery: "Discovery call", meeting: "Formal meeting", kickoff: "Kick-off call" };
 
 export interface ScriptRow {
   id: string;
@@ -75,8 +75,8 @@ export interface SalesCall {
   outcome: Outcome | null;
   decided_by: string | null;
 }
-export type Outcome = "good" | "ceo" | "notyet" | "yes" | "thinking" | "no";
-export const OUTCOME: Record<Outcome, string> = { good: "Good fit", ceo: "The CEO decides", notyet: "Not yet", yes: "They said yes", thinking: "Still deciding", no: "They said no" };
+export type Outcome = "good" | "ceo" | "notyet" | "yes" | "thinking" | "no" | "done";
+export const OUTCOME: Record<Outcome, string> = { good: "Good fit", ceo: "The CEO decides", notyet: "Not yet", yes: "They said yes", thinking: "Still deciding", no: "They said no", done: "Kick-off done" };
 
 /** What each answer was about, newest call first. */
 export function answersByField(calls: Pick<SalesCall, "answers">[]): Record<string, string> {

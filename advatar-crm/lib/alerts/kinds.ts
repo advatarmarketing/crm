@@ -104,6 +104,14 @@ const team = (kind: string): Look | null => {
       return { group: "messages", one: "A client sent a message", many: (n) => `${n} client messages`, list: "/app/messages" };
     case "message_waiting":
       return { group: "messages", one: "A client is waiting for an answer", many: (n) => `${n} clients are waiting for an answer`, list: "/app/messages", urgent: true };
+    case "live_moment":
+      return { group: "messages", one: "A client has something happening now", body: "Reply within the hour.", many: (n) => `${n} clients have something happening now`, list: "/app/dashboard", urgent: true };
+    case "live_waiting":
+      return { group: "messages", one: "A client is waiting for a yes or no", many: (n) => `${n} clients are waiting for a yes or no`, list: "/app/dashboard", urgent: true };
+    case "needs_done":
+      return { group: "clients", one: "A client sent what we need", many: (n) => `${n} clients sent what we need`, list: "/app/dashboard" };
+    case "live_first":
+      return { group: "clients", one: "A video to do first", many: (n) => `${n} videos to do first`, list: "/app/my-work", urgent: true };
     case "meeting_soon":
       return { group: "meetings", one: "", own: true };
     case "steps_today":
@@ -158,6 +166,8 @@ const client = (kind: string): Look | null => {
       return { group: "live", one: "Your video is live", many: (n) => `${n} of your videos are live`, list: "/app/portal/videos" };
     case "report_ready":
       return { group: "report", one: "Your report is ready", list: "/app/portal/reports" };
+    case "live_answer":
+      return { group: "messages", one: "We answered about what's happening", list: "/app/portal#live" };
     case "message_reply":
       return { group: "messages", one: "We replied to your message", list: "/app/portal/messages" };
     default:
