@@ -276,6 +276,10 @@ from (
     (
       '0090', 'Sales: call mode, proposals drafted from the call, your approval before a link goes out, follow-ups',
       case when to_regclass('public.call_reviews') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0091', 'Sales training: the 14 days, practice calls, the 10-point score and the scoreboard',
+      case when to_regclass('public.practice_runs') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

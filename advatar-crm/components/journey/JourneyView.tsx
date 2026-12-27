@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { VIDEO_KINDS, clientsText, earnText } from "@/lib/journey-format";
 import type { JourneyData, JourneyLevel, JourneyTick, JourneyVideo } from "@/lib/journey";
@@ -18,11 +19,14 @@ export function JourneyView({
   data,
   mode,
   marker,
+  training = false,
 }: {
   data: JourneyData;
   mode: "self" | "manage";
   /** The CEO's private note on one level; only ever passed on the CEO's own pages. */
   marker?: { levelId: string; label: string };
+  /** Someone on the Sales path: their training is one tap away. */
+  training?: boolean;
 }) {
   const { path, person } = data;
   const [levelId, setLevelId] = useState(data.levelId);
@@ -212,6 +216,13 @@ export function JourneyView({
                 </div>
                 <h2 className="jy-level-title">{l.title}</h2>
                 {l.summary && <p className="jy-summary">{l.summary}</p>}
+                {training && state === "here" && (
+                  <p>
+                    <Link href="/app/journey/sales" className="btn btn-primary">
+                      Your next sales lesson
+                    </Link>
+                  </p>
+                )}
                 {(clients || earn) && (
                   <div className="jy-chips">
                     {clients && <span className="jy-chip">{clients}</span>}

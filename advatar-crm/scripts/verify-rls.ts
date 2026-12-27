@@ -334,7 +334,34 @@ async function verifySales() {
   expectRejected("proposals: staff can't approve their own", ok.data, ok.error);
 }
 
+async function verifyTraining() {
+  console.log("\n--- Sales training (0091) ---");
+  const tables = ["training_items", "practice_clients", "sales_people", "training_progress", "script_learned", "practice_runs"];
+  for (const email of [TEST_EMAILS.client, TEST_EMAILS.videographer]) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb = (await signInAs(email)) as any;
+    for (const t of tables) {
+      const { data, error } = await sb.from(t).select("*").limit(5);
+      expectEmpty(`${t}: never received (${email})`, data, error);
+    }
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const staff = (await signInAs(TEST_EMAILS.staff)) as any;
+  const uid = (await staff.auth.getUser()).data.user?.id;
+  for (const t of ["sales_people", "training_progress", "script_learned", "practice_runs"]) {
+    const { data, error } = await staff.from(t).select("person_id").neq("person_id", uid).limit(5);
+    expectEmpty(`${t}: staff only see their own`, data, error);
+  }
+  const hidden = await staff.from("practice_clients").select("brief").limit(1);
+  expectEmpty("practice_clients: what's hidden about them is CEO only", hidden.data, hidden.error);
+  const score = await staff.from("practice_runs").insert({ person_id: uid, client_name: "x", kind: "full", score: 10 }).select("id");
+  expectRejected("practice_runs: nobody can give themselves a score", score.data, score.error);
+  const pass = await staff.from("sales_people").update({ step: 5 }).eq("person_id", uid).select("person_id");
+  expectRejected("sales_people: nobody can move themselves up", pass.data, pass.error);
+}
+
 async function main() {
+  await verifyTraining();
   await verifySystem();
   await verifyMessages();
   await verifySales();

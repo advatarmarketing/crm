@@ -24,6 +24,8 @@ const FEATURE: Record<string, string> = {
   seo: "SEO",
   proposal: "Proposals drafted from calls",
   call_review: "Sales call reviews",
+  practice_client: "Practice client (sales training)",
+  practice_score: "Practice call scores",
 };
 
 export async function AiSpendPanel() {
