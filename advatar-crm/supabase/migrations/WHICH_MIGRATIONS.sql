@@ -268,6 +268,10 @@ from (
     (
       '0088', 'The System: 12 stages with checklists on every client, and "My steps today"',
       case when to_regprocedure('public.system_finish(uuid)') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0089', 'The message library: what to say at each step, filled in for the client (System → Messages)',
+      case when to_regclass('public.client_messages') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

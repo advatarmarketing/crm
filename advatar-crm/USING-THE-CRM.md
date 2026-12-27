@@ -217,6 +217,31 @@ each with a checklist. Clients never see any of it.
   bring them back.
 - This replaced the old 7-item Onboarding list. Old ticks are kept on Info.
 
+#### Messages
+**System → Messages** is every message we send, by stage, with a search.
+The CEO can change any words, add or take out messages, and pick which
+steps each one shows on. **Old versions** are kept and can be used again.
+
+- A step that needs a message has a gold button with the message's name.
+  Press it and the message opens with the client's details filled in from
+  the CRM: names, call and shoot times, links, how many videos are ready.
+- Anything the CRM doesn't know is highlighted and asked for. You can't
+  copy or send it until it's filled in, or you press **Leave this part
+  out**, which takes out just that sentence.
+- **Copy**, **Open in WhatsApp** (their chat, with the text in it) or
+  **Email it**. Nothing is ever sent by itself. Then it asks **Did you send
+  it?** Yes ticks the step and adds it to their Activity.
+- If the same message already went out for that step, it says when and by
+  whom, and asks before you send it again.
+- **Make it more personal** uses the Professional Replier, with its usual
+  package checks. It shows for people who have the Replier.
+- **Send another message** on a client's Steps tab has all of them, for
+  moments that aren't a step: a complaint, a request for extra work.
+- Only the CEO can send the hand-over, renewal, "messaged the CEO" and late
+  payment messages, and only the CEO can read what a payment message said.
+- Add our **Google review link** once, under **When to message, email or
+  call**, and it fills itself into the review messages.
+
 ### Pipeline
 Your leads, in three columns: **Leads** (not pitched yet), **Proposal**
 (pitched, waiting), and **Recently won**.

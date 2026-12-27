@@ -281,8 +281,35 @@ async function verifySystem() {
   record("system_skip: refused for staff", /CEO/.test(skip.error?.message ?? ""), skip.error?.message);
 }
 
+/** 0089: The message library. */
+async function verifyMessages() {
+  console.log("\n--- The message library (0089) ---");
+  // The generated types don't know these tables yet.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const client = (await signInAs(TEST_EMAILS.client)) as any;
+  for (const t of ["system_messages", "system_message_versions", "client_messages"]) {
+    const { data, error } = await client.from(t).select("*").limit(5);
+    expectEmpty(`${t}: a client never receives any`, data, error);
+  }
+  for (const email of [TEST_EMAILS.videographer, TEST_EMAILS.staff]) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb = (await signInAs(email)) as any;
+    const beta = await sb.from("client_messages").select("id").eq("client_id", BETA_CLIENT_ID);
+    if (email === TEST_EMAILS.videographer) expectEmpty("client_messages: a videographer never sees another client's", beta.data, beta.error);
+    const money = await sb.from("client_messages").select("id").eq("money", true);
+    expectEmpty(`client_messages: payment messages are CEO only (${email})`, money.data, money.error);
+    const old = await sb.from("system_message_versions").select("id").limit(5);
+    expectEmpty(`system_message_versions: CEO only (${email})`, old.data, old.error);
+    const words = await sb.from("system_messages").update({ ticks: true }).neq("position", -1).select("id");
+    expectRejected(`system_messages: only the CEO changes them (${email})`, words.data, words.error);
+    const fake = await sb.from("client_messages").insert({ client_id: ACME_CLIENT_ID, message_id: ACME_CLIENT_ID, stage_id: 5, channel: "email", body: "x" }).select("id");
+    expectRejected(`client_messages: nobody can fake a sent record (${email})`, fake.data, fake.error);
+  }
+}
+
 async function main() {
   await verifySystem();
+  await verifyMessages();
   await verifyVideographer();
   await verifyClient();
   await verifyStaff();

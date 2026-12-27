@@ -140,7 +140,7 @@ export default async function MyClientDetailPage({ params, searchParams }: { par
   const [work, scripts, system] = await Promise.all([
     loadClientWork(supabase, clientRow.id).catch(() => null),
     loadScripts(supabase, clientRow.id).catch(() => null),
-    loadClientSystem(supabase, clientRow.id),
+    loadClientSystem(supabase, clientRow.id, "videographer"),
   ]);
 
   const messages = thread.data

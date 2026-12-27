@@ -1,0 +1,209 @@
+import "server-only";
+import { clientEmails } from "@/lib/client-emails";
+import { loadClientWork } from "@/lib/client-work";
+import { emailIsConfigured } from "@/lib/email";
+import { formatMoney } from "@/lib/format";
+import { detailsIn, type MessageDraft, type SystemMessage } from "@/lib/message-format";
+import { firstName } from "@/lib/names";
+import { requestOrigin } from "@/lib/proposals/origin";
+import { replierOn } from "@/lib/replier-server";
+import { addDays, videoLabel } from "@/lib/videos";
+
+/**
+ * The message library (0089): finds a message and fills in what the CRM
+ * already knows about the client. Read as the person asking, so the
+ * database decides what they may see. It never guesses: anything it
+ * can't find is left as a gap for the person to fill.
+ */
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = any;
+
+export const MESSAGE_COLUMNS = "id, key, stage_id, position, title, when_to_use, channel, subject, body, who, steps, ticks, many, money, other_person, active";
+
+/** Which messages this person may send. */
+export const maySend = (who: SystemMessage["who"], role: string) => (who === "ceo" ? role === "ceo" : role === "videographer" ? who === "videographer" : true);
+
+const TZ = "Europe/London";
+const dayOf = (d: Date) => d.toLocaleDateString("en-GB", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+const timeOf = (d: Date) =>
+  d.toLocaleTimeString("en-GB", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).replace(":00", "").replace(/\s/g, "").toLowerCase();
+const keyDay = (key: string) => dayOf(new Date(`${key}T12:00:00Z`));
+const londonDay = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(ms));
+const urlIn = (...texts: (string | null | undefined)[]) => texts.map((t) => t?.match(/https?:\/\/[^\s<>"']+/i)?.[0]).find(Boolean) ?? null;
+
+export async function loadMessageDraft(supabase: Db, me: { id: string; role: string; name: string | null }, clientId: string, messageId: string, stepId: string | null): Promise<MessageDraft | string> {
+  const [msg, client] = await Promise.all([
+    supabase.from("system_messages").select(MESSAGE_COLUMNS).eq("id", messageId).maybeSingle(),
+    supabase.from("clients").select("id, name, contact_name, contact_email, contact_phone, social_urls").eq("id", clientId).maybeSingle(),
+  ]);
+  const m = msg.data as SystemMessage | null;
+  const c = client.data as Db;
+  if (!m) return "That message isn’t there any more.";
+  if (!c) return "You can’t open this client.";
+  if (!maySend(m.who, me.role)) return m.who === "ceo" ? "Only the CEO sends this one." : "The client lead sends this one.";
+
+  const now = Date.now();
+  const wanted = new Set(detailsIn(`${m.subject ?? ""}\n${m.body}`));
+  const wants = (...keys: string[]) => keys.some((k) => wanted.has(k));
+  const starts = (p: string) => [...wanted].some((k) => k.startsWith(p));
+  const origin = requestOrigin();
+
+  const [sys, settings, past, events, props, videos, report, invoice, work, mail, replier] = await Promise.all([
+    supabase.from("client_systems").select("signed_on, referred_by, lead_id, videographer_id").eq("client_id", clientId).maybeSingle(),
+    supabase.from("system_settings").select("day_start, day_end, days, review_link").maybeSingle(),
+    supabase.from("client_messages").select("step_id, channel, body, sent_at, sent_by").eq("client_id", clientId).eq("message_id", messageId).order("sent_at", { ascending: false }).limit(20),
+    starts("call_") || starts("meeting_") || starts("shoot_") || wants("first_video_by")
+      ? supabase.from("schedule_events").select("starts_at, all_day, location, notes, event_categories(name)").eq("client_id", clientId).gte("starts_at", new Date(now - 14 * 86400000).toISOString()).order("starts_at").limit(100)
+      : { data: [] },
+    wants("proposal_link") ? supabase.from("proposals").select("code, sent_at, client_id, proposal_deals!inner(client_id)").not("sent_at", "is", null).is("superseded_by", null).or(`client_id.eq.${clientId}`).order("sent_at", { ascending: false }).limit(1) : { data: [] },
+    wants("video_title", "video_link", "video_date", "post_link") || wants("posted")
+      ? supabase.from("content_videos").select("id, title, pillar, publish_on, posted_at, submission_id").eq("client_id", clientId).gte("publish_on", addDays(londonDay(now), -45)).lte("publish_on", addDays(londonDay(now), 60)).order("publish_on").limit(200)
+      : { data: [] },
+    wants("report_month", "report_link") ? supabase.from("performance_reports").select("id, range_from, range_to, sent_at").eq("client_id", clientId).order("created_at", { ascending: false }).limit(1) : { data: [] },
+    m.money && me.role === "ceo" ? supabase.from("invoices").select("number, amount, due_date, status").eq("client_id", clientId).is("paid_at", null).neq("status", "paid").not("due_date", "is", null).lt("due_date", londonDay(now)).order("due_date").limit(1) : { data: [] },
+    wants("ready", "covered_until") ? loadClientWork(supabase, clientId, londonDay(now)).catch(() => null) : null,
+    me.role === "videographer" || m.other_person ? { to: [] as string[], hasLogin: false } : clientEmails(clientId, c.contact_email),
+    replierOn() ? supabase.rpc("can_use_replier") : { data: false },
+  ]);
+
+  const s = (sys.data ?? {}) as { signed_on?: string; referred_by?: string; lead_id?: string; videographer_id?: string };
+  const pastRows = (past.data ?? []) as { step_id: string | null; channel: MessageDraft["history"][number]["channel"]; body: string; sent_at: string; sent_by: string | null }[];
+  const people = [...new Set([s.lead_id, s.videographer_id, ...pastRows.map((r) => r.sent_by)].filter((x): x is string => Boolean(x)))];
+  const { data: named } = people.length ? await supabase.from("profiles").select("id, full_name").in("id", people) : { data: [] };
+  const nameOf = new Map(((named ?? []) as { id: string; full_name: string | null }[]).map((p) => [p.id, p.full_name?.trim() || null]));
+
+  const values: Record<string, string> = {};
+  const put = (k: string, v: string | null | undefined) => {
+    // A value must never bring its own gap with it.
+    if (v?.trim() && !/\{\{|\}\}/.test(v)) values[k] = v.trim();
+  };
+  const first = (id?: string | null) => (id && nameOf.get(id) ? firstName(nameOf.get(id)) : null);
+  put("first_name", c.contact_name?.trim() ? firstName(c.contact_name) : null);
+  put("business", c.name);
+  put("my_name", me.name ? firstName(me.name) : null);
+  put("lead_name", first(s.lead_id));
+  put("videographer", first(s.videographer_id));
+  put("referrer", s.referred_by);
+  put("referrer_first", s.referred_by?.trim().split(/\s+/)[0]);
+
+  const rows = (events.data ?? []) as { starts_at: string; all_day: boolean; location: string | null; notes: string | null; event_categories: { name: string } | null }[];
+  const kinds: [string, RegExp][] = [["call", /^call/i], ["meeting", /^meeting/i], ["shoot", /shoot/i]];
+  for (const [kind, is] of kinds) {
+    const mine = rows.filter((e) => is.test(e.event_categories?.name ?? ""));
+    const next = mine.find((e) => Date.parse(e.starts_at) > now - 2 * 3600000);
+    if (next) {
+      const at = new Date(next.starts_at);
+      put(`${kind}_day`, dayOf(at));
+      if (!next.all_day) put(`${kind}_time`, timeOf(at));
+      put(`${kind}_link`, urlIn(next.location, next.notes));
+      if (kind === "shoot") {
+        if (!/https?:\/\//i.test(next.location ?? "")) put("shoot_place", next.location);
+        const by = new Date(at.getTime() - 48 * 3600000);
+        if (!next.all_day && by.getTime() > now) put("shoot_change_by", `${dayOf(by)} at ${timeOf(by)}`);
+      }
+    }
+    const last = kind === "shoot" ? [...mine].reverse().find((e) => Date.parse(e.starts_at) <= now) : null;
+    if (last) put("first_video_by", dayOf(new Date(Date.parse(last.starts_at) + 3 * 86400000)));
+  }
+  if (s.signed_on) for (const n of [3, 7, 14]) put(`day_${n}`, keyDay(addDays(s.signed_on, n)));
+
+  let proposal = ((props.data ?? []) as { code: string }[])[0];
+  if (!proposal && wants("proposal_link")) {
+    // Before they accept, the proposal is only tied to them through the deal.
+    const { data } = await supabase.from("proposals").select("code, proposal_deals!inner(client_id)").eq("proposal_deals.client_id", clientId).not("sent_at", "is", null).is("superseded_by", null).order("sent_at", { ascending: false }).limit(1);
+    proposal = ((data ?? []) as { code: string }[])[0];
+  }
+  if (proposal) put("proposal_link", `${origin}/proposal/${proposal.code}`);
+  put("app_link", `${origin}/login`);
+  put("booking_link", `${origin}/form`);
+  put("review_link", settings.data?.review_link);
+
+  const rep = ((report.data ?? []) as { id: string; range_from: string | null; range_to: string | null; sent_at: string | null }[])[0];
+  if (rep?.range_from && rep.range_to) {
+    // The middle of the period, so 28 Nov to 27 Dec reads as December.
+    const mid = new Date((Date.parse(rep.range_from) + Date.parse(rep.range_to)) / 2);
+    put("report_month", mid.toLocaleDateString("en-GB", { timeZone: "UTC", month: "long" }));
+  }
+  // The client can only open a report that has been sent to them.
+  if (rep?.sent_at) put("report_link", `${origin}/app/portal/reports/${rep.id}`);
+
+  const inv = ((invoice.data ?? []) as { number: string | null; amount: number | null; due_date: string }[])[0];
+  if (inv) {
+    put("invoice_number", inv.number);
+    if (inv.amount != null) put("invoice_amount", formatMoney(inv.amount));
+    put("invoice_date", keyDay(inv.due_date));
+  }
+
+  const vids = (videos.data ?? []) as { id: string; title: string | null; pillar: string | null; publish_on: string | null; posted_at: string | null; submission_id: string | null }[];
+  if (wants("posted")) {
+    const weekday = (new Date(`${londonDay(now)}T12:00:00Z`).getUTCDay() + 6) % 7;
+    const monday = addDays(londonDay(now), -weekday);
+    const n = vids.filter((v) => v.posted_at && londonDay(Date.parse(v.posted_at)) >= monday).length;
+    if (n) put("posted", `${n} video${n === 1 ? "" : "s"}`);
+  }
+  if (work) {
+    const n = work.videos.filter((v) => v.finished && !v.steps.post.done).length;
+    if (n) put("ready", `${n} video${n === 1 ? "" : "s"}`);
+    if (n && work.meter.finishedUntil) put("covered_until", keyDay(work.meter.finishedUntil));
+  }
+
+  return {
+    message: { id: m.id, title: m.title, when_to_use: m.when_to_use, channel: m.channel, subject: m.subject, body: m.body, many: m.many, other_person: m.other_person },
+    clientName: c.name?.trim() || "this client",
+    phone: m.other_person ? null : c.contact_phone,
+    instagram: !m.other_person && /^https:\/\/(www\.)?instagram\.com\//i.test(c.social_urls?.instagram ?? "") ? c.social_urls.instagram : null,
+    emails: mail.to,
+    canEmail: emailIsConfigured() && me.role !== "videographer",
+    canPersonalise: Boolean(replier.data),
+    values,
+    videos: wants("video_title", "video_link", "video_date", "post_link") ? await videoChoices(supabase, vids, wanted, mail.hasLogin ? `${origin}/app/portal/videos` : null) : [],
+    history: pastRows.map((r) => ({ at: r.sent_at, by: r.sent_by ? nameOf.get(r.sent_by) ?? null : null, channel: r.channel, body: r.body })),
+    already: !m.many && pastRows.some((r) => (stepId ? r.step_id === stepId : now - Date.parse(r.sent_at) < 5 * 86400000)),
+    outOfHours: outOfHours(settings.data, now),
+  };
+}
+
+/** The videos this message could be about: live ones for "it's live", otherwise ones the client can watch and hasn't had posted. */
+async function videoChoices(
+  supabase: Db,
+  vids: { id: string; title: string | null; pillar: string | null; publish_on: string | null; posted_at: string | null; submission_id: string | null }[],
+  wanted: Set<string>,
+  portal: string | null
+): Promise<MessageDraft["videos"]> {
+  const live = wanted.has("post_link");
+  const ids = vids.map((v) => v.id);
+  const subs = vids.map((v) => v.submission_id).filter((x): x is string => Boolean(x));
+  const [posts, uploads, versions] = await Promise.all([
+    live && ids.length ? supabase.from("video_posts").select("video_id, url").in("video_id", ids).order("created_at") : { data: [] },
+    !live && subs.length ? supabase.from("submissions").select("id, title, visibility, status, client_decision, current_version").in("id", subs) : { data: [] },
+    !live && !portal && subs.length ? supabase.from("submission_versions").select("submission_id, version, url").in("submission_id", subs) : { data: [] },
+  ]);
+  const post = new Map<string, string>();
+  for (const p of (posts.data ?? []) as { video_id: string; url: string }[]) if (/^https?:\/\//i.test(p.url) && !post.has(p.video_id)) post.set(p.video_id, p.url);
+  const upload = new Map(((uploads.data ?? []) as Db[]).map((u) => [u.id, u]));
+  const chosen = live
+    ? vids.filter((v) => v.posted_at && post.has(v.id)).sort((a, b) => b.posted_at!.localeCompare(a.posted_at!))
+    : vids
+        .filter((v) => !v.posted_at && v.submission_id && upload.get(v.submission_id)?.visibility === "team_and_client")
+        .sort((a, b) => Number(Boolean(upload.get(a.submission_id!)?.client_decision)) - Number(Boolean(upload.get(b.submission_id!)?.client_decision)));
+  return chosen.slice(0, 12).map((v) => {
+    const u = v.submission_id ? upload.get(v.submission_id) : null;
+    const link = portal ?? ((versions.data ?? []) as Db[]).find((x) => x.submission_id === v.submission_id && x.version === u?.current_version)?.url;
+    const values: Record<string, string> = {};
+    const title = v.title?.trim() || u?.title?.trim();
+    if (title) values.video_title = title;
+    if (!live && link) values.video_link = link;
+    if (v.publish_on) values.video_date = keyDay(v.publish_on);
+    if (post.has(v.id)) values.post_link = post.get(v.id)!;
+    return { id: v.id, label: `${videoLabel(v)}${v.publish_on ? `, ${keyDay(v.publish_on)}` : ""}`, values };
+  });
+}
+
+function outOfHours(h: { day_start: string; day_end: string; days: number[] } | null, now: number): boolean {
+  if (!h) return false;
+  const d = new Date(now);
+  const time = d.toLocaleTimeString("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+  const day = new Date(`${londonDay(now)}T12:00:00Z`).getUTCDay() || 7;
+  return !h.days.includes(day) || time < h.day_start.slice(0, 5) || time >= h.day_end.slice(0, 5);
+}

@@ -1,5 +1,7 @@
 /** The System's words and small sums, safe to use in the browser (0088). */
 
+import type { StepMessage } from "./message-format";
+
 export type Owner = "lead" | "videographer" | "ceo";
 export type RunState = "open" | "done" | "closed" | "before";
 
@@ -67,6 +69,8 @@ export interface StepRow {
   doneBy: string | null;
   why: string | null;
   skipReason: string | null;
+  /** 0089: the messages this step needs, that this person may send. */
+  messages?: StepMessage[];
 }
 
 export interface RunRow {

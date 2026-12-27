@@ -7105,6 +7105,50 @@ textarea.vsl-input {
 .sy-check { display: flex; align-items: center; gap: 9px; font-family: var(--font-body); font-size: 13.5px; color: var(--text-1); }
 .sy-check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .sy-formbtns { display: flex; gap: 8px; }
+/* 0089: the message library */
+.sy-msgs { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0 0 31px; }
+.sy-msgbtn { font-family: var(--font-body); font-size: 12.5px; font-weight: 600; min-height: 32px; padding: 5px 12px; border-radius: var(--radius-pill); border: 1px solid var(--accent-ring); background: var(--accent-soft); color: var(--text-1); cursor: pointer; text-align: left; }
+.sy-msgbtn:hover { border-color: var(--accent); }
+.sy-msgbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sy-msgbtn[data-sent] { background: none; border-color: var(--border-2); color: var(--text-3); font-weight: 400; }
+.msg { display: flex; flex-direction: column; gap: 12px; margin: 10px 0 4px; padding: 14px; border: 1px solid var(--border-2); border-radius: var(--radius-sm); background: var(--surface); font-family: var(--font-body); min-width: 0; }
+.msg-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14.5px; color: var(--text-1); }
+.msg-head span { margin-left: 9px; font-size: 12.5px; color: var(--text-3); }
+.msg-when { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.msg-warn { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--warn-bg); color: var(--text-1); font-size: 13.5px; line-height: 1.5; display: flex; flex-direction: column; gap: 6px; }
+p.msg-warn { display: block; }
+.msg-warn p { margin: 0; }
+.msg-gaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.msg-field { display: flex; flex-direction: column; gap: 5px; font-family: var(--font-body); font-size: 12.5px; color: var(--text-2); min-width: 0; }
+.msg-field .sy-linkbtn { align-self: flex-start; padding: 2px 0; }
+.msg-field input, .msg-field select, .msg-edit input, .msg-edit textarea, .msg-search { font-family: var(--font-body); font-size: 14px; padding: 9px 11px; border: 1px solid var(--border-2); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-1); width: 100%; min-width: 0; }
+.msg-field[data-missing] input { border-color: var(--warn-fg); }
+.msg-edit { display: flex; flex-direction: column; gap: 8px; }
+.msg-edit textarea { resize: vertical; line-height: 1.55; }
+.msg-text { display: block; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-1); font-family: var(--font-body); font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-subject { margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-weight: 600; }
+.msg-gap { background: var(--warn-bg); color: var(--warn-fg); font-weight: 600; border-radius: 4px; padding: 1px 5px; }
+.msg-detail { color: var(--accent); font-weight: 600; }
+.msg-detail::before { content: "["; }
+.msg-detail::after { content: "]"; }
+.msg-btns, .msg-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.msg-btns .sy-linkbtn { margin-left: 4px; }
+.msg-ask { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); font-size: 14px; color: var(--text-1); }
+.msg-email, .msg-personal { display: flex; flex-direction: column; gap: 12px; }
+.msg-version { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; color: var(--text-1); }
+.msg-version .msg-text { width: 100%; }
+.msg-versions { flex: 1 1 100%; order: 9; display: flex; flex-direction: column; gap: 14px; font-family: var(--font-body); font-size: 13px; color: var(--text-3); }
+.msg-search { max-width: 420px; margin-bottom: 14px; }
+.msg-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: var(--font-body); font-size: 12.5px; color: var(--text-2); }
+.msg-steps > span:first-child { flex: 1 1 100%; }
+.msg-steps button { background: none; border: 0; padding: 0 4px; font-size: 16px; line-height: 1; color: var(--text-2); cursor: pointer; }
+.sy-booksteps .msg-text { margin-top: 8px; }
+@media (max-width: 640px) {
+  .sy-msgs { margin-left: 0; }
+  .sy-msgbtn { min-height: 40px; }
+  .msg { padding: 12px; }
+  .msg-field input, .msg-field select, .msg-edit input, .msg-edit textarea, .msg-search { font-size: 16px; }
+}
 @media (max-width: 640px) {
   .sy-line li { flex-basis: 76px; }
   .sy-name { font-size: 11px; }

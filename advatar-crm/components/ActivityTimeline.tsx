@@ -24,6 +24,8 @@ const KIND_COLOR: Record<string, string> = {
   document_deleted: "var(--text-3)",
   meeting_linked: "var(--status-active)",
   contact_logged: "var(--status-active)",
+  message_sent: "var(--status-active)",
+  payment_message: "var(--status-warm)",
   note: "var(--text-2)",
 };
 

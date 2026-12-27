@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { RichBlocks } from "@/lib/rich-text";
+import { whatsappNumber } from "@/lib/message-format";
 import { markEnquiryContactedAction } from "@/app/app/prospects/actions";
 import { NewProposalForm } from "@/components/proposals/NewProposalForm";
 
@@ -37,13 +38,9 @@ function ago(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** A UK number for WhatsApp: digits only, 07… becomes 447… */
 function whatsapp(phone: string): string | null {
-  let d = phone.replace(/[^\d+]/g, "");
-  if (d.startsWith("+")) d = d.slice(1);
-  else if (d.startsWith("00")) d = d.slice(2);
-  else if (d.startsWith("0")) d = `44${d.slice(1)}`;
-  return d.length >= 10 ? `https://wa.me/${d}` : null;
+  const n = whatsappNumber(phone);
+  return n ? `https://wa.me/${n}` : null;
 }
 
 /** The answers as saved on the lead, without the heading and the "Sent …" line. */

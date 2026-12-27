@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { dueNow, dueWords, isOpenStep, OWNERS, shortDate, stepLink, type StepRow } from "@/lib/system-format";
+import { MessageBox } from "./MessageBox";
 import { useSystem } from "./useSystem";
 
 /** One step: tick it, see who and when, how to do it, and go to where it's done. */
@@ -32,10 +33,13 @@ export function StepItem({
   const [done, setDone] = useState<boolean | null>(null);
   const [skipping, setSkipping] = useState(false);
   const [reason, setReason] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
   const ticked = done ?? Boolean(step.doneAt);
   const skipped = Boolean(step.skipReason) && !ticked;
   const mayTick = open && !(step.owner === "ceo" && role !== "ceo") && !(role === "videographer" && step.owner !== "videographer") && !(step.why && step.doneAt);
   const due = isOpenStep(step) && !ticked ? dueNow(step.dueAt, now) : null;
+  // A step that ticked itself (e.g. the call was booked) can still have its message to send.
+  const messages = open && !skipped ? (step.messages ?? []).filter((m) => !ticked || !m.sent) : [];
   const href = stepLink(step.link, step.clientId, role);
 
   async function tick(next: boolean) {
@@ -96,6 +100,17 @@ export function StepItem({
           </button>
         )}
       </div>
+      {messages.length > 0 && (
+        <div className="sy-msgs">
+          {messages.map((m) => (
+            <button key={m.id} type="button" className="sy-msgbtn" data-sent={m.sent || undefined} aria-expanded={message === m.id} onClick={() => setMessage(message === m.id ? null : m.id)}>
+              {m.sent ? "✓ " : ""}
+              {m.title}
+            </button>
+          ))}
+        </div>
+      )}
+      {message && <MessageBox key={message} clientId={step.clientId} messageId={message} stepId={step.id} onClose={() => setMessage(null)} />}
       {step.how && !ticked && !skipped && (
         <details className="sy-how">
           <summary>How</summary>

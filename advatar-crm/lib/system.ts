@@ -1,4 +1,6 @@
 import { loadTeamDirectory, type TeamMember } from "@/lib/people";
+import { maySend, MESSAGE_COLUMNS } from "@/lib/system-messages";
+import type { MessageGroup, StepMessage, SystemMessage } from "@/lib/message-format";
 import { isOpenStep, type Owner, type RunRow, type RunState, type StepRow, type SystemStage, type SystemStep } from "@/lib/system-format";
 
 /**
@@ -55,10 +57,41 @@ export interface ClientSystem {
   /** Who can be named as client lead or videographer: the client's team, plus the CEO. */
   people: { id: string; name: string; role: string }[];
   names: Record<string, string>;
+  /** 0089: every message this person may send them. */
+  messages: MessageGroup[];
 }
 
 const STEP_COLUMNS =
-  "id, run_id, client_id, stage_id, due_at, done_at, done_by, auto_why, skip_reason, system_steps!inner(position, text, how, owner, must, due, link)";
+  "id, run_id, client_id, stage_id, step_id, due_at, done_at, done_by, auto_why, skip_reason, system_steps!inner(position, text, how, owner, must, due, link)";
+
+/** The messages this person may send, and which step each one shows on (0089). Empty before 0089 is run. */
+async function loadMessages(supabase: Db, role: string): Promise<SystemMessage[]> {
+  const { data } = await supabase.from("system_messages").select("id, title, steps, stage_id, position, who").eq("active", true).order("stage_id").order("position");
+  return ((data ?? []) as SystemMessage[]).filter((m) => maySend(m.who, role));
+}
+
+/** Puts each step's messages on it, marking the ones that already went out for that step. */
+function withMessages<T extends StepRow>(steps: T[], stepIds: Map<string, string>, messages: SystemMessage[], sent: Set<string>): T[] {
+  const by = new Map<string, SystemMessage[]>();
+  for (const m of messages) for (const s of m.steps) by.set(s, [...(by.get(s) ?? []), m]);
+  return steps.map((s) => {
+    const list = by.get(stepIds.get(s.id) ?? "");
+    return list ? { ...s, messages: list.map((m): StepMessage => ({ id: m.id, title: m.title, sent: sent.has(`${s.id}:${m.id}`) })) } : s;
+  });
+}
+
+const sentKeys = (rows: Db[] | null | undefined) => new Set((rows ?? []).filter((r) => r.step_id).map((r) => `${r.step_id}:${r.message_id}`));
+
+/** The whole library, for the Messages tab. The CEO also gets the ones taken out. */
+export async function loadMessageLibrary(supabase: Db, role: string): Promise<{ available: boolean; messages: SystemMessage[]; rules: string | null; reviewLink: string | null }> {
+  const [m, s] = await Promise.all([
+    supabase.from("system_messages").select(MESSAGE_COLUMNS).order("stage_id").order("position"),
+    supabase.from("system_settings").select("message_rules, review_link").maybeSingle(),
+  ]);
+  if (m.error) return { available: false, messages: [], rules: null, reviewLink: null };
+  const messages = ((m.data ?? []) as SystemMessage[]).filter((x) => role === "ceo" || (x.active && maySend(x.who, role)));
+  return { available: true, messages, rules: s.data?.message_rules ?? null, reviewLink: s.data?.review_link ?? null };
+}
 
 function toStep(r: Db): StepRow {
   const s = r.system_steps ?? {};
@@ -96,22 +129,25 @@ async function allRows(query: (from: number, to: number) => PromiseLike<{ data: 
 
 const nameOf = (p: TeamMember) => p.full_name?.trim() || "Someone";
 
-export async function loadClientSystem(supabase: Db, clientId: string): Promise<ClientSystem> {
-  const none: ClientSystem = { available: false, loaded: false, stages: [], state: null, runs: [], people: [], names: {} };
+export async function loadClientSystem(supabase: Db, clientId: string, role: string): Promise<ClientSystem> {
+  const none: ClientSystem = { available: false, loaded: false, stages: [], state: null, runs: [], people: [], names: {}, messages: [] };
   try {
     // Brings the steps up to date first. A read-only preview can't, and shows what's there.
     await supabase.rpc("system_refresh", { p_client: clientId });
-    const [words, state, runs, steps, team, staff] = await Promise.all([
+    const [words, state, runs, steps, team, staff, messages, sent] = await Promise.all([
       supabase.from("system_stages").select("id, name, goal, done_when, always, repeats").order("id"),
       supabase.from("client_systems").select("*").eq("client_id", clientId).maybeSingle(),
       supabase.from("client_stage_runs").select("*").eq("client_id", clientId).order("stage_id").order("starts_at"),
       allRows((a, b) => supabase.from("client_steps").select(STEP_COLUMNS).eq("client_id", clientId).order("id").range(a, b)),
       loadTeamDirectory(supabase).catch(() => [] as TeamMember[]),
       supabase.from("client_staff").select("staff_id").eq("client_id", clientId),
+      loadMessages(supabase, role),
+      supabase.from("client_messages").select("step_id, message_id").eq("client_id", clientId).order("sent_at", { ascending: false }).limit(1000),
     ]);
     if (words.error) return none;
     const byRun = new Map<string, StepRow[]>();
-    for (const s of steps.map(toStep)) byRun.set(s.runId, [...(byRun.get(s.runId) ?? []), s]);
+    const stepIds = new Map(steps.map((r) => [r.id as string, r.step_id as string]));
+    for (const s of withMessages(steps.map(toStep), stepIds, messages, sentKeys(sent.data))) byRun.set(s.runId, [...(byRun.get(s.runId) ?? []), s]);
     const onClient = new Set(((staff.data ?? []) as { staff_id: string }[]).map((s) => s.staff_id));
     return {
       available: true,
@@ -131,6 +167,9 @@ export async function loadClientSystem(supabase: Db, clientId: string): Promise<
       })),
       people: team.filter((p) => p.role === "ceo" || onClient.has(p.id)).map((p) => ({ id: p.id, name: nameOf(p), role: p.role })),
       names: Object.fromEntries(team.map((p) => [p.id, nameOf(p)])),
+      messages: [...((words.data ?? []) as SystemStage[]).map((s) => ({ id: s.id as number | null, label: `${s.id}. ${s.name}` })), { id: null, label: "Any time" }]
+        .map((g) => ({ label: g.label, items: messages.filter((m) => m.stage_id === g.id).map((m) => ({ id: m.id, title: m.title })) }))
+        .filter((g) => g.items.length),
     };
   } catch {
     return none;
@@ -223,7 +262,18 @@ export async function loadMySteps(supabase: Db, me: { id: string; role: string }
         new Date(s.dueAt).getTime() <= until &&
         (s.owner === "ceo" ? me.role === "ceo" : s.person === me.id || (me.role === "ceo" && !s.person && s.stageId <= 4))
     );
-    return { available: work.available, steps: mine.sort(byDue) };
+    if (!mine.length) return { available: work.available, steps: [] };
+    // The message each step needs is ready on it. Asked for in small groups, so the address never gets too long.
+    const ids = mine.map((s) => s.id);
+    const groups = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
+    const [messages, ...found] = await Promise.all([
+      loadMessages(supabase, me.role),
+      ...groups.map((g) => supabase.from("client_messages").select("step_id, message_id").in("step_id", g)),
+      ...groups.map((g) => supabase.from("client_steps").select("id, step_id").in("id", g)),
+    ]);
+    const rows = (found as Db[]).flatMap((r) => r.data ?? []);
+    const stepIds = new Map(rows.filter((r) => r.id).map((r) => [r.id as string, r.step_id as string]));
+    return { available: work.available, steps: withMessages(mine.sort(byDue), stepIds, messages as SystemMessage[], sentKeys(rows.filter((r) => r.message_id))) };
   } catch {
     return { available: false, steps: [] };
   }
