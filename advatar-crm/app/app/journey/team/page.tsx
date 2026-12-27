@@ -21,11 +21,16 @@ export default async function TeamJourneysPage() {
     <main className="page">
       <div className="page-head">
         <h1 className="page-title page-title-accent">Team journeys</h1>
-        {role === "ceo" && available && (
-          <Link href="/app/journey/edit" className="btn">
-            Edit the paths
+        <span className="sl-row">
+          <Link href="/app/journey/sales" className="btn">
+            Sales training
           </Link>
-        )}
+          {role === "ceo" && available && (
+            <Link href="/app/journey/edit" className="btn">
+              Edit the paths
+            </Link>
+          )}
+        </span>
       </div>
       <p className="you-intro">
         Where everyone is on their path and what&rsquo;s next. Put each person on a path, then open them to sign off steps and move them up.

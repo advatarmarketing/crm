@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { JourneyView } from "@/components/journey/JourneyView";
 import { loadJourney } from "@/lib/journey";
+import { hasTraining } from "@/lib/training/load";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,10 @@ export default async function JourneyPage() {
   if (!profile?.role || profile.role === "client") redirect("/login");
   if (profile.role === "ceo") redirect("/app/journey/team");
   const data = await loadJourney(supabase, user.id, profile.full_name?.trim() || "You");
+  const training = await hasTraining(supabase, user.id, profile.role);
   return (
     <main className="page">
-      <JourneyView data={data} mode="self" />
+      <JourneyView data={data} mode="self" training={training && data.path?.key === "sales"} />
     </main>
   );
 }

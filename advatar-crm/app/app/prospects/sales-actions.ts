@@ -123,10 +123,10 @@ async function approvalsFor(c: ProposalContent): Promise<Partial<Record<PackageI
 export async function reviewCallAction(callId: string): Promise<{ error: string | null; review?: Review }> {
   const me = await whoAmI();
   if (!me) return { error: NO };
-  const { data: c } = await me.supabase.from("fathom_calls").select("id, client_id, title, summary, transcript, person_id, created_by, sales_call_id, received_at, sales_calls(call)").eq("id", callId).maybeSingle();
+  const { data: c } = await me.supabase.from("fathom_calls").select("id, client_id, title, summary, transcript, person_id, created_by, sales_call_id, received_at, started_at, sales_calls(call)").eq("id", callId).maybeSingle();
   const person = c?.person_id ?? c?.created_by ?? null;
   if (!c || (me.role !== "ceo" && person !== me.id)) return { error: "Only the person on the call and the CEO can see this." };
-  const { data: had } = await me.supabase.from("call_reviews").select("call_id, missed, ours_pct, good, good_quote, improve, improve_quote").eq("call_id", callId).maybeSingle();
+  const { data: had } = await me.supabase.from("call_reviews").select("*").eq("call_id", callId).maybeSingle();
   if (had) return { error: null, review: had };
 
   let call = c.sales_calls?.call as string | undefined;
@@ -138,8 +138,24 @@ export async function reviewCallAction(callId: string): Promise<{ error: string 
   const lines = (c.transcript ?? []) as Line[];
   const said = saidIn({ summary: lines.length ? null : c.summary, transcript: lines });
   if (!said.length) return { error: "There are no words from this call yet. Paste its summary first." };
-  const { rows } = await loadScript(me.supabase);
-  const r = await reviewCall({ said, lines, script: rows, call, clientId: c.client_id });
+  const [{ rows }, points, booked] = await Promise.all([
+    loadScript(me.supabase),
+    // Empty until 0091 is run: the review works without a score.
+    me.supabase.from("training_items").select("key, title, learn").eq("kind", "point").eq("active", true).order("position").limit(10),
+    c.started_at
+      ? me.supabase.from("schedule_events").select("starts_at").eq("client_id", c.client_id).gte("starts_at", new Date(Date.parse(c.started_at) - 3600000).toISOString()).lte("starts_at", new Date(Date.parse(c.started_at) + 3600000).toISOString()).limit(1)
+      : { data: null },
+  ]);
+  const late = booked.data?.[0] ? Math.round((Date.parse(c.started_at) - Date.parse(booked.data[0].starts_at)) / 60000) : null;
+  const r = await reviewCall({
+    said,
+    lines,
+    script: rows,
+    call,
+    clientId: c.client_id,
+    points: points.data?.length === 10 ? points.data : undefined,
+    timing: late === null ? null : late > 2 ? `The call started ${late} minutes after its booked time.` : "The call started on time.",
+  });
   if (!r.ok) return { error: r.error };
   // Written by the server: nobody can write their own review.
   const { error } = await (createAdminClient() as Db).from("call_reviews").upsert({ call_id: callId, client_id: c.client_id, person_id: person, ...r.review }, { onConflict: "call_id", ignoreDuplicates: true });

@@ -7,7 +7,7 @@ import type { SaidLine } from "./ground";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
 
-export const SCRIPT_COLUMNS = "id, call, part_id, position, title, say, tip, minutes, field, active";
+export const SCRIPT_COLUMNS = "id, key, call, part_id, position, title, say, tip, minutes, field, active";
 export const CALL_COLUMNS = "id, client_id, call, started_by, started_at, finished_at, answers, notes, fit, outcome, decided_by";
 
 export async function loadScript(supabase: Db, all = false): Promise<{ available: boolean; rows: ScriptRow[] }> {
@@ -46,7 +46,7 @@ export async function loadSales(supabase: Db, clientId: string, me: { id: string
       supabase.from("sales_script").select("id").eq("call", "discovery").eq("active", true).limit(1),
       supabase.from("sales_calls").select(CALL_COLUMNS).eq("client_id", clientId).order("started_at", { ascending: false }).limit(20),
       supabase.from("fathom_calls").select("id, title, meeting_url, summary, received_at, started_at, person_id, created_by, matched_by, words:transcript->0").eq("client_id", clientId).order("received_at", { ascending: false }).limit(20),
-      supabase.from("call_reviews").select("call_id, missed, ours_pct, good, good_quote, improve, improve_quote").eq("client_id", clientId),
+      supabase.from("call_reviews").select("*").eq("client_id", clientId),
       supabase.from("proposal_templates").select("id, name").order("name"),
       supabase.from("system_settings").select("sales_template_id").maybeSingle(),
       supabase.from("proposals").select("id, deal_id, version, status, proposal_deals!inner(client_id)").eq("proposal_deals.client_id", clientId).order("created_at", { ascending: false }).limit(1),

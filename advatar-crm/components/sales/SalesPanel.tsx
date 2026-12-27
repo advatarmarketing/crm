@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { linkFathomMeeting } from "@/app/app/clients/[id]/actions";
+import { PointList } from "@/components/training/ScoreCard";
 import { draftProposalAction, reviewCallAction } from "@/app/app/prospects/sales-actions";
 import { useSystem } from "@/components/system/useSystem";
 import { shortDate } from "@/lib/system-format";
@@ -17,6 +18,12 @@ import { CALL_NAME, OUTCOME, type Review, type SalesCall } from "@/lib/sales/typ
 export function SalesPanel({ clientId, sales, stage, isCeo, names }: { clientId: string; sales: SalesView; stage: number; isCeo: boolean; names: Record<string, string> }) {
   const router = useRouter();
   const { call, busy, error, setError } = useSystem();
+  // Opens by itself whenever there's a new call to look back on, and never shuts by itself once it's been reviewed.
+  const toReview = sales.recordings.filter((r) => r.mine && r.readable && !sales.reviews[r.id]).length;
+  const [callsOpen, setCallsOpen] = useState(toReview > 0);
+  useEffect(() => {
+    if (toReview > 0) setCallsOpen(true);
+  }, [toReview]);
   const [working, setWorking] = useState<"draft" | "paste" | null>(null);
   const [template, setTemplate] = useState(sales.templateId ?? "");
   const [pasting, setPasting] = useState(false);
@@ -84,7 +91,7 @@ export function SalesPanel({ clientId, sales, stage, isCeo, names }: { clientId:
       )}
 
       {(sales.calls.length > 0 || sales.recordings.length > 0) && (
-        <details className="sl-calls" open={sales.recordings.some((r) => r.mine && r.readable && !sales.reviews[r.id]) || undefined}>
+        <details className="sl-calls" open={callsOpen} onToggle={(e) => setCallsOpen(e.currentTarget.open)}>
           <summary>
             Calls so far ({sales.calls.length + sales.recordings.length})
           </summary>
@@ -223,6 +230,17 @@ function CallReview({ id, first }: { id: string; first: Review | null }) {
     );
   return (
     <div className="sl-review">
+      {review.points && typeof review.score === "number" && (
+        <details>
+          <summary>
+            <b>
+              {review.score} out of {review.points.length}
+            </b>
+            {review.checked_at ? "" : ". Waiting for the CEO to check it."}
+          </summary>
+          <PointList points={review.points} />
+        </details>
+      )}
       {review.good && (
         <p>
           <b>Went well:</b> {review.good}

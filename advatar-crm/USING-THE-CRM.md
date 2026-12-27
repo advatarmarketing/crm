@@ -884,6 +884,59 @@ in Vercel as `FATHOM_WEBHOOK_SECRET`, never in a chat.
 
 ---
 
+## Sales training (Your Journey → Sales training)
+
+For anyone on the **Sales** path, and the CEO.
+
+### For the CEO
+1. **Your Journey → Team journeys**: put them on the Sales path.
+2. **Sales training → Scoreboard**: pick them under **Start someone's 14
+   days** and press **Start**.
+3. Day 6 needs three real calls to listen to. Open day 6, press **Edit
+   this day** and add their links as buttons.
+4. Each day can open the training video at the right moment. Press **Edit
+   this day** and type the moment, like 12:30.
+
+Already good at sales? Skip the days: set **Leads they can have** to the
+step they're at.
+
+### For the person training
+It opens at **Your next lesson**. Each day says what to watch, learn and
+practise, and when it's done. Days go in order.
+- **Learn the script**: more words disappear each time. Say it 5 times in
+  a row from memory. One mistake starts the count again.
+- **Worries**: it deals one, you answer, then you see ours next to yours.
+- **Practice**: call a client played by a computer, typing or talking
+  (Talk works in Chrome, Edge and Safari). It never knows our prices.
+- **Tests** are day 7 and day 14. A pass is 8 out of 10, and day 14 needs
+  two. Leaving a test half way doesn't restart it. After three tries the
+  CEO decides.
+
+### Real leads
+- Nobody in training can be put on a real lead. The CRM says why if you
+  try. For day 12, add a made-up lead with a name starting "Practice":
+  those are allowed and never counted.
+- After passing, older and "not yet" leads come first (at least 14 days
+  old). From step 2 they can have new ones. The CEO moves people up.
+- People who aren't in the training aren't affected.
+
+### The score
+Practice and real calls use the same 10 points. A point only counts if
+there's a line in the call that shows it. For a real call, press **See how
+it went** on the lead, then the CEO checks it on the **Scoreboard**.
+Only checked scores count. People see their own; the CEO sees everyone's.
+
+### The scoreboard
+Counted from what's in the CRM: leads given, reached, booked, turned up,
+good fit, proposals, closed, still here after 90 days, and how fast the
+first reply goes. If someone averages under 7 for two weeks it says so.
+
+### The huddle
+**Huddle** is the page for the 15 minutes each morning: today's part of
+the script, who practises, yesterday's numbers and today's calls.
+
+---
+
 ## Proposals and payment (Prospects)
 
 A proposal is a link you send a prospect. It opens as an animated slideshow in the CRM's own style.

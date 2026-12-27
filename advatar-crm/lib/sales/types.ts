@@ -47,6 +47,7 @@ export const CALL_NAME: Record<CallKind, string> = { discovery: "Discovery call"
 
 export interface ScriptRow {
   id: string;
+  key: string | null;
   call: CallKind | "worry" | "fit";
   part_id: string | null;
   position: number;
@@ -92,4 +93,8 @@ export interface Review {
   good_quote: string | null;
   improve: string | null;
   improve_quote: string | null;
+  /** The 10-point score (0091). Counts once the CEO has checked it. */
+  points?: { t: string; got: boolean; why: string; quote: string | null }[] | null;
+  score?: number | null;
+  checked_at?: string | null;
 }
