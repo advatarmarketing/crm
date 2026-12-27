@@ -39,6 +39,8 @@ const TABS = [
   // client later sees — review buttons, extras, the video schedule —
   // is decided from here.
   { id: "package", label: "Package" },
+  // 0088: their stage in The System and its checklist. Team only.
+  { id: "steps", label: "Steps" },
   // 0042: the video schedule — every video going out, by date.
   { id: "videos", label: "Videos" },
   // 0046: how the posted videos did, and the reports made from that.
@@ -74,6 +76,7 @@ export function ClientDetailTabs({
   socialPanel,
   servicePanel = null,
   dashboardPanel,
+  stepsPanel = null,
   filesPanel,
   websitePanel = null,
   webPerfOn = false,
@@ -180,6 +183,8 @@ export function ClientDetailTabs({
   servicePanel?: ReactNode;
   /** 0053: the client's work dashboard, server-rendered. */
   dashboardPanel?: ReactNode;
+  /** 0088: The System's steps for this client. Null until it is switched on. */
+  stepsPanel?: ReactNode;
   /** 0053: the script library. */
   scriptsPanel?: ReactNode;
   /** The client's Files sections, for the CEO and operations. */
@@ -214,6 +219,7 @@ export function ClientDetailTabs({
       (t.id !== "passwords" || canSeeCredentials) &&
       (t.id !== "performance" || canEditVideos) &&
       (t.id !== "dashboard" || Boolean(dashboardPanel)) &&
+      (t.id !== "steps" || Boolean(stepsPanel)) &&
       (t.id !== "scripts" || Boolean(scriptsPanel)) &&
       (t.id !== "files" || Boolean(filesPanel)) &&
       (t.id !== "website" || Boolean(websitePanel))
@@ -277,6 +283,7 @@ export function ClientDetailTabs({
       {/* Keyed by tab, so each one eases in as it is opened. */}
       <div key={tab} className="fade-in">
       {tab === "dashboard" && dashboardPanel}
+      {tab === "steps" && stepsPanel}
       {tab === "scripts" && scriptsPanel}
       {tab === "files" && filesPanel}
       {tab === "info" && (
@@ -354,7 +361,7 @@ export function ClientDetailTabs({
 
           <section style={{ marginBottom: 36 }}>
             <h2 style={{ fontFamily: "var(--font-display)", fontSize: 20, margin: "0 0 14px" }}>Onboarding</h2>
-            <OnboardingChecklist clientId={client.id} items={checklist} templates={templates} />
+            <OnboardingChecklist clientId={client.id} items={checklist} templates={templates} replaced={Boolean(stepsPanel)} />
           </section>
 
           {invoices.length > 0 || monthlyValue !== undefined ? (

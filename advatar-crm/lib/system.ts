@@ -1,0 +1,300 @@
+import { loadTeamDirectory, type TeamMember } from "@/lib/people";
+import { isOpenStep, type Owner, type RunRow, type RunState, type StepRow, type SystemStage, type SystemStep } from "@/lib/system-format";
+
+/**
+ * The System (0088): the stages every client goes through and the steps
+ * in each. The database does the work (which steps apply, when they're
+ * due, what ticks itself, what stops a stage finishing); this only reads
+ * it. Never throws. Before 0088 is run, `available` is false and pages
+ * leave the System out; `loaded` is false until the starting words are in.
+ */
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = any;
+
+export interface SystemWords {
+  available: boolean;
+  loaded: boolean;
+  stages: SystemStage[];
+  steps: SystemStep[];
+  hours: { day_start: string; day_end: string; days: number[] } | null;
+}
+
+export async function loadSystemWords(supabase: Db): Promise<SystemWords> {
+  const [st, sp, se] = await Promise.all([
+    supabase.from("system_stages").select("id, name, goal, done_when, always, repeats").order("id"),
+    supabase.from("system_steps").select("*").eq("active", true).order("stage_id").order("position"),
+    supabase.from("system_settings").select("day_start, day_end, days").maybeSingle(),
+  ]);
+  if (st.error) return { available: false, loaded: false, stages: [], steps: [], hours: null };
+  const stages = (st.data ?? []) as SystemStage[];
+  return { available: true, loaded: stages.length > 0, stages, steps: (sp.data ?? []) as SystemStep[], hours: se.data ?? null };
+}
+
+export interface ClientSystemRow {
+  client_id: string;
+  stage_id: number;
+  signed_on: string | null;
+  joined_at: string;
+  how_came: string | null;
+  referred_by: string | null;
+  services: string[];
+  lead_id: string | null;
+  videographer_id: string | null;
+  ended: "lost" | "left" | null;
+  ended_reason: string | null;
+  ended_at: string | null;
+}
+
+export interface ClientSystem {
+  available: boolean;
+  loaded: boolean;
+  stages: SystemStage[];
+  state: ClientSystemRow | null;
+  runs: RunRow[];
+  /** Who can be named as client lead or videographer: the client's team, plus the CEO. */
+  people: { id: string; name: string; role: string }[];
+  names: Record<string, string>;
+}
+
+const STEP_COLUMNS =
+  "id, run_id, client_id, stage_id, due_at, done_at, done_by, auto_why, skip_reason, system_steps!inner(position, text, how, owner, must, due, link)";
+
+function toStep(r: Db): StepRow {
+  const s = r.system_steps ?? {};
+  return {
+    id: r.id,
+    runId: r.run_id,
+    stageId: r.stage_id,
+    clientId: r.client_id,
+    position: s.position ?? 0,
+    text: s.text ?? "",
+    how: s.how ?? null,
+    owner: (s.owner ?? "lead") as Owner,
+    must: Boolean(s.must),
+    due: s.due ?? null,
+    link: s.link ?? null,
+    dueAt: r.due_at,
+    doneAt: r.done_at,
+    doneBy: r.done_by,
+    why: r.auto_why,
+    skipReason: r.skip_reason,
+  };
+}
+
+/** PostgREST stops at 1,000 rows, so read in pages. */
+async function allRows(query: (from: number, to: number) => PromiseLike<{ data: Db[] | null; error: Db }>): Promise<Db[]> {
+  const out: Db[] = [];
+  for (let page = 0; page < 20; page++) {
+    const { data, error } = await query(page * 1000, page * 1000 + 999);
+    if (error) return out;
+    out.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  return out;
+}
+
+const nameOf = (p: TeamMember) => p.full_name?.trim() || "Someone";
+
+export async function loadClientSystem(supabase: Db, clientId: string): Promise<ClientSystem> {
+  const none: ClientSystem = { available: false, loaded: false, stages: [], state: null, runs: [], people: [], names: {} };
+  try {
+    // Brings the steps up to date first. A read-only preview can't, and shows what's there.
+    await supabase.rpc("system_refresh", { p_client: clientId });
+    const [words, state, runs, steps, team, staff] = await Promise.all([
+      supabase.from("system_stages").select("id, name, goal, done_when, always, repeats").order("id"),
+      supabase.from("client_systems").select("*").eq("client_id", clientId).maybeSingle(),
+      supabase.from("client_stage_runs").select("*").eq("client_id", clientId).order("stage_id").order("starts_at"),
+      allRows((a, b) => supabase.from("client_steps").select(STEP_COLUMNS).eq("client_id", clientId).order("id").range(a, b)),
+      loadTeamDirectory(supabase).catch(() => [] as TeamMember[]),
+      supabase.from("client_staff").select("staff_id").eq("client_id", clientId),
+    ]);
+    if (words.error) return none;
+    const byRun = new Map<string, StepRow[]>();
+    for (const s of steps.map(toStep)) byRun.set(s.runId, [...(byRun.get(s.runId) ?? []), s]);
+    const onClient = new Set(((staff.data ?? []) as { staff_id: string }[]).map((s) => s.staff_id));
+    return {
+      available: true,
+      loaded: (words.data ?? []).length > 0,
+      stages: words.data ?? [],
+      state: (state.data as ClientSystemRow | null) ?? null,
+      runs: ((runs.data ?? []) as Db[]).map((r) => ({
+        id: r.id,
+        stageId: r.stage_id,
+        label: r.label,
+        state: r.state as RunState,
+        note: r.note,
+        startsAt: r.starts_at,
+        finishedAt: r.finished_at,
+        periodStart: r.period_start,
+        steps: (byRun.get(r.id) ?? []).sort((a, b) => a.position - b.position),
+      })),
+      people: team.filter((p) => p.role === "ceo" || onClient.has(p.id)).map((p) => ({ id: p.id, name: nameOf(p), role: p.role })),
+      names: Object.fromEntries(team.map((p) => [p.id, nameOf(p)])),
+    };
+  } catch {
+    return none;
+  }
+}
+
+export interface OpenStep extends StepRow {
+  clientName: string;
+  runLabel: string | null;
+  stageName: string;
+  person: string | null;
+}
+
+interface OpenWork {
+  available: boolean;
+  steps: OpenStep[];
+  systems: ClientSystemRow[];
+  clients: { id: string; name: string; stage: string | null }[];
+  stages: SystemStage[];
+  names: Map<string, string>;
+  openRuns: { id: string; client_id: string; stage_id: number; starts_at: string }[];
+}
+
+/** Every open step on every client this person can see. RLS decides which. */
+async function loadOpenWork(supabase: Db): Promise<OpenWork> {
+  const none: OpenWork = { available: false, steps: [], systems: [], clients: [], stages: [], names: new Map(), openRuns: [] };
+  const words = await supabase.from("system_stages").select("id, name, goal, done_when, always, repeats").order("id");
+  if (words.error || !(words.data ?? []).length) return none;
+  await supabase.rpc("system_refresh_all");
+  const [systems, runs, steps, clients, team] = await Promise.all([
+    supabase.from("client_systems").select("*"),
+    supabase.from("client_stage_runs").select("id, client_id, stage_id, label, starts_at").eq("state", "open"),
+    allRows((a, b) =>
+      supabase
+        .from("client_steps")
+        .select(`${STEP_COLUMNS}, client_stage_runs!inner(state)`)
+        .eq("client_stage_runs.state", "open")
+        .is("done_at", null)
+        .is("skipped_at", null)
+        .order("id")
+        .range(a, b)
+    ),
+    supabase.from("clients").select("id, name, stage, internal_kind"),
+    loadTeamDirectory(supabase).catch(() => [] as TeamMember[]),
+  ]);
+  const clientRows = ((clients.data ?? []) as Db[]).filter((c) => !c.internal_kind).map((c) => ({ id: c.id, name: c.name?.trim() || "Untitled client", stage: c.stage }));
+  const clientName = new Map(clientRows.map((c) => [c.id, c.name]));
+  const stageName = new Map((words.data as SystemStage[]).map((s) => [s.id, s.name]));
+  const byClient = new Map(((systems.data ?? []) as ClientSystemRow[]).map((s) => [s.client_id, s]));
+  const label = new Map(((runs.data ?? []) as Db[]).map((r) => [r.id, r.label as string | null]));
+  const open = steps
+    .map(toStep)
+    .filter((s) => isOpenStep(s) && clientName.has(s.clientId))
+    .map((s) => {
+      const sys = byClient.get(s.clientId);
+      return {
+        ...s,
+        clientName: clientName.get(s.clientId)!,
+        runLabel: label.get(s.runId) ?? null,
+        stageName: stageName.get(s.stageId) ?? "",
+        person: s.owner === "lead" ? sys?.lead_id ?? null : s.owner === "videographer" ? sys?.videographer_id ?? null : null,
+      };
+    });
+  return {
+    available: true,
+    steps: open,
+    systems: [...byClient.values()],
+    clients: clientRows,
+    stages: words.data,
+    names: new Map(team.map((p) => [p.id, nameOf(p)])),
+    openRuns: runs.data ?? [],
+  };
+}
+
+const byDue = (a: { dueAt: string | null; must: boolean }, b: { dueAt: string | null; must: boolean }) =>
+  (a.dueAt ?? "9999").localeCompare(b.dueAt ?? "9999") || Number(b.must) - Number(a.must);
+
+/**
+ * The steps this person owns that are late or due in the next `days`.
+ * The CEO also gets steps on leads nobody has been named for yet, so a
+ * new lead can't sit there unseen.
+ */
+export async function loadMySteps(supabase: Db, me: { id: string; role: string }, days = 2, now = Date.now()): Promise<{ available: boolean; steps: OpenStep[] }> {
+  try {
+    const work = await loadOpenWork(supabase);
+    const until = now + days * 86400000;
+    const mine = work.steps.filter(
+      (s) =>
+        s.dueAt &&
+        new Date(s.dueAt).getTime() <= until &&
+        (s.owner === "ceo" ? me.role === "ceo" : s.person === me.id || (me.role === "ceo" && !s.person && s.stageId <= 4))
+    );
+    return { available: work.available, steps: mine.sort(byDue) };
+  } catch {
+    return { available: false, steps: [] };
+  }
+}
+
+export interface OverviewRow {
+  clientId: string;
+  name: string;
+  stageId: number;
+  stageName: string;
+  live: boolean;
+  ended: ClientSystemRow["ended"];
+  endedReason: string | null;
+  late: number;
+  /** Nothing has moved in this stage for a week. */
+  stuckDays: number | null;
+  next: { text: string; dueAt: string | null; who: string } | null;
+  needsPerson: string[];
+  lead: string | null;
+  videographer: string | null;
+}
+
+export interface Overview {
+  available: boolean;
+  rows: OverviewRow[];
+  /** Clients who were here before the System and haven't been given a stage. */
+  waiting: { id: string; name: string; stage: string | null }[];
+}
+
+export async function loadOverview(supabase: Db, now = Date.now()): Promise<Overview> {
+  try {
+    const work = await loadOpenWork(supabase);
+    if (!work.available) return { available: false, rows: [], waiting: [] };
+    const { data: recent } = await supabase
+      .from("client_steps")
+      .select("client_id, done_at")
+      .gte("done_at", new Date(now - 7 * 86400000).toISOString())
+      .limit(1000);
+    const moved = new Set(((recent ?? []) as { client_id: string }[]).map((r) => r.client_id));
+    const byClient = new Map(work.systems.map((s) => [s.client_id, s]));
+    const stageName = new Map(work.stages.map((s) => [s.id, s.name]));
+    const rows = work.clients
+      .filter((c) => byClient.has(c.id))
+      .map((c): OverviewRow => {
+        const sys = byClient.get(c.id)!;
+        const steps = work.steps.filter((s) => s.clientId === c.id).sort(byDue);
+        const next = steps[0] ?? null;
+        const live = sys.stage_id >= 7;
+        const run = work.openRuns.find((r) => r.client_id === c.id && r.stage_id === sys.stage_id);
+        const since = run ? Math.floor((now - new Date(run.starts_at).getTime()) / 86400000) : 0;
+        const needsPerson = sys.ended ? [] : [!sys.lead_id && "Client lead", !sys.videographer_id && sys.stage_id >= 5 && "Videographer"].filter((x): x is string => Boolean(x));
+        const at = live && next ? next.stageId : sys.stage_id;
+        return {
+          clientId: c.id,
+          name: c.name,
+          stageId: at,
+          stageName: stageName.get(at) ?? "",
+          live,
+          ended: sys.ended,
+          endedReason: sys.ended_reason,
+          late: steps.filter((s) => s.dueAt && new Date(s.dueAt).getTime() < now).length,
+          stuckDays: !live && !sys.ended && since >= 7 && !moved.has(c.id) ? since : null,
+          next: next ? { text: next.text, dueAt: next.dueAt, who: next.owner === "ceo" ? "CEO" : next.person ? work.names.get(next.person) ?? "Someone" : "Nobody named yet" } : null,
+          needsPerson,
+          lead: sys.lead_id ? work.names.get(sys.lead_id) ?? null : null,
+          videographer: sys.videographer_id ? work.names.get(sys.videographer_id) ?? null : null,
+        };
+      })
+      .sort((a, b) => Number(Boolean(a.ended)) - Number(Boolean(b.ended)) || b.late - a.late || (b.stuckDays ?? 0) - (a.stuckDays ?? 0) || a.stageId - b.stageId || a.name.localeCompare(b.name));
+    return { available: true, rows, waiting: work.clients.filter((c) => !byClient.has(c.id)).sort((a, b) => a.name.localeCompare(b.name)) };
+  } catch {
+    return { available: false, rows: [], waiting: [] };
+  }
+}

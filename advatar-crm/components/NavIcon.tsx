@@ -39,6 +39,7 @@ export type NavIconName =
   | "uploads"
   | "portfolio"
   | "journey"
+  | "system"
   | "portal"
   | "profile"
   | "password"
@@ -52,6 +53,15 @@ const PATHS: Record<NavIconName, JSX.Element> = {
       <path d="M16 3.5v6" />
       <path d="M16 3.5h4.5l-1.5 1.75 1.5 1.75H16" />
       <circle cx="5" cy="20.5" r="1" />
+    </>
+  ),
+  // Stages joined by a line, the first one ticked: The System (0088).
+  system: (
+    <>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="18" cy="12" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M9 7.2l6.2 3.2M15.2 13.6L9 16.8" />
     </>
   ),
   // A frame with an arrow rising out of it — handing a cut over,

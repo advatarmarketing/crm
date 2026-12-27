@@ -183,6 +183,40 @@ means, what you can do, a **client range** and an **earnings range in £**
   It also holds a private **minimum level** marker per path that only the
   CEO ever sees; the team only sees "First goal: get paid".
 
+### The System
+**System** (in the menu for everyone on the team) is the one fixed way every
+client is looked after, from first hello to review and renewal: 12 stages,
+each with a checklist. Clients never see any of it.
+
+- **Every client** shows who's late, who's stuck and who has the next step,
+  worst first. Staff see only their own clients.
+- **The stages** is the handbook. The CEO can change any words, who does a
+  step, when it's due and the order, or add and take out steps. Open
+  checklists update straight away. **Working hours** are at the top: due
+  times only count those hours.
+- Every lead and client has a **Steps** tab. It opens on what's due first.
+  Name their **client lead** and **videographer** at the top, and say how
+  they came and what they have with us. That decides which steps show: no
+  ads, no ad steps.
+- Some steps tick themselves and say why (a call in the calendar, the first
+  payment, a video posted). The rest are ticked by a person, with their name.
+- A stage can't be finished while a **Must** step is open. Only the CEO can
+  **Skip** one, with a reason that's kept.
+- Stages 1 to 6 happen once, in order. After that the client is **up and
+  running**: the shoot, editing, posting and month end start fresh for each
+  of their video months, and the weekly one every Monday. Old ones are kept
+  under **Earlier**.
+- **My steps today** is on the dashboard and the To-do page: the steps you
+  own that are late or due in the next two days. It's one list, so ticking
+  it in one place ticks it everywhere.
+- New leads start by themselves. Clients who were here before the System
+  wait under **Not on the System yet** until you pick their stage. Nothing
+  from before shows as late.
+- Lost a lead, or a client is leaving? **Didn't go ahead** or **They're
+  leaving** at the bottom of the Steps tab, with the real reason. You can
+  bring them back.
+- This replaced the old 7-item Onboarding list. Old ticks are kept on Info.
+
 ### Pipeline
 Your leads, in three columns: **Leads** (not pitched yet), **Proposal**
 (pitched, waiting), and **Recently won**.

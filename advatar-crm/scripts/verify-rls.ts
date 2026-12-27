@@ -250,7 +250,39 @@ async function verifyCeo() {
   }
 }
 
+/** 0088: The System. Clients and videographers must not reach past what's theirs. */
+async function verifySystem() {
+  console.log("\n--- The System (0088) ---");
+  const tables = ["system_settings", "system_stages", "system_steps", "client_systems", "client_stage_runs", "client_steps"];
+  // The generated types don't know these tables yet.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const client = (await signInAs(TEST_EMAILS.client)) as any;
+  for (const t of tables) {
+    const { data, error } = await client.from(t).select("*").limit(5);
+    expectEmpty(`${t}: a client never receives any`, data, error);
+  }
+  const all = await client.rpc("system_refresh_all");
+  record("system_refresh_all: refused for a client", Boolean(all.error), all.error?.message);
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const video = (await signInAs(TEST_EMAILS.videographer)) as any;
+  const early = await video.from("client_stage_runs").select("id").lt("stage_id", 5);
+  expectEmpty("client_stage_runs: a videographer never sees the sales stages", early.data, early.error);
+  const beta = await video.from("client_steps").select("id").eq("client_id", BETA_CLIENT_ID);
+  expectEmpty("client_steps: a videographer never sees another client's", beta.data, beta.error);
+  const words = await video.from("system_steps").update({ must: false }).neq("position", -1).select("id");
+  expectRejected("system_steps: a videographer can't change the steps", words.data, words.error);
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const staff = (await signInAs(TEST_EMAILS.staff)) as any;
+  const direct = await staff.from("client_steps").update({ done_at: new Date().toISOString() }).neq("stage_id", 0).select("id");
+  expectRejected("client_steps: staff can't tick around the rules", direct.data, direct.error);
+  const skip = await staff.rpc("system_skip", { p_step: BETA_CLIENT_ID, p_reason: "testing" });
+  record("system_skip: refused for staff", /CEO/.test(skip.error?.message ?? ""), skip.error?.message);
+}
+
 async function main() {
+  await verifySystem();
   await verifyVideographer();
   await verifyClient();
   await verifyStaff();

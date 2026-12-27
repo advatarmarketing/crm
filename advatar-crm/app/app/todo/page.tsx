@@ -11,6 +11,7 @@ import type { ProfileRole } from "@/lib/supabase/types";
 import { SectionTabs } from "@/components/SectionTabs";
 import { DailyData, DailyProvider, DailyTasks } from "@/components/daily/Daily";
 import { loadDaily } from "@/lib/daily";
+import { MyStepsServer } from "@/components/system/MyStepsServer";
 
 export const dynamic = "force-dynamic";
 
@@ -185,6 +186,9 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
                 />
                 <StatTile label="Due today" value={String(dueToday)} tone={dueToday > 0 ? "warn" : "neutral"} />
               </div>
+
+              {/* 0088: the same list as on their dashboard. */}
+              {!everyone && !lookingAtSomeoneElse && <MyStepsServer supabase={supabase} me={{ id: user.id, role }} />}
 
               <section className="section">
                 <TodoPanel

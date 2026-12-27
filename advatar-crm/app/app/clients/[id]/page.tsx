@@ -1,3 +1,5 @@
+import { StepsTab } from "@/components/system/StepsTab";
+import { loadClientSystem } from "@/lib/system";
 import { notFound } from "next/navigation";
 import { ClientFilesTab } from "@/components/uploads/ClientFilesTab";
 import { loadAssets } from "@/lib/uploads";
@@ -507,6 +509,12 @@ export default async function ClientDetailPage({
       videosHref={`/app/clients/${client.id}?tab=videos`}
     />
   );
+  // 0088: their stage and steps. Not for your own content, which isn't a client.
+  const forSystem = client as { id: string; stage: string; internal_kind?: string | null };
+  const system = forSystem.internal_kind ? null : await loadClientSystem(supabase, forSystem.id);
+  const stepsPanel = system?.available ? (
+    <StepsTab clientId={forSystem.id} isClient={forSystem.stage === "active"} system={system} role={callerRole ?? ""} canManage={canAssign} now={Date.now()} />
+  ) : null;
   const scriptsPanel = (
     <ScriptsPanel clientId={client.id} initialScripts={scripts.scripts} videos={scripts.videos} pillars={scripts.pillars} available={scripts.available} />
   );
@@ -529,6 +537,7 @@ export default async function ClientDetailPage({
         servicePanel={servicePanel}
         socialPanel={socialPanel}
         dashboardPanel={dashboardPanel}
+        stepsPanel={stepsPanel}
         scriptsPanel={scriptsPanel}
         filesPanel={filesPanel}
         websitePanel={websitePanel}
@@ -544,6 +553,7 @@ export default async function ClientDetailPage({
         initialTab={
           searchParams?.tab === "plan" ||
           searchParams?.tab === "info" ||
+          (searchParams?.tab === "steps" && Boolean(stepsPanel)) ||
           searchParams?.tab === "scripts" ||
           (searchParams?.tab === "files" && Boolean(filesPanel)) ||
           searchParams?.tab === "calendar" ||
