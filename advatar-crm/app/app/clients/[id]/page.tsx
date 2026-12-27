@@ -511,7 +511,7 @@ export default async function ClientDetailPage({
   );
   // 0088: their stage and steps. Not for your own content, which isn't a client.
   const forSystem = client as { id: string; stage: string; internal_kind?: string | null };
-  const system = forSystem.internal_kind ? null : await loadClientSystem(supabase, forSystem.id);
+  const system = forSystem.internal_kind ? null : await loadClientSystem(supabase, forSystem.id, callerRole ?? "");
   const stepsPanel = system?.available ? (
     <StepsTab clientId={forSystem.id} isClient={forSystem.stage === "active"} system={system} role={callerRole ?? ""} canManage={canAssign} now={Date.now()} />
   ) : null;

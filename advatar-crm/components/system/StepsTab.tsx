@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ClientSystem } from "@/lib/system";
 import { dueNow, HOW_CAME, isOpenStep, SERVICES, shortDate, type Owner, type RunRow } from "@/lib/system-format";
+import { SendAnother } from "./SendAnother";
 import { SetStage } from "./SetStage";
 import { StepItem } from "./StepItem";
 import { useSystem } from "./useSystem";
@@ -145,6 +146,8 @@ export function StepsTab({ clientId, isClient, system, role, canManage, now }: {
           )}
         </section>
       )}
+
+      {system.messages.length > 0 && <SendAnother clientId={clientId} groups={system.messages} />}
 
       {role !== "videographer" && !state.ended && (
         <div className="sy-foot">

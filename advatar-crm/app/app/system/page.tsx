@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { SectionTabs } from "@/components/SectionTabs";
 import { Handbook } from "@/components/system/Handbook";
 import { OverviewBoard } from "@/components/system/OverviewBoard";
-import { loadOverview, loadSystemWords } from "@/lib/system";
+import { MessageLibrary } from "@/components/system/MessageLibrary";
+import { loadMessageLibrary, loadOverview, loadSystemWords } from "@/lib/system";
 
 export const dynamic = "force-dynamic";
 
@@ -40,11 +41,28 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
     blurb: role === "ceo" ? "What we do for every client, in order. Change any words here and every open checklist updates." : "What we do for every client, in order. The CEO keeps this up to date.",
     content: <Handbook stages={words.stages} steps={words.steps} hours={words.hours} canEdit={role === "ceo"} />,
   };
+  const library = await loadMessageLibrary(supabase, role);
+  // The CEO also sees the tab when it's empty, as a reminder of what's left to run.
+  const messages =
+    library.messages.length || (library.available && role === "ceo")
+      ? [
+          {
+            key: "messages",
+            label: "Messages",
+            blurb: role === "ceo" ? "What we say, and when. Change any words here. Old versions are kept." : "What we say, and when. Open a client's Steps to send one with their details filled in.",
+            content: library.messages.length ? (
+              <MessageLibrary messages={library.messages} stages={words.stages} steps={words.steps} rules={library.rules} reviewLink={library.reviewLink} canEdit={role === "ceo"} />
+            ) : (
+              <p className="access-note">One more step: run the &ldquo;message words&rdquo; SQL in Supabase to fill this in.</p>
+            ),
+          },
+        ]
+      : [];
   return (
     <main className="page">
       <h1 className="page-title page-title-accent">The System</h1>
       {role === "videographer" ? (
-        <SectionTabs tabs={[book]} />
+        <SectionTabs start={searchParams.tab ?? null} tabs={[book, ...messages]} />
       ) : (
         <SectionTabs
           start={searchParams.tab ?? null}
@@ -56,6 +74,7 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
               content: <OverviewBoard data={await loadOverview(supabase, now)} stages={words.stages} canManage={manages} now={now} />,
             },
             book,
+            ...messages,
           ]}
         />
       )}
