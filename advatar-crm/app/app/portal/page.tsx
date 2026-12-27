@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { LiveNow } from "@/components/welcome/LiveNow";
+import { deliveredWords, loadDelivered } from "@/lib/delivered";
+import { loadLive, loadNeeds } from "@/lib/welcome/load";
+import { missingNeeds, needsFor } from "@/lib/welcome/needs";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -108,13 +112,16 @@ export default async function PortalOverviewPage() {
   // Each read is allowed to come back empty before its migration runs.
   const today = todayKey();
   const { from: monthFrom, to: monthTo } = monthBounds(today);
-  const [schedule, account, pkgRes, decisions] = await Promise.all([
+  const [schedule, account, pkgRes, decisions, welcome, live, delivered] = await Promise.all([
     loadVideos(supabase, { clientId, from: addDays(today, -40), to: addDays(today, 45) }),
     loadClientAccount(supabase, clientId),
     supabase.from("client_packages").select("revisions").eq("client_id", clientId).maybeSingle(),
     videoRows.length
       ? supabase.from("submissions").select("id, kind, client_decision").in("id", videoRows.map((v) => v.id))
       : Promise.resolve({ data: [] as unknown[] }),
+    loadNeeds(supabase, clientId).catch(() => null),
+    loadLive(supabase, clientId, 3).catch(() => null),
+    loadDelivered(supabase, clientId).catch(() => null),
   ]);
   const revisions = ((pkgRes as { data: { revisions?: string } | null }).data?.revisions ?? "unset") as string;
   const decisionById = new Map(
@@ -135,6 +142,16 @@ export default async function PortalOverviewPage() {
   const paymentSoon = account.next && account.next.date <= addDays(today, 7) ? account.next : null;
 
   const needs: { key: string; text: string; href: string; tone: "accent" | "danger" | "warn" }[] = [];
+  if (welcome?.asking) {
+    const left = missingNeeds(welcome.services, welcome.answers).length;
+    const all = needsFor(welcome.services).length;
+    needs.push({
+      key: "needs",
+      tone: "accent",
+      text: left === 0 ? "You've filled in everything. Press send and we'll get started." : welcome.started ? `${left} thing${left === 1 ? "" : "s"} left on your list of ${all}. Carry on where you stopped.` : "Tell us what we need to get started. It takes about 10 minutes.",
+      href: "/app/portal/needs",
+    });
+  }
   if (toReview.length > 0) {
     needs.push({
       key: "review",
@@ -235,7 +252,9 @@ export default async function PortalOverviewPage() {
             hint={goingOut[0] ? videoLabel(goingOut[0]) : "being scheduled"}
           />
         )}
-        {schedule.available && thisMonth > 0 && <StatTile label="Videos this month" value={String(thisMonth)} tone="violet" hint="on your calendar" />}
+        {/* 0093: promised against delivered. The team sees this same number. */}
+        {delivered && <StatTile label="Videos this month" value={`${delivered.posted} of ${delivered.promised}`} tone="violet" hint={deliveredWords(delivered).state} />}
+        {!delivered && schedule.available && thisMonth > 0 && <StatTile label="Videos this month" value={String(thisMonth)} tone="violet" hint="on your calendar" />}
         {account.available && (account.next || account.paid.length > 0 || account.overdue.length > 0) && (
           <StatTile
             label="Account"
@@ -255,6 +274,8 @@ export default async function PortalOverviewPage() {
         {!schedule.available && <StatTile label="Documents" value={String(documentCount ?? 0)} tone="info" hint="in your Files" />}
         {!schedule.available && <StatTile label="Messages" value={String(messageCount)} tone="violet" hint="in your thread" />}
       </div>
+
+      {live !== null && <LiveNow moments={live.filter((m) => !m.answered_at || Date.now() - Date.parse(m.answered_at) < 3 * 86400000)} />}
 
       {ownSites.length > 0 && (
         <section className="section" aria-label="Your website">
@@ -428,7 +449,7 @@ export default async function PortalOverviewPage() {
         </div>
 
         <div className="card-grid">
-          {JUMP_LINKS.map((link) => (
+          {[...JUMP_LINKS, ...(welcome?.started && !welcome.asking ? [{ href: "/app/portal/needs", label: "What we need" }] : [])].map((link) => (
             <Link
               key={link.href}
               href={link.href}

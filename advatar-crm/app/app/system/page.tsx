@@ -6,6 +6,7 @@ import { OverviewBoard } from "@/components/system/OverviewBoard";
 import { MessageLibrary } from "@/components/system/MessageLibrary";
 import { SalesScript } from "@/components/system/SalesScript";
 import { loadScript } from "@/lib/sales/load";
+import { Checklists, type CheckRow } from "@/components/system/Checklists";
 import { loadMessageLibrary, loadOverview, loadSystemWords } from "@/lib/system";
 
 export const dynamic = "force-dynamic";
@@ -45,8 +46,24 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
   };
   const script = role === "videographer" ? { available: false, rows: [] } : await loadScript(supabase, role === "ceo");
   const scripts = script.rows.length
-    ? [{ key: "script", label: "Sales scripts", blurb: role === "ceo" ? "What we say on each call. Change any words here." : "What we say on each call. Open a lead's Steps to run one.", content: <SalesScript rows={script.rows} canEdit={role === "ceo"} /> }]
+    ? [{ key: "script", label: "Call scripts", blurb: role === "ceo" ? "What we say on each call. Change any words here." : "What we say on each call. Open a lead's Steps to run one.", content: <SalesScript rows={script.rows} canEdit={role === "ceo"} /> }]
     : [];
+  // 0093: the ready-made checklists. The CEO also sees the tab empty, as a reminder of what's left to run.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any;
+  const [checkRes, setRes] = await Promise.all([db.from("system_checks").select("id, list, position, text, hint, active").order("position"), db.from("system_settings").select("*").maybeSingle()]);
+  const checkRows = (checkRes.data ?? []) as CheckRow[];
+  const checklists =
+    checkRes.error || (!checkRows.length && role !== "ceo")
+      ? []
+      : [
+          {
+            key: "checks",
+            label: "Checklists",
+            blurb: role === "ceo" ? "Kit, shoot days, the second look, posting and ads. Change any words here." : "Kit, shoot days, the second look, posting and ads.",
+            content: checkRows.length ? <Checklists rows={checkRows} canEdit={role === "ceo"} inARow={setRes.data?.same_in_a_row ?? 3} /> : <p className="access-note">One more step: run the &ldquo;welcome words&rdquo; SQL in Supabase to fill this in.</p>,
+          },
+        ];
   const library = await loadMessageLibrary(supabase, role);
   // The CEO also sees the tab when it's empty, as a reminder of what's left to run.
   const messages =
@@ -68,7 +85,7 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
     <main className="page">
       <h1 className="page-title page-title-accent">The System</h1>
       {role === "videographer" ? (
-        <SectionTabs start={searchParams.tab ?? null} tabs={[book, ...messages]} />
+        <SectionTabs start={searchParams.tab ?? null} tabs={[book, ...messages, ...checklists]} />
       ) : (
         <SectionTabs
           start={searchParams.tab ?? null}
@@ -82,6 +99,7 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
             book,
             ...messages,
             ...scripts,
+            ...checklists,
           ]}
         />
       )}

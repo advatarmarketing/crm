@@ -54,6 +54,8 @@ const ALLOWED_PREFIXES: Record<ProfileRole, string[]> = {
     // A notification's "Watch it": only redirects to their own page
     // for the video (app/app/videos/open, 0065).
     "/app/videos/open",
+    // The shoot pack and the editor pack (0093).
+    "/app/packs",
     // Phone alerts (0092): the settings, and where tapping one goes.
     "/app/settings/notifications",
     "/app/open",

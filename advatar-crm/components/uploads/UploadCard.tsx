@@ -7,6 +7,7 @@ import type { SubmissionStatus } from "@/lib/supabase/types";
 import type { UploadEntry } from "@/lib/uploads";
 import { FeedbackThread } from "./FeedbackThread";
 import { ChecklistPanel } from "./ChecklistPanel";
+import { SecondLook } from "@/components/packs/SecondLook";
 import { shareWithClientAction } from "@/app/app/uploads/actions";
 import {
   field,
@@ -352,9 +353,11 @@ export function UploadCard({
             )}
 
             {abilities.canApprove && upload.visibility === "team_only" && upload.client_id && (
-              <button type="button" onClick={share} disabled={busy} className="btn btn-primary">
-                {busy ? "Approving…" : "Approve and send to the client"}
-              </button>
+              <SecondLook submissionId={upload.id} version={upload.current_version}>
+                <button type="button" onClick={share} disabled={busy} className="btn btn-primary">
+                  {busy ? "Approving…" : "Approve and send to the client"}
+                </button>
+              </SecondLook>
             )}
 
             {abilities.canUpload && status !== "approved" && !addingVersion && (

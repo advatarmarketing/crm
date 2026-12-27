@@ -9,6 +9,7 @@ import { answersByField, type Answers } from "@/lib/sales/types";
 import { requestOrigin } from "@/lib/proposals/origin";
 import { replierOn } from "@/lib/replier-server";
 import { addDays, videoLabel } from "@/lib/videos";
+import { joinAnd, missingNeeds, type NeedAnswers } from "@/lib/welcome/needs";
 
 /**
  * The message library (0089): finds a message and fills in what the CRM
@@ -54,7 +55,7 @@ export async function loadMessageDraft(supabase: Db, me: { id: string; role: str
     supabase.from("client_systems").select("signed_on, referred_by, lead_id, videographer_id").eq("client_id", clientId).maybeSingle(),
     supabase.from("system_settings").select("day_start, day_end, days, review_link").maybeSingle(),
     supabase.from("client_messages").select("step_id, channel, body, sent_at, sent_by").eq("client_id", clientId).eq("message_id", messageId).order("sent_at", { ascending: false }).limit(20),
-    starts("call_") || starts("meeting_") || starts("shoot_") || wants("first_video_by")
+    starts("call_") || starts("meeting_") || starts("shoot_") || wants("first_video_by", "needed_by", "what_it_unlocks")
       ? supabase.from("schedule_events").select("starts_at, all_day, location, notes, event_categories(name)").eq("client_id", clientId).gte("starts_at", new Date(now - 14 * 86400000).toISOString()).order("starts_at").limit(100)
       : { data: [] },
     wants("proposal_link") ? supabase.from("proposals").select("code, sent_at, client_id, proposal_deals!inner(client_id)").not("sent_at", "is", null).is("superseded_by", null).or(`client_id.eq.${clientId}`).order("sent_at", { ascending: false }).limit(1) : { data: [] },
@@ -109,6 +110,27 @@ export async function loadMessageDraft(supabase: Db, me: { id: string; role: str
   }
   if (s.signed_on) for (const n of [3, 7, 14]) put(`day_${n}`, keyDay(addDays(s.signed_on, n)));
 
+  if (wants("link_to_the_short_list", "missing_items", "what_it_unlocks", "what_we_need", "needed_by")) {
+    // The "what we need" page (0093). Before it's switched on, these stay as gaps.
+    const [row, asks] = await Promise.all([supabase.from("client_needs").select("answers").eq("client_id", clientId).maybeSingle(), supabase.rpc("needs_for", { p_client: clientId })]);
+    if (!row.error && !asks.error) {
+      put("link_to_the_short_list", `${origin}/app/portal/needs`);
+      const missing = missingNeeds((asks.data ?? []) as string[], (row.data?.answers ?? {}) as NeedAnswers).map((n) => n.missing);
+      put("missing_items", joinAnd(missing));
+      // Clients from before the page existed were never asked, so nothing is "missing" for them.
+      // Nothing left to send us? Then it's the videos waiting for their OK.
+      const owed = row.data ? missing : [];
+      const { count: waiting } = owed.length || !wants("what_we_need") ? { count: 0 } : await supabase.from("submissions").select("id", { count: "exact", head: true }).eq("client_id", clientId).eq("visibility", "team_and_client").is("client_decision", null);
+      put("what_we_need", owed.length ? joinAnd(owed.slice(0, 3)) : waiting ? `your OK on ${waiting} video${waiting === 1 ? "" : "s"}` : null);
+      const shoot = rows.find((e) => /shoot/i.test(e.event_categories?.name ?? "") && Date.parse(e.starts_at) > now);
+      put("what_it_unlocks", shoot ? `get everything ready for your shoot on ${dayOf(new Date(shoot.starts_at))}` : "finish your content plan and book your first shoot");
+      // Two days before the shoot, or by day 3, or in two days: whichever still makes sense.
+      const today = londonDay(now);
+      const by = [shoot ? addDays(londonDay(Date.parse(shoot.starts_at)), -2) : null, s.signed_on ? addDays(s.signed_on, 3) : null].filter((d): d is string => Boolean(d) && d! > today).sort()[0];
+      put("needed_by", keyDay(by ?? addDays(today, 2)));
+    }
+  }
+
   if (wants("goal", "problem", "decision_maker", "idea")) {
     // What they told us on the call, and the first idea in their proposal (0090).
     const [calls, made] = await Promise.all([
@@ -153,8 +175,9 @@ export async function loadMessageDraft(supabase: Db, me: { id: string; role: str
   if (wants("posted")) {
     const weekday = (new Date(`${londonDay(now)}T12:00:00Z`).getUTCDay() + 6) % 7;
     const monday = addDays(londonDay(now), -weekday);
-    const n = vids.filter((v) => v.posted_at && londonDay(Date.parse(v.posted_at)) >= monday).length;
-    if (n) put("posted", `${n} video${n === 1 ? "" : "s"}`);
+    const out = vids.filter((v) => v.posted_at && londonDay(Date.parse(v.posted_at)) >= monday);
+    const names = out.map((v) => v.title?.trim()).filter((t): t is string => Boolean(t));
+    if (out.length) put("posted", `${out.length} video${out.length === 1 ? "" : "s"}${names.length === out.length && names.length <= 4 ? ` (${joinAnd(names)})` : ""}`);
   }
   if (work) {
     const n = work.videos.filter((v) => v.finished && !v.steps.post.done).length;
