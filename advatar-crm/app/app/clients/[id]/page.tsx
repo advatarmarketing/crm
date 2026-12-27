@@ -1,5 +1,7 @@
 import { StepsTab } from "@/components/system/StepsTab";
 import { loadClientSystem } from "@/lib/system";
+import { SalesPanel } from "@/components/sales/SalesPanel";
+import { loadSales } from "@/lib/sales/load";
 import { notFound } from "next/navigation";
 import { ClientFilesTab } from "@/components/uploads/ClientFilesTab";
 import { loadAssets } from "@/lib/uploads";
@@ -512,8 +514,15 @@ export default async function ClientDetailPage({
   // 0088: their stage and steps. Not for your own content, which isn't a client.
   const forSystem = client as { id: string; stage: string; internal_kind?: string | null };
   const system = forSystem.internal_kind ? null : await loadClientSystem(supabase, forSystem.id, callerRole ?? "");
+  // 0090: call mode, drafting and call reviews, while they're still deciding.
+  const stageNow = system?.state?.stage_id ?? 1;
+  const selling = forSystem.stage !== "active" && stageNow <= 4 && !system?.state?.ended && !forSystem.internal_kind && callerRole !== "videographer" && user;
+  const sales = selling ? await loadSales(supabase, forSystem.id, { id: user.id, role: callerRole ?? "" }) : null;
   const stepsPanel = system?.available ? (
-    <StepsTab clientId={forSystem.id} isClient={forSystem.stage === "active"} system={system} role={callerRole ?? ""} canManage={canAssign} now={Date.now()} />
+    <>
+      {sales?.available && <SalesPanel clientId={forSystem.id} sales={sales} stage={stageNow} isCeo={callerRole === "ceo"} names={system.names} />}
+      <StepsTab clientId={forSystem.id} isClient={forSystem.stage === "active"} system={system} role={callerRole ?? ""} canManage={canAssign} now={Date.now()} />
+    </>
   ) : null;
   const scriptsPanel = (
     <ScriptsPanel clientId={client.id} initialScripts={scripts.scripts} videos={scripts.videos} pillars={scripts.pillars} available={scripts.available} />

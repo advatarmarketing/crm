@@ -288,59 +288,24 @@ plumbing.
 
 ## Phase 6 — Fathom AI webhook → auto-created prospect
 
-**The single biggest caveat in this whole repo lives here**: nobody
-building this has ever seen a real Fathom AI webhook payload. No
-sample, no fetched docs page, nothing — this was flagged as an open
-risk back when the roadmap was first written, and it's still open.
-Everything in `lib/planner/fathom-mapping.ts` and the signature check
-in `app/api/fathom-webhook/route.ts` is written defensively (multiple
-guessed field names per lookup, safe fallbacks everywhere) specifically
-so a wrong guess about the payload shape degrades to "map nothing,
-keep the template defaults" instead of crashing or mis-mapping data —
-but it is still guesswork. **Before this goes live**: trigger one real
-Fathom call, log `JSON.stringify(payload)` from the route handler
-(a `console.info` is already sitting right where you'd add it), and
-rewrite `readFathomPayload()` and `isValidSignature()` to match what
-actually arrives.
+Rewritten with 0090. `app/api/fathom-webhook/route.ts` accepts only
+messages Fathom has signed (Standard Webhooks: `webhook-id`,
+`webhook-timestamp`, `webhook-signature`, HMAC-SHA256, five-minute
+window; see `lib/sales/fathom.ts`). No `FATHOM_WEBHOOK_SECRET`, no
+entry: everything is refused with a 401 until it's set.
 
-- `app/api/fathom-webhook/route.ts` — the POST endpoint. Verifies a
-  signature two ways (HMAC-SHA256 over the raw body via an
-  `x-fathom-signature` header, Stripe/GitHub-style; or a plain shared
-  secret via `x-webhook-secret`), rejecting with 401 if
-  `FATHOM_WEBHOOK_SECRET` is set but neither header matches — and
-  skipping verification entirely (accepting everything) if the env var
-  isn't set at all. **Which of these two schemes, if either, Fathom
-  actually uses is unconfirmed.** Idempotent by design: derives a
-  `fathom_call_id` from the payload's own id fields where present, or
-  a SHA-256 hash of the raw body otherwise, and short-circuits with
-  `{status: "already processed"}` if that id was already fully
-  applied — so a webhook retry (which most providers do) can't create
-  a duplicate client. Uses the service-role admin client throughout,
-  deliberately — there's no signed-in user on an external webhook
-  call, so RLS has nothing to check against; this route is the trust
-  boundary instead.
-- `lib/planner/fathom-mapping.ts` — `mapFathomToPlanner()`. Maps
-  exactly the three things the spec named, each at a different,
-  explicitly-reasoned confidence level:
-  - **Agreed next steps → `schedule.desc`**: highest confidence,
-    because `action_items` (if Fathom sends something by that name) is
-    the most structured field available — appended as a bulleted list
-    to the existing schedule description, never overwriting it.
-  - **Content ideas mentioned → a new pillar**: only created if at
-    least one action item matches a content-keyword filter (reel,
-    video, post, etc.), and always added at **0% allocation** so it
-    can never silently steal budget from the four real pillars — it's
-    a flagged suggestion, not a decision.
-  - **Discussed goals → mission statement**: lowest confidence of the
-    three, since there's no structured field for "goals" to read at
-    all — only acts if the freeform call summary contains a sentence
-    with an explicit "goal"/"objective"/"aiming" marker, and copies
-    that literal sentence rather than paraphrasing it.
-  Everything else in `PlannerContent` — hero, thesis, format, workflow,
-  metrics, competitors, timeline, guarantee — is left at
-  `DEFAULT_PLANNER_CONTENT`'s template wording untouched, per "leave
-  anything uncertain at its default template text rather than
-  guessing."
+- Each recording is kept once, by Fathom's own recording id. A meeting
+  with only our team on it isn't kept.
+- It never creates a client. The recording goes to the client whose
+  email was on the call; if the email and the booked time disagree, or
+  nobody matches, it waits under Prospects -> Recorded calls for the CEO
+  to choose.
+- The signature is tested against the published format. The payload's
+  field names are read defensively and still need checking against one
+  real call after it's switched on.
+- `lib/planner/fathom-mapping.ts` is the older planner mapping. The
+  webhook no longer uses it.
+
 - **Schema fix-forward**: `supabase/migrations/0005_fathom_reviewed.sql`
   adds `fathom_calls.reviewed_at`. Phase 3's `applied` column already
   meant "has the auto-mapper run" — this phase's `/app/prospects`

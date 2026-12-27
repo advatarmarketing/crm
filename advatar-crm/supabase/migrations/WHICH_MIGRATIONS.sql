@@ -272,6 +272,10 @@ from (
     (
       '0089', 'The message library: what to say at each step, filled in for the client (System → Messages)',
       case when to_regclass('public.client_messages') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0090', 'Sales: call mode, proposals drafted from the call, your approval before a link goes out, follow-ups',
+      case when to_regclass('public.call_reviews') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

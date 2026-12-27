@@ -194,7 +194,19 @@ export interface ProposalContent {
    * on, it replaces the budget set on the ads page.
    */
   adSpend?: { enabled: boolean; amount: Partial<Record<PackageId, number>>; note?: string };
+  /** We recommend `defaultPackage`, and this is why, in their words (0090). Shown under the packages. */
+  recommend?: { why: string };
+  /**
+   * Whether each package includes their approval before we post (0090).
+   * The APPROVALS paragraph of the agreement follows the package they
+   * choose. Left out: the agreement stays as it's written.
+   */
+  approvals?: Partial<Record<PackageId, boolean>>;
 }
+
+/** The APPROVALS paragraph when the package doesn't include approval. */
+export const NO_APPROVAL_TEXT =
+  "This package doesn't include approving content before it's posted. We plan and post for you, and we stick to anything you've told us not to show, say or use. If you'd like something changed or taken down, tell us and we'll do it.";
 
 export const DEFAULT_TESTER_NOTE = "Your first month is a lower-priced trial so you can see the results for yourself. From month 2 it's the normal monthly price.";
 export const DEFAULT_AD_SPEND_NOTE = "Paid by you directly to the platforms (Meta, TikTok, Google), not part of our price.";

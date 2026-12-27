@@ -135,7 +135,10 @@ export async function markSentAction(id: string): Promise<{ error: string | null
   const row = p as { id: string; deal_id: string; version: number; status: string; code: string };
   if (row.status === "superseded") return { error: "A newer version has replaced this one." };
   if (row.status === "draft") {
-    await supabase.from("proposals").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", id);
+    const { data: sent, error } = await supabase.from("proposals").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", id).select("id");
+    // 0090: the database refuses until the CEO has approved it.
+    if (error) return { error: error.message };
+    if (!sent?.length) return { error: "You can't send this proposal." };
   }
   await supabase
     .from("proposals")
@@ -164,6 +167,9 @@ export async function newVersionAction(id: string): Promise<{ error: string | nu
     .single();
   if (error || !data) return { error: error?.message ?? "Couldn't make a new version." };
   await supabase.from("proposal_deals").update({ status: "open", updated_at: new Date().toISOString() }).eq("id", src.deal_id).neq("status", "won");
+  // Where the words came from goes with them (0090).
+  const { data: from } = await supabase.from("proposal_sources").select("facts, ask, decide").eq("proposal_id", id).maybeSingle();
+  if (from) await supabase.from("proposal_sources").insert({ proposal_id: (data as { id: string }).id, ...from });
   revalidatePath(`/app/prospects/deals/${src.deal_id}`);
   return { error: null, proposalId: (data as { id: string }).id };
 }

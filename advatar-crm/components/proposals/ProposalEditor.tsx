@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { DEFAULT_AD_SPEND_NOTE, DEFAULT_COMMISSION, DEFAULT_CTA_OFF_NOTE, DEFAULT_TESTER_NOTE, ICONS, EDITING_HOURS_NOTE, PACKAGE_IDS, expectedVideos, introText, websiteSlide, type Extra, type IconName, type Line, type Media, type PackageId, type ProposalContent, type Slide } from "@/lib/proposals/content";
-import { enabledPackages, linePrice, listPrice, money, pct, totals } from "@/lib/proposals/pricing";
+import { APPROVALS, enabledPackages, linePrice, listPrice, money, pct, totals } from "@/lib/proposals/pricing";
 import { saveProposalAction, saveTemplateAction } from "@/app/app/prospects/proposal-actions";
 
 /**
@@ -36,6 +36,7 @@ export function ProposalEditor({
   initial,
   initialMessage,
   locked,
+  lockedWhy,
   templates,
 }: {
   proposalId: string;
@@ -44,6 +45,8 @@ export function ProposalEditor({
   initial: ProposalContent;
   initialMessage: string;
   locked: boolean;
+  /** Why it's locked, when it isn't because they accepted it. */
+  lockedWhy?: string;
   templates: { id: string; name: string }[];
 }) {
   const router = useRouter();
@@ -189,7 +192,7 @@ export function ProposalEditor({
         </form>
       )}
 
-      {locked && <p className="access-note">The client has accepted this version, so it can&rsquo;t be changed. Make a new version from the deal page to change anything.</p>}
+      {locked && <p className="access-note">{lockedWhy ?? "The client has accepted this version, so it can’t be changed. Make a new version from the deal page to change anything."}</p>}
       {error && <p className="vm-error" role="alert">{error}</p>}
 
       <div className="pe-body">
@@ -374,6 +377,14 @@ export function ProposalEditor({
               <Field label="Line under it">
                 <input value={content.intro.subtitle} maxLength={300} onChange={(e) => edit((c) => void (c.intro.subtitle = e.target.value))} />
               </Field>
+              <Field label="Why we recommend the package shown first (optional)">
+                <input
+                  value={content.recommend?.why ?? ""}
+                  maxLength={300}
+                  placeholder="e.g. You said you want bookings every week and have no time to film"
+                  onChange={(e) => edit((c) => (e.target.value.trim() ? void (c.recommend = { why: e.target.value }) : void delete c.recommend))}
+                />
+              </Field>
               {(() => {
                 const n = enabledPackages(content).length;
                 const shown = introText(content, n);
@@ -418,6 +429,10 @@ export function ProposalEditor({
                   <Field label="Tagline">
                     <input value={p.tagline} maxLength={160} onChange={(e) => edit((c) => void (c.packages[i].tagline = e.target.value))} />
                   </Field>
+                  <label className="pe-switch">
+                    <input type="checkbox" checked={content.approvals?.[p.id] !== false} onChange={(e) => edit((c) => void (c.approvals = { ...(c.approvals ?? {}), [p.id]: e.target.checked }))} />
+                    They approve content before it&rsquo;s posted
+                  </label>
                   <span className="pe-price">{money(monthly[i].monthly)}/mo</span>
                   <FinalPrice
                     tester={Boolean(content.tester?.enabled)}
@@ -431,6 +446,13 @@ export function ProposalEditor({
                   />
                 </div>
               ))}
+              {PACKAGE_IDS.some((p) => content.approvals?.[p] === false) && (
+                <p className="pe-help">
+                  {APPROVALS.test(content.contract)
+                    ? "Where approval is off, the agreement's APPROVALS paragraph says it isn't included, for whichever package they pick."
+                    : "Approval is off for a package, but this agreement has no APPROVALS heading, so its wording won't change by itself. Check the Contract page."}
+                </p>
+              )}
               <p className="pe-help">
                 Final price: what you&rsquo;ll actually charge a month for that package, when you&rsquo;re giving a discount. The client sees the list price crossed
                 out and the % off, and the same % comes off any monthly extras they add. Leave it empty for no discount. One-off prices (a website build) aren&rsquo;t

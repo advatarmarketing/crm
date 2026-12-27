@@ -7154,3 +7154,118 @@ p.msg-warn { display: block; }
   .sy-name { font-size: 11px; }
   .sy input:not([type="checkbox"]), .sy select, .sy-form input:not([type="checkbox"]), .sy-form select, .sy-form textarea, .sy-set input, .sy-set select, .sy-skip input { font-size: 16px; }
 }
+
+/* ---------- Sales (0090): call mode, drafts, approval, follow-ups ---------- */
+.sl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sl-hint { margin: 0; font-family: var(--font-body); font-size: 12.5px; line-height: 1.5; color: var(--text-3); }
+.sl-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 18px; font-family: var(--font-body); font-size: 14px; color: var(--text-1); }
+.sl-panel > * { max-width: 100%; }
+.sl-template { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+.sl-panel select, .sl-panel input, .sl-panel textarea, .cp select, .cp input, .ap input, .sl-edit input, .sl-edit textarea { font-family: var(--font-body); font-size: 14px; padding: 9px 11px; border: 1px solid var(--border-2); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-1); max-width: 100%; min-width: 0; }
+.sl-decide { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--warn-bg); }
+.sl-calls { width: 100%; }
+.sl-calls > summary, .sl-rec > summary, .sl-setup > summary, .ps summary, .sl-script summary { cursor: pointer; }
+.sl-rec { padding: 10px 0; border-top: 1px solid var(--border); margin-top: 8px; font-size: 13.5px; overflow-wrap: anywhere; }
+.sl-rec p { margin: 0 0 8px; }
+.sl-rec a, .cp a, .fu-top a { color: var(--text-1); }
+.sl-answers { margin: 10px 0 0; display: grid; gap: 10px; }
+.sl-answers dt { font-size: 12.5px; color: var(--text-3); }
+.sl-answers dd { margin: 2px 0 0; white-space: pre-wrap; }
+.sl-review { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-2); line-height: 1.5; }
+.sl-review q, .ps q { display: block; margin-top: 4px; padding-left: 10px; border-left: 2px solid var(--border-2); color: var(--text-2); font-size: 13px; }
+.sl-review ul { margin: 4px 0 8px; padding-left: 18px; }
+.sl-paste, .sl-edit { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 620px; }
+.sl-paste label, .sl-edit label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--text-2); font-family: var(--font-body); }
+.sl-setup { margin-bottom: 18px; font-family: var(--font-body); font-size: 13.5px; color: var(--text-1); }
+.sl-setup ol { line-height: 1.6; padding-left: 20px; overflow-wrap: anywhere; }
+
+.sl-call { font-family: var(--font-body); color: var(--text-1); padding-bottom: 90px; scroll-margin-top: 80px; }
+.sl-call .page-title { margin: 4px 0 14px; }
+.sl-lead { font-size: 16px; line-height: 1.5; color: var(--text-2); max-width: 60ch; }
+.sl-plan { list-style: none; margin: 0 0 20px; padding: 0; max-width: 460px; }
+.sl-plan li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; }
+.sl-plan li span + span { color: var(--text-3); white-space: nowrap; }
+.sl-big { font-size: 15px; padding: 13px 22px; margin-top: 10px; }
+.sl-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sl-clock { font-size: 13.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sl-clock strong { font-size: 19px; color: var(--text-1); }
+.sl-clock[data-over] strong { color: var(--warn-fg); }
+.sl-parts { display: flex; gap: 5px; margin: 10px 0 20px; }
+.sl-parts button { flex: 1; height: 24px; padding: 9px 0; border: 0; background: none; cursor: pointer; }
+.sl-parts button::before { content: ""; display: block; height: 6px; border-radius: 99px; background: var(--border-2); }
+.sl-parts button[data-done]::before { background: var(--ok-fg); }
+.sl-parts button[aria-current]::before { background: var(--accent); }
+.sl-kicker { margin: 0; font-size: 12.5px; color: var(--text-3); }
+.sl-say { margin: 0 0 14px; padding: 16px 18px; border-radius: var(--radius-md); background: var(--accent-soft); font-size: 18px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sl-know { background: none; color: inherit; font-weight: 600; }
+.sl-gap { background: var(--warn-bg); color: var(--warn-fg); border-radius: 4px; padding: 0 5px; }
+.sl-tip { margin: 0 0 14px; font-size: 13.5px; line-height: 1.5; color: var(--text-2); white-space: pre-wrap; }
+.sl-q { display: flex; flex-direction: column; gap: 6px; margin: 0 0 18px; }
+.sl-q > span { font-size: 16px; line-height: 1.45; font-weight: 600; }
+.sl-q small { font-size: 13px; color: var(--text-3); }
+.sl-q textarea { font-family: var(--font-body); font-size: 16px; line-height: 1.5; padding: 11px 13px; border: 1px solid var(--border-2); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-1); resize: vertical; field-sizing: content; min-height: 64px; }
+.sl-worries { margin-bottom: 18px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.sl-worries summary { cursor: pointer; font-size: 14.5px; padding: 6px 0; }
+.sl-worries .sl-say { font-size: 16px; margin-top: 6px; }
+.sl-missed { margin-bottom: 18px; font-size: 14px; }
+.sl-missed ul { margin: 4px 0 0; padding-left: 18px; }
+.sl-missed .sy-linkbtn { text-align: left; font-size: 13.5px; }
+.sl-fit { border: 0; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sl-fit legend { font-weight: 600; font-size: 16px; margin-bottom: 6px; padding: 0; }
+.sl-fit > label { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 15px; cursor: pointer; }
+.sl-fit input { accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
+.sl-bar { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--border); }
+.sl-bar .btn-primary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sl-status { font-size: 12.5px; color: var(--text-3); }
+.sl-status[data-bad] { color: var(--warn-fg); }
+
+.sl-script { display: flex; flex-direction: column; gap: 12px; font-family: var(--font-body); color: var(--text-1); }
+.sl-script summary { font-weight: 600; font-size: 15px; }
+.sl-line { padding: 12px 0; border-top: 1px solid var(--border); margin-top: 12px; }
+.sl-read { display: flex; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; padding: 5px 0 5px 14px; font-size: 14px; line-height: 1.5; }
+.sl-read > div { flex: 1 1 260px; min-width: 0; }
+.sl-read b { font-weight: 500; }
+.sl-read[data-part] { padding-left: 0; }
+.sl-read[data-part] b { font-weight: 600; }
+.sl-read[data-off] { opacity: 0.5; }
+.sl-words { margin: 4px 0; white-space: pre-wrap; color: var(--text-2); }
+.sl-editbtns { display: flex; gap: 12px; }
+
+.ps { display: flex; flex-direction: column; gap: 14px; margin: 0 0 18px; font-family: var(--font-body); font-size: 13.5px; line-height: 1.5; color: var(--text-1); }
+.ps h2 { font-size: 14px; font-family: var(--font-body); font-weight: 600; margin: 0 0 4px; }
+.ps ul { margin: 0; padding-left: 18px; }
+.ps-ask span { color: var(--text-3); }
+.ps-ask span::before { content: ": "; }
+.ps-decide { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--warn-bg); }
+.ps dl { margin: 10px 0 0; display: grid; gap: 10px; }
+.ps dt { color: var(--text-3); font-size: 12.5px; }
+.ps dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.ps small { display: block; color: var(--text-3); font-size: 12.5px; }
+.ap { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--warn-bg); font-family: var(--font-body); font-size: 13.5px; color: var(--text-1); }
+.ap[data-ok] { background: none; padding: 0; color: var(--ok-fg); }
+.ap p { margin: 0; }
+.ap form { display: flex; flex-wrap: wrap; gap: 8px; }
+.ap form input { flex: 1 1 220px; }
+
+.fu, .cp ul { list-style: none; margin: 0; padding: 0; font-family: var(--font-body); font-size: 13.5px; color: var(--text-1); }
+.fu > li, .cp li { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.fu-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.fu-top > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fu-top > div:first-child span { color: var(--text-3); font-size: 12.5px; }
+.fu-next { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cp { margin-bottom: 26px; }
+.cp h2 { font-family: var(--font-display); font-size: 19px; margin: 0; }
+.cp p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.cp-sum { color: var(--text-2); }
+
+.pp-why { margin: 22px auto 0; max-width: 62ch; font-size: 16px; line-height: 1.5; color: var(--pp-text-2); }
+.pp-why b { color: var(--pp-text); }
+.pp-topic[data-plain] { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 640px) {
+  .sl-panel select, .sl-panel input, .sl-panel textarea, .cp select, .cp input, .ap input, .sl-edit input, .sl-edit textarea { font-size: 16px; }
+  .sl-panel .sl-row > .btn { flex: 1 1 100%; text-align: center; }
+  .sl-say { font-size: 17px; }
+}
+.pd + .ps { margin-top: 18px; }
+/* The help button would sit on top of "Next" while someone is on a call. */
+body:has(.sl-call) .ct-info-wrap { display: none; }
