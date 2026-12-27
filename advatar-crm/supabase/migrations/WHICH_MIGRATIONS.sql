@@ -264,6 +264,10 @@ from (
     (
       '0087', 'Urgency, due date and client on the to-dos inside notes',
       case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'note_checklist_items' and column_name = 'due_date') then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0088', 'The System: 12 stages with checklists on every client, and "My steps today"',
+      case when to_regprocedure('public.system_finish(uuid)') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

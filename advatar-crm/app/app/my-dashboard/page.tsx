@@ -9,6 +9,7 @@ import { SchedulePanel, type ScheduleEntry, type EventCategory } from "@/compone
 import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
 import { withTaskExtras, withTaskPositions, withTaskPriorities } from "@/lib/tasks";
 import { PinnedTodos } from "@/components/PinnedTodos";
+import { MyStepsServer } from "@/components/system/MyStepsServer";
 import { StatTile } from "@/components/StatTile";
 import { UpcomingStrip } from "@/components/UpcomingStrip";
 import { MonthCalendar } from "@/components/MonthCalendar";
@@ -218,6 +219,9 @@ export default async function MyDashboardPage() {
       </header>
 
       <DueFromYou role="videographer" />
+
+      {/* 0088: the System steps they own that are late or due. */}
+      <MyStepsServer supabase={supabase} me={{ id: user.id, role: "videographer" }} />
 
       {/* 0073: the daily tasks group pinned from To-do > Daily tasks. */}
       <DailyPinned supabase={supabase} />

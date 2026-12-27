@@ -1,3 +1,5 @@
+import { StepsTab } from "@/components/system/StepsTab";
+import { loadClientSystem } from "@/lib/system";
 import { ClientWorkDashboard } from "@/components/clientwork/ClientWorkDashboard";
 import { ScriptsPanel } from "@/components/clientwork/ScriptsPanel";
 import { loadClientWork } from "@/lib/client-work";
@@ -135,9 +137,10 @@ export default async function MyClientDetailPage({ params, searchParams }: { par
   const { canShare: canShareWithClient } = user ? await loadVideographerShare(supabase, user.id) : { canShare: false };
 
   // 0053: what needs doing for this client and when, and its scripts.
-  const [work, scripts] = await Promise.all([
+  const [work, scripts, system] = await Promise.all([
     loadClientWork(supabase, clientRow.id).catch(() => null),
     loadScripts(supabase, clientRow.id).catch(() => null),
+    loadClientSystem(supabase, clientRow.id),
   ]);
 
   const messages = thread.data
@@ -172,6 +175,16 @@ export default async function MyClientDetailPage({ params, searchParams }: { par
             Dashboard
           </h2>
           <ClientWorkDashboard work={work} client={{ id: clientRow.id, name: clientRow.name }} canTick canAdd={false} me={user?.id ?? null} />
+        </section>
+      )}
+
+      {/* 0088: their stage, and the steps this videographer owns. */}
+      {system?.available && system.state && (
+        <section className="section" aria-label="Steps">
+          <h2 className="section-title" style={{ marginBottom: 16 }}>
+            Steps
+          </h2>
+          <StepsTab clientId={clientRow.id} isClient system={system} role="videographer" canManage={false} now={Date.now()} />
         </section>
       )}
 

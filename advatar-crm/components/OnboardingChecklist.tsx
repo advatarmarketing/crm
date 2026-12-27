@@ -29,10 +29,13 @@ export function OnboardingChecklist({
   clientId,
   items,
   templates,
+  replaced = false,
 }: {
   clientId: string;
   items: ChecklistItem[];
   templates: TemplateOption[];
+  /** 0088: the Steps tab took over. What was ticked stays here to read; only the templates still work. */
+  replaced?: boolean;
 }) {
   const [checklist, setChecklist] = useState(items);
   const [newLabel, setNewLabel] = useState("");
@@ -84,9 +87,7 @@ export function OnboardingChecklist({
     }
   }
 
-  return (
-    <div>
-      {checklist.length > 0 && (
+  const list = checklist.length > 0 && (
         <>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
             <div
@@ -146,16 +147,36 @@ export function OnboardingChecklist({
             ))}
           </ul>
         </>
+  );
+
+  return (
+    <div>
+      {replaced ? (
+        <>
+          <p style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text-2)", margin: "0 0 12px" }}>
+            Their checklist is now on the <a href="?tab=steps">Steps tab</a>.
+          </p>
+          {list && (
+            <details style={{ marginBottom: 14 }}>
+              <summary style={{ cursor: "pointer", fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text-3)" }}>
+                The old list ({done} of {checklist.length} ticked)
+              </summary>
+              {list}
+            </details>
+          )}
+        </>
+      ) : (
+        list
       )}
 
-      {checklist.length === 0 && (
+      {checklist.length === 0 && !replaced && (
         <p style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text-3)", margin: "0 0 12px" }}>
           No checklist yet — one is created automatically when this client becomes Active.
         </p>
       )}
 
       <div className="row-2" style={{ marginBottom: 12 }}>
-        <div style={{ display: "flex", gap: 6 }}>
+        {!replaced && <div style={{ display: "flex", gap: 6 }}>
           <input
             value={newLabel}
             onChange={(e) => setNewLabel(e.target.value)}
@@ -179,7 +200,7 @@ export function OnboardingChecklist({
           <button type="button" className="btn" onClick={addStep} disabled={busy || !newLabel.trim()}>
             Add
           </button>
-        </div>
+        </div>}
 
         {templates.length > 0 && (
           <div style={{ display: "flex", gap: 6 }}>

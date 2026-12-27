@@ -43,6 +43,8 @@ const ALLOWED_PREFIXES: Record<ProfileRole, string[]> = {
     "/app/my-clients",
     "/app/tools",
     "/app/journey",
+    // 0088: the stages, read-only for them (the handbook).
+    "/app/system",
     "/app/guidelines",
     "/app/my-portfolio",
     "/app/messages",

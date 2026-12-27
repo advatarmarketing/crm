@@ -13,6 +13,7 @@ import { SchedulePanel, type ScheduleEntry, type ClientChoice, type EventCategor
 import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
 import { withTaskExtras, withTaskPositions, withTaskPriorities } from "@/lib/tasks";
 import { PinnedTodos } from "@/components/PinnedTodos";
+import { MyStepsServer } from "@/components/system/MyStepsServer";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { MonthCalendar } from "@/components/MonthCalendar";
 import { BarChart } from "@/components/BarChart";
@@ -372,6 +373,9 @@ export default async function DashboardPage() {
       {/* The video schedule's deadlines, worst first, before anything
           else on the page. RLS scopes it to this person's clients. */}
       <DueFromYou role="team" />
+
+      {/* 0088: the System steps they own that are late or due. */}
+      {user && <MyStepsServer supabase={supabase} me={{ id: user.id }} />}
 
       {/* 0073: the daily tasks group pinned from To-do > Daily tasks. */}
       <DailyPinned supabase={supabase} />

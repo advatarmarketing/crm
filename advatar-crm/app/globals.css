@@ -7009,3 +7009,104 @@ textarea.vsl-input {
 .todo-list[data-dragging] { user-select: none; }
 .todo-list[data-dragging] .todo-row:not([data-drag]) { transition: transform 0.12s; }
 .todo-row[data-drag] { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14); position: relative; z-index: 1; }
+
+/* 0088: The System (stages, steps, My steps today) */
+.sy { display: flex; flex-direction: column; gap: 18px; max-width: 860px; }
+.sy-line { position: relative; list-style: none; margin: 0; padding: 2px 2px 8px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: thin; }
+.sy-line li { flex: 1 0 64px; }
+.sy-node { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; padding: 8px 3px; background: none; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer; color: var(--text-3); font-family: var(--font-body); }
+.sy-node:hover { background: var(--surface-2); }
+.sy-node[aria-pressed="true"] { border-color: var(--border-2); background: var(--surface); color: var(--text-1); }
+.sy-node:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sy-num { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; border: 2px solid var(--border-2); }
+.sy-node[data-look="open"] .sy-num { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.sy-node[data-look="late"] .sy-num { background: var(--danger-fg); border-color: var(--danger-fg); color: var(--bg); }
+.sy-node[data-look="done"] .sy-num { background: var(--ok-bg); border-color: var(--ok-fg); color: var(--ok-fg); }
+.sy-node[data-look="before"] .sy-num, .sy-node[data-look="closed"] .sy-num { border-style: dashed; }
+.sy-name { font-size: 11.5px; line-height: 1.25; text-align: center; }
+.sy-stage { display: flex; flex-direction: column; gap: 10px; }
+.sy-goal { font-family: var(--font-body); font-size: 14px; color: var(--text-2); margin: 0; line-height: 1.5; }
+.sy-always { font-family: var(--font-body); font-size: 13.5px; color: var(--text-1); background: var(--surface-2); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0; line-height: 1.5; }
+.sy-run-title { font-family: var(--font-body); font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+.sy-bar { display: flex; align-items: center; gap: 10px; font-family: var(--font-body); font-size: 12.5px; color: var(--text-3); margin-bottom: 6px; }
+.sy-bar .cw-meter-bar { flex: 1; }
+.sy-steps { list-style: none; margin: 0; padding: 0; }
+.sy-step { padding: 11px 0; border-top: 1px solid var(--border); }
+.sy-steps > .sy-step:first-child { border-top: 0; }
+.sy-tick { display: flex; gap: 11px; align-items: flex-start; cursor: pointer; }
+.sy-tick input { width: 20px; height: 20px; flex: none; margin: 1px 0 0; accent-color: var(--ok-fg); }
+.sy-tick:has(input:disabled) { cursor: default; }
+.sy-text { font-family: var(--font-body); font-size: 14.5px; line-height: 1.45; color: var(--text-1); }
+.sy-step[data-done] .sy-text, .sy-step[data-skipped] .sy-text { color: var(--text-3); text-decoration: line-through; }
+.sy-must { display: inline-block; margin-left: 7px; padding: 0 7px; font-size: 11px; font-weight: 600; line-height: 1.6; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.sy-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; align-items: baseline; margin: 4px 0 0; font-family: var(--font-body); font-size: 12.5px; color: var(--text-3); }
+.sy-step > .sy-meta, .sy-step > .sy-how, .sy-step > .sy-skip, .sy-step > .sy-error { margin-left: 31px; }
+.sy-context { color: var(--text-1); font-weight: 600; text-decoration: none; }
+.sy-context span { font-weight: 400; color: var(--text-3); }
+.sy-due[data-tone="late"] { color: var(--danger-fg); font-weight: 600; }
+.sy-due[data-tone="today"] { color: var(--warn-fg); font-weight: 600; }
+.sy-open { color: var(--accent); font-weight: 600; text-decoration: none; }
+.sy-linkbtn { background: none; border: 0; padding: 4px 0; font-family: var(--font-body); font-size: 12.5px; color: var(--text-2); text-decoration: underline; cursor: pointer; }
+.sy-linkbtn:disabled { opacity: 0.4; cursor: default; }
+.sy-how { font-family: var(--font-body); font-size: 13px; color: var(--text-2); margin-top: 4px; }
+.sy-how summary { cursor: pointer; font-size: 12.5px; color: var(--text-3); width: fit-content; }
+.sy-how p, .sy-howtext { margin: 4px 0 0; line-height: 1.5; white-space: pre-line; }
+.sy-howtext { font-family: var(--font-body); font-size: 13px; color: var(--text-2); }
+.sy-skip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.sy-skip input { flex: 1 1 200px; }
+.sy-error { font-family: var(--font-body); font-size: 13px; color: var(--danger-fg); margin: 6px 0 0; }
+.sy-finish { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; border-top: 1px solid var(--border); padding-top: 14px; margin-top: 4px; }
+.sy-finish p { font-family: var(--font-body); font-size: 13px; color: var(--text-2); margin: 0; flex: 1 1 220px; }
+.sy-past { font-family: var(--font-body); font-size: 13.5px; color: var(--text-2); margin-top: 8px; }
+.sy-past summary { cursor: pointer; padding: 6px 0; }
+.sy-past details { padding-left: 14px; }
+.sy-who summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; cursor: pointer; font-family: var(--font-body); font-size: 13.5px; color: var(--text-2); list-style: none; }
+.sy-who summary::-webkit-details-marker { display: none; }
+.sy-change { text-decoration: underline; }
+.sy-who form { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 14px; }
+.sy-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; width: 100%; }
+.sy-fields label, .sy-form > label:not(.sy-check), .sy-set label { display: flex; flex-direction: column; gap: 5px; font-family: var(--font-body); font-size: 12.5px; color: var(--text-2); min-width: 0; }
+.sy input:not([type="checkbox"]), .sy select, .sy-form input:not([type="checkbox"]), .sy-form select, .sy-form textarea, .sy-set input, .sy-set select, .sy-skip input { font-family: var(--font-body); font-size: 14px; padding: 9px 11px; border: 1px solid var(--border-2); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-1); width: 100%; min-width: 0; }
+.sy-form textarea { resize: vertical; }
+.sy fieldset, .sy-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.sy legend, .sy-form legend { font-family: var(--font-body); font-size: 12.5px; color: var(--text-2); padding: 0 0 6px; }
+.sy-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid var(--border-2); border-radius: var(--radius-pill); font-family: var(--font-body); font-size: 13px; color: var(--text-2); cursor: pointer; }
+.sy-chip[data-on] { background: var(--accent-soft); border-color: var(--accent-ring); color: var(--text-1); }
+.sy-chip input { accent-color: var(--accent); margin: 0; }
+.sy-set { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; width: 100%; margin-top: 10px; }
+.sy-set label { flex: 1 1 200px; }
+.sy-set p { flex: 1 1 100%; margin: 0; }
+.sy-foot { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.sy-ended { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.sy-waiting { margin-bottom: 22px; }
+.sy-waiting ul { list-style: none; margin: 0; padding: 0; }
+.sy-waiting li { padding: 10px 0; border-top: 1px solid var(--border); font-family: var(--font-body); font-size: 14px; }
+.sy-waiting li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sy-waiting li > div .btn { margin-left: auto; }
+.sy-rows { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sy-row { display: flex; flex-direction: column; gap: 5px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); text-decoration: none; color: var(--text-1); font-family: var(--font-body); font-size: 14px; }
+.sy-row:hover { border-color: var(--border-2); }
+.sy-row[data-late] { border-color: var(--danger-border); }
+.sy-row-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; }
+.sy-row-stage { font-size: 13px; color: var(--text-2); }
+.sy-row-next { font-size: 13px; color: var(--text-3); line-height: 1.45; }
+.sy-row-next em { font-style: normal; color: var(--text-2); }
+.sy-book { margin-bottom: 10px; }
+.sy-book > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; cursor: pointer; font-family: var(--font-body); font-size: 15px; color: var(--text-1); }
+.sy-book > summary span { font-size: 12.5px; color: var(--text-3); }
+.sy-book[open] > summary { margin-bottom: 12px; }
+.sy-book > .sy-goal, .sy-book > .sy-always { margin-bottom: 8px; }
+.sy-booksteps { list-style: none; margin: 8px 0 14px; padding: 0; }
+.sy-booksteps > li { padding: 12px 0; border-top: 1px solid var(--border); }
+.sy-booksteps > li > p:first-child { font-family: var(--font-body); font-size: 14.5px; line-height: 1.45; margin: 0; }
+.sy-bookbtns { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 0; }
+.sy-form { display: flex; flex-direction: column; gap: 14px; padding: 6px 0 12px; align-items: stretch; }
+.sy-form > .btn { align-self: flex-start; }
+.sy-check { display: flex; align-items: center; gap: 9px; font-family: var(--font-body); font-size: 13.5px; color: var(--text-1); }
+.sy-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.sy-formbtns { display: flex; gap: 8px; }
+@media (max-width: 640px) {
+  .sy-line li { flex-basis: 76px; }
+  .sy-name { font-size: 11px; }
+  .sy input:not([type="checkbox"]), .sy select, .sy-form input:not([type="checkbox"]), .sy-form select, .sy-form textarea, .sy-set input, .sy-set select, .sy-skip input { font-size: 16px; }
+}
