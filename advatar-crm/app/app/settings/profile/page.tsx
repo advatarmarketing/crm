@@ -55,6 +55,9 @@ export default async function MyProfilePage() {
       <ProfilePanel profile={editable} />
 
       <div style={{ marginTop: 36, paddingTop: 22, borderTop: "1px solid var(--border)" }}>
+        <Link href="/app/settings/notifications" className="btn" style={{ textDecoration: "none", marginRight: 10 }}>
+          Phone notifications →
+        </Link>
         <Link href="/app/settings/password" className="btn" style={{ textDecoration: "none" }}>
           Change your password →
         </Link>

@@ -234,6 +234,13 @@ async function tellTheTeam({
     actionLabel: "Open the enquiry",
   });
 
+  // 0092: whoever answers new enquiries, or the CEO when nobody's been picked.
+  if (leadId) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (admin as any).rpc("enquiry_arrived", { p_client: leadId, p_title: title, p_body: `${name} · ${phone}` });
+    if (!error) return;
+  }
+
   const { data: ceos } = await admin.from("profiles").select("id").eq("role", "ceo");
 
   const rows = ((ceos ?? []) as { id: string }[]).map((c) => ({

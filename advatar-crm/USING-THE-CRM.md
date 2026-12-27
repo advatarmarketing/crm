@@ -884,6 +884,43 @@ in Vercel as `FATHOM_WEBHOOK_SECRET`, never in a chat.
 
 ---
 
+## Notifications on your phone
+
+Everything in the bell can reach your phone or computer, even when the
+app is closed. It's free.
+
+### Switching on (everyone does this once on each device)
+- **Android or computer:** press **Switch on notifications** on your
+  front page, or open the bell → **Get these on your phone**.
+- **iPhone:** the app has to be on the Home Screen first. The card shows
+  how. Then open it from the new icon and press the button there.
+- Press **Send me a test** to check.
+- Pressed "Don't allow" by mistake? The same page shows how to undo it.
+
+### What you get
+Choose for each thing: **phone, then email if you don't look within an
+hour**, phone only, email only, or just the bell. Quiet hours start at
+9pm and end at 8am; what came in overnight arrives together.
+- Several of the same kind become one: "3 videos need checking".
+- Opening one clears it on your other devices. An iPhone clears the next
+  time you open the app: Apple doesn't let us do it sooner.
+- The lock screen never shows a price, a complaint, a note or what
+  somebody wrote. A shoot shows its time and address to the videographer.
+- Clients choose from five things and never get more than 2 a day.
+- Signing out stops that phone.
+
+### For the CEO: Notifications → Everyone
+- **Is it working?** Both lines should be green. If not, it says what to
+  click in Supabase.
+- **New website enquiries:** who they go to, and the backup. The first
+  person gets it at once, a reminder after 10 minutes, and then the
+  backup is told. Whoever gets it is put on the lead so they can open it.
+  You hear if nobody has replied in one working hour.
+- **Urgent ones can come through quiet hours:** off to start with.
+- **Who's switched on:** how many devices, and the last one that arrived.
+
+---
+
 ## Sales training (Your Journey → Sales training)
 
 For anyone on the **Sales** path, and the CEO.

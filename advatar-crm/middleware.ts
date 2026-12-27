@@ -54,6 +54,9 @@ const ALLOWED_PREFIXES: Record<ProfileRole, string[]> = {
     // A notification's "Watch it": only redirects to their own page
     // for the video (app/app/videos/open, 0065).
     "/app/videos/open",
+    // Phone alerts (0092): the settings, and where tapping one goes.
+    "/app/settings/notifications",
+    "/app/open",
   ],
   // Phase 24: a client's Calendar and To-do live under /app/portal, in
   // the portal's own tab row, rather than on the shared /app/calendar
@@ -62,7 +65,7 @@ const ALLOWED_PREFIXES: Record<ProfileRole, string[]> = {
   // Uploads lives at /app/portal/uploads, inside the prefix they
   // already have, so nothing is added here — one way in rather than
   // two, same reasoning as Calendar and To-do in Phase 24.
-  client: ["/app/portal", "/app/settings/password", "/app/settings/profile", "/app/videos/open"],
+  client: ["/app/portal", "/app/settings/password", "/app/settings/profile", "/app/settings/notifications", "/app/videos/open", "/app/open"],
 };
 
 function isAllowed(role: ProfileRole, pathname: string) {

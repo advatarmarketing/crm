@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { OPENED } from "@/components/alerts/AlertSync";
 
 export interface AppNotification {
   id: string;
@@ -68,7 +69,10 @@ export function NotificationBell({ initial }: { initial: AppNotification[] }) {
     setItems((prev) => prev.map((n) => ({ ...n, read: true }))); // optimistic
 
     const { error } = await supabase.from("notifications").update({ read: true }).in("id", unreadIds);
-    if (!error) router.refresh();
+    if (!error) {
+      window.dispatchEvent(new Event(OPENED));
+      router.refresh();
+    }
   }
 
   return (
@@ -196,6 +200,9 @@ export function NotificationBell({ initial }: { initial: AppNotification[] }) {
               })}
             </ul>
           )}
+          <Link href="/app/settings/notifications" onClick={() => setOpen(false)} style={{ display: "block", padding: "12px", marginTop: 4, borderTop: "1px solid var(--border)", fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text-1)" }}>
+            Get these on your phone
+          </Link>
         </div>
       )}
     </div>
