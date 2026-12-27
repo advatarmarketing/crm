@@ -1,0 +1,55 @@
+import { notFound, redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { CallMode } from "@/components/sales/CallMode";
+import { firstName } from "@/lib/names";
+import { CALL_COLUMNS, loadScript } from "@/lib/sales/load";
+import { answersByField, type CallKind, type SalesCall } from "@/lib/sales/types";
+
+export const dynamic = "force-dynamic";
+
+/** Call mode (0090): the script one part at a time, with a box for each answer. */
+export default async function CallPage({ params, searchParams }: { params: { id: string }; searchParams: { kind?: string } }) {
+  // The generated types don't know 0090 yet.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const supabase = createClient() as any;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const kind: CallKind = searchParams.kind === "meeting" ? "meeting" : "discovery";
+  const [{ data: me }, { data: c }, script, calls, prop] = await Promise.all([
+    supabase.from("profiles").select("role").eq("id", user.id).maybeSingle(),
+    supabase.from("clients").select("id, name, contact_name, contact_phone").eq("id", params.id).maybeSingle(),
+    loadScript(supabase),
+    supabase.from("sales_calls").select(CALL_COLUMNS).eq("client_id", params.id).order("started_at", { ascending: false }).limit(10),
+    supabase.from("proposals").select("id, status, content, proposal_deals!inner(client_id)").eq("proposal_deals.client_id", params.id).neq("status", "superseded").order("created_at", { ascending: false }).limit(1),
+  ]);
+  if (!c || !["ceo", "operations_manager", "staff"].includes(me?.role)) notFound();
+  if (!script.available || !script.rows.some((r) => r.call === kind))
+    return (
+      <main className="page page-md">
+        <h1 className="page-title page-title-accent">Call mode</h1>
+        <p className="access-note">{script.available ? "One more step: run the “sales words” SQL in Supabase to load the scripts." : "Run database update 0090 in Supabase first, then the “sales words”."}</p>
+      </main>
+    );
+  const past = (calls.data ?? []) as SalesCall[];
+  const open = past.find((x) => x.call === kind && !x.finished_at && x.started_by === user.id && Date.now() - Date.parse(x.started_at) < 3 * 3600000) ?? null;
+  const p = prop.data?.[0];
+  const pkg = p?.content?.packages?.find((x: { id: string }) => x.id === p.content.defaultPackage)?.name;
+  return (
+    <CallMode
+      clientId={c.id}
+      kind={kind}
+      script={script.rows}
+      open={open}
+      proposalId={p?.id ?? null}
+      isCeo={me.role === "ceo"}
+      known={{
+        ...answersByField(past.filter((x) => x.id !== open?.id)),
+        ...(c.contact_name?.trim() ? { first_name: firstName(c.contact_name) } : {}),
+        business: c.name?.trim() || "your business",
+        ...(pkg && p.content.recommend?.why ? { package: pkg, reason: p.content.recommend.why } : {}),
+      }}
+    />
+  );
+}

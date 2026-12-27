@@ -22,6 +22,8 @@ const FEATURE: Record<string, string> = {
   caption: "Caption writer",
   builder: "Website & CRM Builder",
   seo: "SEO",
+  proposal: "Proposals drafted from calls",
+  call_review: "Sales call reviews",
 };
 
 export async function AiSpendPanel() {

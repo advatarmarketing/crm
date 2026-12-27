@@ -307,9 +307,37 @@ async function verifyMessages() {
   }
 }
 
+async function verifySales() {
+  console.log("\n--- Sales: calls, reviews and the CEO's approval (0090) ---");
+  for (const email of [TEST_EMAILS.client, TEST_EMAILS.videographer]) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb = (await signInAs(email)) as any;
+    for (const t of ["sales_script", "sales_calls", "proposal_sources", "call_reviews"]) {
+      const { data, error } = await sb.from(t).select("*").limit(5);
+      expectEmpty(`${t}: never received (${email})`, data, error);
+    }
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const staff = (await signInAs(TEST_EMAILS.staff)) as any;
+  const uid = (await staff.auth.getUser()).data.user?.id;
+  const reviews = await staff.from("call_reviews").select("call_id").neq("person_id", uid);
+  expectEmpty("call_reviews: staff only see their own", reviews.data, reviews.error);
+  const calls = await staff.from("sales_calls").select("id").eq("client_id", BETA_CLIENT_ID);
+  expectEmpty("sales_calls: staff never see another client's", calls.data, calls.error);
+  const words = await staff.from("sales_script").update({ say: "x" }).neq("position", -1).select("id");
+  expectRejected("sales_script: only the CEO changes it", words.data, words.error);
+  const fake = await staff.from("sales_calls").insert({ client_id: ACME_CLIENT_ID, call: "discovery" }).select("id");
+  expectRejected("sales_calls: nobody can fake a call", fake.data, fake.error);
+  const sent = await staff.from("proposals").update({ status: "sent" }).eq("status", "draft").is("approved_at", null).select("id");
+  expectRejected("proposals: staff can't send one the CEO hasn't approved", sent.data, sent.error);
+  const ok = await staff.from("proposals").update({ approved_at: new Date().toISOString() }).is("approved_at", null).select("id");
+  expectRejected("proposals: staff can't approve their own", ok.data, ok.error);
+}
+
 async function main() {
   await verifySystem();
   await verifyMessages();
+  await verifySales();
   await verifyVideographer();
   await verifyClient();
   await verifyStaff();

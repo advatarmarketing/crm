@@ -6,6 +6,12 @@ import { NewProposalForm } from "@/components/proposals/NewProposalForm";
 import { TemplatesPanel } from "@/components/proposals/TemplatesPanel";
 import { internalClientIds } from "@/lib/internal-clients";
 import { money } from "@/lib/proposals/pricing";
+import { FollowUps } from "@/components/prospects/FollowUps";
+import { CallsToPlace, type UnplacedCall } from "@/components/prospects/CallsToPlace";
+import { FathomSetup } from "@/components/prospects/FathomSetup";
+import { loadFollowUps } from "@/lib/sales/follow-ups";
+import { matchClient, teamByEmail } from "@/lib/sales/fathom";
+import { requestOrigin } from "@/lib/proposals/origin";
 import { EnquiryList, type Enquiry } from "@/components/prospects/EnquiryList";
 
 export const dynamic = "force-dynamic";
@@ -164,8 +170,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams?: {
   const discovery = (
     <div>
       <p style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text-3)", margin: "0 0 20px" }}>
-        Discovery calls Fathom auto-mapped into a draft client + plan. Nothing here has been
-        confirmed by a person yet — open each one and check it before publishing.
+        Calls that arrive from Fathom go straight to the client they were with. Anything here needs a person to check it.
       </p>
       {rows.length === 0 ? (
         <p style={{ fontFamily: "var(--font-body)", color: "var(--text-3)" }}>
@@ -250,6 +255,25 @@ export default async function ProspectsPage({ searchParams }: { searchParams?: {
     </div>
   );
 
+  // 0090. Before it's run these come back empty and the page is as it was.
+  const followUps = await loadFollowUps(supabase).catch(() => []);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const lost = role === "ceo" ? await (supabase as any).from("fathom_calls").select("id, title, meeting_url, received_at, started_at, invitees, summary").is("client_id", null).eq("source", "webhook").is("dismissed_at", null).not("invitees", "is", null).order("received_at", { ascending: false }).limit(30) : { data: [] };
+  const team = lost.data?.length ? await teamByEmail() : new Map();
+  const unplaced: UnplacedCall[] = await Promise.all(
+    ((lost.data ?? []) as { id: string; title: string | null; meeting_url: string | null; received_at: string; started_at: string | null; invitees: string[]; summary: string | null }[]).map(async (c) => ({
+      id: c.id,
+      title: c.title,
+      url: c.meeting_url,
+      at: c.started_at ?? c.received_at,
+      people: c.invitees.filter((e) => !team.has(e)),
+      summary: c.summary?.replace(/[*#_>`]+/g, "").replace(/\s+/g, " ").trim().slice(0, 220) || null,
+      maybe: (await matchClient(c.invitees, c.started_at, team)).maybe,
+    }))
+  );
+  const fathomOff = role === "ceo" && !lost.error && !process.env.FATHOM_WEBHOOK_SECRET;
+  const dueNow = followUps.filter((f) => f.next && f.next.late >= 0).length;
+
   const tabs: SectionTab[] = [
     {
       key: "enquiries",
@@ -258,7 +282,19 @@ export default async function ProspectsPage({ searchParams }: { searchParams?: {
       content: <EnquiryList enquiries={enquiries} templates={templates.map((t) => ({ id: t.id, name: t.name }))} clients={clients} />,
     },
     { key: "proposals", label: "Proposals", badge: needing.length, content: proposals },
-    { key: "calls", label: "Discovery calls", badge: rows.length, content: discovery },
+    ...(notRun ? [] : [{ key: "follow", label: "Follow-ups", badge: dueNow, content: <FollowUps rows={followUps} /> }]),
+    {
+      key: "calls",
+      label: "Recorded calls",
+      badge: rows.length + unplaced.length,
+      content: (
+        <>
+          {fathomOff && <FathomSetup url={`${requestOrigin()}/api/fathom-webhook`} />}
+          {unplaced.length > 0 && <CallsToPlace calls={unplaced} clients={clients} />}
+          {(rows.length > 0 || (!unplaced.length && !fathomOff)) && discovery}
+        </>
+      ),
+    },
   ];
 
   return (

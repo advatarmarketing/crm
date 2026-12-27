@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { AppNotification } from "@/components/NotificationBell";
 
@@ -66,6 +66,7 @@ function lookFor(kind: string): Look {
   if (kind === "task_assigned") return { label: "New task for you", icon: "📌", tone: "red", action: "See the task" };
   if (kind === "task_updated" || kind === "task_deadline_changed") return { label: "Task changed", icon: "📌", tone: "red", action: "See the task" };
   if (kind === "client_assigned" || kind === "client_created") return { label: "New client", icon: "🤝", tone: "green", action: "Open the client" };
+  if (kind === "meeting") return { label: "Recorded call", icon: "🎙️", tone: "orange", action: "Open it" };
   if (kind === "invoice_paid") return { label: "Payment received", icon: "💷", tone: "green", action: "Open it" };
   return { label: "New notification", icon: "🔔", tone: "orange", action: "Open it" };
 }
@@ -130,7 +131,10 @@ export function NotificationToasts({ userId, from = null }: { userId: string; fr
     };
   }, [supabase, userId, check, push]);
 
-  const current = queue[0] ?? null;
+  // Never over the script while someone is on a call, or on a proposal that's being
+  // shown to a client. They wait, and pop up on the next page.
+  const quiet = /^\/app\/clients\/[^/]+\/call$|^\/app\/prospects\/proposals\/[^/]+\/preview$/.test(usePathname() ?? "");
+  const current = quiet ? null : queue[0] ?? null;
 
   // Keyboard: Escape is Later. Focus lands on the big button.
   useEffect(() => {

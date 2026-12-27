@@ -315,9 +315,8 @@ The last seven days on one screen: new leads, deals won, invoices
 raised and paid, tasks completed, and what's overdue right now.
 
 ### Prospects
-Discovery calls that Fathom sent in automatically and nobody has
-reviewed yet. Open each one and check it before acting on it — nothing
-in there has been confirmed by a person.
+Enquiries, proposals, who to follow up, and any recorded calls the CRM
+couldn't match to a client. See **Sales: from the first call to a yes**.
 
 ### Team
 Invite a new login and set their role. CEO only. There's also a link
@@ -827,6 +826,63 @@ bookings attached to them, the same as the client's **Calendar** tab. Once
 a video is marked posted, it shows on the day it actually went out, even
 if it never had a planned date. If one sits on the wrong day, open the
 video and change **Posted on**.
+
+## Sales: from the first call to a yes
+
+It's all on the lead's page, **Steps** tab, in the box at the top.
+
+### On the call
+1. Press **Start discovery call**. The script shows one part at a time,
+   with their name already in it and a timer.
+2. Type what they say in the boxes. It saves by itself, even if the
+   internet drops for a minute. Closed it by mistake? Press the button
+   again and carry on.
+3. At the end tick the five "are they a good fit" boxes. 5 = good fit.
+   4 = the CEO decides. 3 or less = not yet.
+
+**Start formal meeting** works the same way, with buttons for the
+worries people bring up. Nothing pops up over the script on a call.
+
+### The recording
+If Fathom is switched on, the recording lands on the lead by itself. If
+the CRM isn't sure who it was, it asks the CEO (**Prospects → Recorded
+calls**). No Fathom? Press **Paste a call summary**.
+
+### Draft the proposal
+Press **Draft proposal**. It writes one from what they said: three
+packages, the one we'd pick and why, and three video ideas. Under it:
+- **To decide**: anything about price or a special deal. It never adds
+  or removes these for you.
+- **Still to ask**: what the call didn't answer.
+- **Where each part came from**: their exact words. Anything they didn't
+  say is left out. An idea of ours says "Our idea".
+
+Prices always come from your template. Check the draft before it goes.
+
+### The CEO's approval
+Nobody else can create the client's link until the CEO presses
+**Approve** on the deal. If the draft is changed after that, it needs
+approving again. A version the client can already see can't be changed:
+make a new version. When the CEO creates a link, that is the approval.
+
+### Follow-ups
+**Prospects → Follow-ups** lists everyone with a proposal who hasn't
+said yes: when to message (day 1, 3, 7 and 14), if they've opened it,
+and the message ready to send.
+
+### See how it went
+After a recorded call, press **See how it went**: one thing done well,
+one to do next time, how much you talked, and what was missed. Only the
+person on the call and the CEO can see it.
+
+### Change the scripts
+**System → Sales scripts**. CEO only.
+
+### Switching on Fathom (one time)
+The CEO sees the steps on **Prospects → Recorded calls**. The secret goes
+in Vercel as `FATHOM_WEBHOOK_SECRET`, never in a chat.
+
+---
 
 ## Proposals and payment (Prospects)
 

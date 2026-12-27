@@ -13,6 +13,7 @@ import {
   saveDealAction,
 } from "@/app/app/prospects/proposal-actions";
 import { fill, money } from "@/lib/proposals/pricing";
+import { Approval, type ApprovalState } from "./Approval";
 import { duration, type Report } from "@/lib/proposals/tracking";
 
 export interface DealVersion {
@@ -39,6 +40,10 @@ export interface DealVersion {
   /** The "Let's go" step is switched off: packages only. */
   packagesOnly?: boolean;
   packagesMonthly: { name: string; monthly: number }[];
+  /** 0090: the CEO's OK. Null before the database update is run. */
+  approval: ApprovalState | null;
+  /** Anything about the price that isn't standard. */
+  special: string[];
 }
 
 const STATUS: Record<string, { label: string; tone: string }> = {
@@ -70,6 +75,7 @@ export function DealView({
   acceptance,
   emailOn,
   cardOn,
+  isCeo,
 }: {
   deal: { id: string; business: string; contact: string | null; email: string | null; clientId: string | null; clientName: string | null; status: "open" | "won" | "lost"; notes: string | null };
   versions: DealVersion[];
@@ -79,6 +85,7 @@ export function DealView({
   acceptance: { email: string; package: string; plan: string; total: number; accepted_at: string; ip: string | null } | null;
   emailOn: boolean;
   cardOn: boolean;
+  isCeo: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -213,7 +220,11 @@ export function DealView({
           {versions.map((v) => {
             const st = STATUS[v.status] ?? { label: v.status, tone: "" };
             const locked = Boolean(v.acceptedAt);
-            const live = v.status !== "superseded" && v.status !== "paid";
+            // Until the CEO approves it, only the CEO can make the link.
+            const held = v.status === "draft" && Boolean(v.approval) && !v.approval!.approved && !isCeo;
+            const live = v.status !== "superseded" && v.status !== "paid" && !held;
+            // Once the client can see it, changes go in a new version for the CEO to check.
+            const mayEdit = isCeo || v.status === "draft" || !v.approval;
             return (
               <li key={v.id} data-on={v.id === selectedId ? "true" : undefined}>
                 <div className="pd-v-top">
@@ -231,8 +242,9 @@ export function DealView({
                 </div>
                 <p className="pd-v-prices">{v.choiceText ?? v.packagesMonthly.map((p) => `${p.name} ${money(p.monthly)}/mo`).join(" · ")}</p>
                 {v.packagesOnly && <p className="vm-hint">Packages only: no &ldquo;Let&rsquo;s go&rdquo; at the end. Switch it on in the proposal&rsquo;s Basics.</p>}
+                {v.status === "draft" && v.approval && <Approval id={v.id} state={v.approval} isCeo={isCeo} special={v.special} />}
                 <div className="pd-actions">
-                  {!locked && v.status !== "superseded" && (
+                  {!locked && v.status !== "superseded" && mayEdit && (
                     <Link className="btn" href={`/app/prospects/proposals/${v.id}/edit`}>
                       Edit
                     </Link>
@@ -242,7 +254,7 @@ export function DealView({
                   </Link>
                   {live && (
                     <>
-                      <button type="button" className="btn btn-primary" onClick={() => copyLink(v)} disabled={pending}>
+                      <button type="button" className={v.status === "draft" && v.approval && !v.approval.approved ? "btn" : "btn btn-primary"} onClick={() => copyLink(v)} disabled={pending}>
                         {v.status === "draft" ? "Create link" : "Copy link"}
                       </button>
                       <button type="button" className="btn" onClick={() => copyMessage(v)} disabled={pending}>

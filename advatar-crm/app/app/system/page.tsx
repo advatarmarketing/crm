@@ -4,6 +4,8 @@ import { SectionTabs } from "@/components/SectionTabs";
 import { Handbook } from "@/components/system/Handbook";
 import { OverviewBoard } from "@/components/system/OverviewBoard";
 import { MessageLibrary } from "@/components/system/MessageLibrary";
+import { SalesScript } from "@/components/system/SalesScript";
+import { loadScript } from "@/lib/sales/load";
 import { loadMessageLibrary, loadOverview, loadSystemWords } from "@/lib/system";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +43,10 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
     blurb: role === "ceo" ? "What we do for every client, in order. Change any words here and every open checklist updates." : "What we do for every client, in order. The CEO keeps this up to date.",
     content: <Handbook stages={words.stages} steps={words.steps} hours={words.hours} canEdit={role === "ceo"} />,
   };
+  const script = role === "videographer" ? { available: false, rows: [] } : await loadScript(supabase, role === "ceo");
+  const scripts = script.rows.length
+    ? [{ key: "script", label: "Sales scripts", blurb: role === "ceo" ? "What we say on each call. Change any words here." : "What we say on each call. Open a lead's Steps to run one.", content: <SalesScript rows={script.rows} canEdit={role === "ceo"} /> }]
+    : [];
   const library = await loadMessageLibrary(supabase, role);
   // The CEO also sees the tab when it's empty, as a reminder of what's left to run.
   const messages =
@@ -75,6 +81,7 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
             },
             book,
             ...messages,
+            ...scripts,
           ]}
         />
       )}

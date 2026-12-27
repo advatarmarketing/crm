@@ -5,6 +5,7 @@ import { emailIsConfigured } from "@/lib/email";
 import { formatMoney } from "@/lib/format";
 import { detailsIn, type MessageDraft, type SystemMessage } from "@/lib/message-format";
 import { firstName } from "@/lib/names";
+import { answersByField, type Answers } from "@/lib/sales/types";
 import { requestOrigin } from "@/lib/proposals/origin";
 import { replierOn } from "@/lib/replier-server";
 import { addDays, videoLabel } from "@/lib/videos";
@@ -107,6 +108,19 @@ export async function loadMessageDraft(supabase: Db, me: { id: string; role: str
     if (last) put("first_video_by", dayOf(new Date(Date.parse(last.starts_at) + 3 * 86400000)));
   }
   if (s.signed_on) for (const n of [3, 7, 14]) put(`day_${n}`, keyDay(addDays(s.signed_on, n)));
+
+  if (wants("goal", "problem", "decision_maker", "idea")) {
+    // What they told us on the call, and the first idea in their proposal (0090).
+    const [calls, made] = await Promise.all([
+      supabase.from("sales_calls").select("answers").eq("client_id", clientId).order("started_at", { ascending: false }).limit(6),
+      wants("idea") ? supabase.from("proposals").select("content, proposal_deals!inner(client_id)").eq("proposal_deals.client_id", clientId).neq("status", "draft").order("created_at", { ascending: false }).limit(1) : { data: [] },
+    ]);
+    const said = answersByField((calls.data ?? []) as { answers: Answers }[]);
+    // A long answer would read oddly inside a message, so the person words that one.
+    for (const k of ["goal", "problem", "decision_maker"]) if (said[k] && said[k].length <= 90 && !said[k].includes("\n")) put(k, said[k].replace(/[.!]+$/, ""));
+    const ideas = (made.data?.[0]?.content?.slides as { id: string; headlines?: string[] }[] | undefined)?.find((x) => x.id === "ideas");
+    put("idea", ideas?.headlines?.[0]);
+  }
 
   let proposal = ((props.data ?? []) as { code: string }[])[0];
   if (!proposal && wants("proposal_link")) {

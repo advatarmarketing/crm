@@ -3,11 +3,21 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DealView, type DealVersion } from "@/components/proposals/DealView";
 import { buildReport, type TrackRow } from "@/lib/proposals/tracking";
+import { ProposalSources } from "@/components/proposals/ProposalSources";
+import type { Sources } from "@/lib/sales/types";
 import { requestOrigin } from "@/lib/proposals/origin";
 import { emailIsConfigured } from "@/lib/email";
 import { cardPaymentsOn } from "@/lib/stripe-checkout";
-import { money, totals } from "@/lib/proposals/pricing";
+import { listPrice, money, totals } from "@/lib/proposals/pricing";
 import type { Choice, ProposalContent } from "@/lib/proposals/content";
+
+/** 0090's columns. Read on their own, so the page still works before it's run. */
+async function approvalsOf(supabase: ReturnType<typeof createClient>, dealId: string) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any).from("proposals").select("id, approval_asked_at, approved_at, approval_note").eq("deal_id", dealId);
+  if (error) return null;
+  return new Map((data as { id: string; approval_asked_at: string | null; approved_at: string | null; approval_note: string | null }[]).map((r) => [r.id, r]));
+}
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +66,17 @@ export default async function DealPage({ params, searchParams }: { params: { id:
     acceptance = acc.data as typeof acceptance;
   }
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const [approvals, me, src] = await Promise.all([
+    approvalsOf(supabase, d.id),
+    supabase.from("profiles").select("role").eq("id", user?.id ?? "").maybeSingle(),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    selected ? (supabase as any).from("proposal_sources").select("facts, ask, decide").eq("proposal_id", selected.id).maybeSingle() : { data: null },
+  ]);
+  const isCeo = (me.data as { role?: string } | null)?.role === "ceo";
+
   const origin = requestOrigin();
   const versions: DealVersion[] = rows.map((r) => {
     const content = r.content as ProposalContent;
@@ -82,6 +103,12 @@ export default async function DealPage({ params, searchParams }: { params: { id:
       emailProblem: r.email_problem,
       emailedAt: r.emailed_at,
       packagesOnly: content.cta === false,
+      approval: approvals?.has(r.id) ? { asked: approvals.get(r.id)!.approval_asked_at, approved: approvals.get(r.id)!.approved_at, note: approvals.get(r.id)!.approval_note } : null,
+      special: [
+        content.commission?.enabled && `${content.commission.salePct}% of each sale for ${content.commission.pricePct}% off`,
+        content.tester?.enabled && "first month tester",
+        content.packages.some((p) => p.enabled && content.finalPrice?.[p.id] != null && content.finalPrice[p.id]! < listPrice(content, p.id)) && "a price below our list price",
+      ].filter((x): x is string => Boolean(x)),
       choiceText: choice && t ? `${content.packages.find((p) => p.id === choice.package)?.name ?? choice.package}, ${choice.plan === "upfront" ? "3 months upfront" : "monthly"} (${t.tester ? `first month ${money(t.tester.firstMonth)}, then ` : ""}${money(t.monthly)}/month${t.oneOff > 0 ? ` + ${money(t.oneOff)} one-off` : ""})` : null,
       packagesMonthly: content.packages.filter((p) => p.enabled).map((p) => ({ name: p.name, monthly: totals(content, { package: p.id, plan: "monthly", extras: {} }).monthly })),
     };
@@ -103,7 +130,9 @@ export default async function DealPage({ params, searchParams }: { params: { id:
         acceptance={acceptance}
         emailOn={emailIsConfigured()}
         cardOn={cardPaymentsOn()}
+        isCeo={isCeo}
       />
+      {src.data && <ProposalSources sources={src.data as Sources} />}
     </main>
   );
 }

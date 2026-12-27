@@ -83,6 +83,8 @@ export const contentSchema = z.object({
     })
     .optional(),
   ctaOffNote: text(300).optional(),
+  recommend: z.object({ why: text(300) }).optional(),
+  approvals: z.object({ essentials: z.boolean().optional(), growth: z.boolean().optional(), accelerator: z.boolean().optional() }).optional(),
 });
 
 export function parseContent(raw: unknown): { ok: true; content: ProposalContent } | { ok: false; error: string } {

@@ -7,7 +7,7 @@
  * saved proposal and the client's choice.
  */
 
-import { GROUPS, PACKAGE_IDS, type Choice, type Extra, type Group, type Line, type PackageId, type ProposalContent, type Slide } from "./content";
+import { GROUPS, NO_APPROVAL_TEXT, PACKAGE_IDS, type Choice, type Extra, type Group, type Line, type PackageId, type ProposalContent, type Slide } from "./content";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -306,6 +306,9 @@ export function fill(text: string, values: Record<string, string>): string {
   return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k: string) => (k in values ? values[k] : m));
 }
 
+/** The agreement's APPROVALS heading and the words under it, up to the next empty line. */
+export const APPROVALS = /^((?:\d+\.\s*)?APPROVALS?)[ \t]*\r?\n(?:(?!\r?\n[ \t]*\r?\n)[\s\S])*/im;
+
 export function contractText(
   content: ProposalContent,
   choice: Choice,
@@ -314,7 +317,10 @@ export function contractText(
 ): string {
   const t = totals(content, choice);
   const pkg = content.packages.find((p) => p.id === choice.package)?.name ?? choice.package;
-  return fill(content.contract, {
+  // The APPROVALS paragraph follows what they're buying (0090).
+  const contract =
+    content.approvals?.[choice.package] === false ? content.contract.replace(APPROVALS, (_, head: string) => `${head}\n${NO_APPROVAL_TEXT}`) : content.contract;
+  return fill(contract, {
     business: who.business,
     contact: who.contact || who.business,
     email: who.email || "email to be confirmed",

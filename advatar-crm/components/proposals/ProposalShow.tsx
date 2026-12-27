@@ -419,7 +419,7 @@ export function ProposalShow({
                         aria-pressed={on}
                         onClick={() => pickPackage(p.id)}
                       >
-                        {p.id === content.defaultPackage && pkgs.length > 1 && <span className="pp-pop">Most popular</span>}
+                        {p.id === content.defaultPackage && pkgs.length > 1 && <span className="pp-pop">{content.recommend ? "Our pick for you" : "Most popular"}</span>}
                         {discountFactor(content, p.id) < 1 && (
                       <span className="pp-off">
                         {content.tester?.enabled ? "1st month " : ""}
@@ -459,11 +459,16 @@ export function ProposalShow({
                     );
                   })}
                 </div>
+                {content.recommend?.why && (
+                  <p className="pp-why pp-in" style={{ ["--d" as string]: 6 }}>
+                    <b>Why {content.packages.find((p) => p.id === content.defaultPackage)?.name}?</b> {content.recommend.why}
+                  </p>
+                )}
               </section>
             )}
 
             {current && current.kind === "topic" && (
-              <section className="pp-topic">
+              <section className="pp-topic" data-plain={current.media.length === 0 || undefined}>
                 <div className="pp-topic-text">
                   <p className="pp-kicker pp-in" style={{ ["--d" as string]: 0 }}>
                     {current.kicker}
@@ -487,13 +492,13 @@ export function ProposalShow({
                     ))}
                   </div>
                 </div>
-                <div className={`pp-mosaic pp-mosaic-${Math.min(current.media.length, 6)}`}>
+                {current.media.length > 0 && <div className={`pp-mosaic pp-mosaic-${Math.min(current.media.length, 6)}`}>
                   {current.media.map((m, i) => (
                     <div key={i} className="pp-in" style={{ ["--d" as string]: 2 + i }}>
                       <MediaBox m={m} preview={preview} />
                     </div>
                   ))}
-                </div>
+                </div>}
               </section>
             )}
 
