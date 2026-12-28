@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { plainError } from "@/lib/system-format";
@@ -58,7 +59,7 @@ export function CheckList({ list, clientId, subjectId, title, items, done, folde
       if (on && rows.every((r) => r.id === id || ticked.has(r.id))) onAll?.();
     } catch (e) {
       flip(!on);
-      setError(e instanceof Error && !/fetch/i.test(e.message) ? e.message : "That didn't save. Check your internet and try again.");
+      setError(e instanceof Error && !/fetch/i.test(e.message) ? plain(e) : "That didn't save. Check your internet and try again.");
     }
   }
 

@@ -384,7 +384,7 @@ function AddTask({ groupId, onError }: { groupId: string; onError: (e: string | 
       ...all,
       { id: r.task.id, group_id: groupId, text: text.trim(), amount: g?.amount ?? null, unit: g?.unit ?? null, position: r.task.position, created_at: r.task.created_at, removed_at: null },
     ]);
-    setText("");
+    setText((now) => (now === text ? "" : now));
   };
   return (
     <div className="dl-add">

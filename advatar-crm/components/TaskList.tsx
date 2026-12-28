@@ -40,6 +40,7 @@ export function TaskList({ initialTasks }: { initialTasks: Task[] }) {
           }}
         >
           <input
+              aria-label="Done"
             type="checkbox"
             checked={task.done}
             onChange={(e) => toggleDone(task.id, e.target.checked)}

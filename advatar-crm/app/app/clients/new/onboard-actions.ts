@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logActivity } from "@/lib/activity";
@@ -204,7 +205,7 @@ export async function createOnboardedClientAction(input: CreateOnboardedInput): 
     service: input.service.trim() || null,
     next_action: "Fill in what the meeting didn't cover, then publish the content plan.",
   } as never);
-  if (insertError) return { error: insertError.message };
+  if (insertError) return { error: plain(insertError) };
 
   const problems: string[] = [];
 

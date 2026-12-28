@@ -1,7 +1,10 @@
+import { early } from "@/lib/early";
+import { todayKey } from "@/lib/videos";
+import { plain } from "@/lib/plain-error";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
-import { withTaskExtras, withTaskPositions, withTaskPriorities } from "@/lib/tasks";
+import { withTaskEverything } from "@/lib/tasks";
 import { PersonPicker, type Person } from "@/components/PersonPicker";
 import { StatTile } from "@/components/StatTile";
 import { NoteTodoList } from "@/components/notes/NoteTodoList";
@@ -66,6 +69,9 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
     taskQuery = taskQuery.eq("assigned_to", selectedPerson);
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const dailySoon = early(loadDaily(supabase as any).catch(() => ({ ready: false, groups: [], tasks: [], checks: [] })));
+  const notesSoon = early(!everyone && selectedPerson === user.id ? loadNoteTodos(supabase, user.id) : Promise.resolve([]));
   const [{ data: tasks, error: tasksError }, { data: clients }, { data: people }] = await Promise.all([
     taskQuery,
     supabase.from("clients").select("id, name").order("name"),
@@ -86,7 +92,9 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
   }));
   const personNameById = new Map(personList.map((p) => [p.id, p.name]));
 
-  const { tasks: prioritised, priorityAvailable } = await withTaskPriorities<TodoEntry>(
+  // Asked for together: priorities, 0074's links and pins (whether you've
+  // pinned it to your dashboard), and 0086's order this person dragged.
+  const { tasks: entries, priorityAvailable, pinsAvailable, orderAvailable } = await withTaskEverything<TodoEntry>(
     supabase,
     ((tasks ?? []) as unknown as TodoEntry[]).map((t) => ({
       ...t,
@@ -94,10 +102,6 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
       personName: t.assigned_to ? personNameById.get(t.assigned_to) ?? null : null,
     }))
   );
-  // 0074: each to-do's link, and whether you've pinned it to your dashboard.
-  const { tasks: withExtras, pinsAvailable } = await withTaskExtras(supabase, prioritised);
-  // 0086: the order this person has dragged their list into.
-  const { tasks: entries, orderAvailable } = await withTaskPositions(supabase, withExtras);
 
   const open = entries.filter((t) => !t.done);
   const today = startOfToday();
@@ -113,7 +117,7 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
   // Empty rather than an error when 0032 has not been run yet.
   const { items: noteTodos, detailsAvailable: noteDetails } = await withNoteItemDetails(
     supabase,
-    !everyone && !lookingAtSomeoneElse ? await loadNoteTodos(supabase, user.id) : []
+    await notesSoon
   );
   const whose = lookingAtSomeoneElse ? personNameById.get(selectedPerson) ?? "them" : null;
 
@@ -122,10 +126,9 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
   const showClientLink = role !== "videographer" && role !== "client";
 
   // Daily tasks (0073): always the signed-in person's own, private.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const daily = await loadDaily(supabase as any).catch(() => ({ ready: false, groups: [], tasks: [], checks: [] }));
+  const daily = await dailySoon;
   const activeDaily = daily.groups.find((g) => g.active);
-  const serverDay = new Date().toISOString().slice(0, 10);
+  const serverDay = todayKey();
 
   return (
     <main className="page">
@@ -172,7 +175,7 @@ export default async function TodoPage({ searchParams }: { searchParams: { perso
                     margin: "0 0 20px",
                   }}
                 >
-                  The to-do list could not be loaded: {tasksError.message}
+                  The to-do list could not be loaded: {plain(tasksError)}
                 </p>
               )}
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { MonthCalendar, type CalendarEditor, type CalendarMarker, type MarkerAction } from "@/components/MonthCalendar";
@@ -83,7 +84,7 @@ export function ClientCalendarPanel({
       if (cancelled) return;
 
       if (eventsError) {
-        setError(eventsError.message);
+        setError(plain(eventsError));
         setEvents([]);
         return;
       }

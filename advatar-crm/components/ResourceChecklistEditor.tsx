@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -43,6 +44,7 @@ export function ResourceChecklistEditor({
   const router = useRouter();
 
   async function addSteps() {
+    if (busy) return;
     // A pasted block becomes one step per line, with bullet
     // characters and numbering stripped — that's how the text
     // arrives from a doc.
@@ -70,7 +72,7 @@ export function ResourceChecklistEditor({
     setBusy(false);
 
     if (insertError || !data) {
-      setError(insertError?.message ?? "Could not add those.");
+      setError((insertError && plain(insertError)) ?? "Could not add those.");
       return;
     }
 
@@ -86,7 +88,7 @@ export function ResourceChecklistEditor({
     const { error: deleteError } = await supabase.from("resource_checklist_items").delete().eq("id", id);
     if (deleteError) {
       setSteps(prev);
-      setError(deleteError.message);
+      setError(plain(deleteError));
       return;
     }
     router.refresh();

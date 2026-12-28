@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -118,6 +119,7 @@ export function ResourcesPanel({
   }
 
   async function add() {
+    if (busy) return;
     if (!title.trim()) {
       setError("Give it a title.");
       return;
@@ -152,7 +154,7 @@ export function ResourcesPanel({
     setBusy(false);
 
     if (insertError || !data) {
-      setError(insertError?.message ?? "Could not save that.");
+      setError((insertError && plain(insertError)) ?? "Could not save that.");
       return;
     }
 
@@ -188,7 +190,7 @@ export function ResourcesPanel({
 
     if (failed?.error) {
       setResources(resources);
-      setError(failed.error.message);
+      setError(plain(failed.error));
       return;
     }
     router.refresh();
@@ -211,7 +213,7 @@ export function ResourcesPanel({
 
     if (updateError) {
       setResources(prev);
-      setError(updateError.message);
+      setError(plain(updateError));
       return;
     }
     setEditingId(null);
@@ -224,7 +226,7 @@ export function ResourcesPanel({
     const { error: deleteError } = await supabase.from("resources").delete().eq("id", id);
     if (deleteError) {
       setResources(prev);
-      setError(deleteError.message);
+      setError(plain(deleteError));
       return;
     }
     router.refresh();
@@ -417,12 +419,14 @@ export function ResourcesPanel({
           >
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
               <input
+              aria-label="Title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Title, e.g. How we edit a Reel"
                 style={{ ...field, flex: "2 1 200px" }}
               />
-              <select value={kind} onChange={(e) => setKind(e.target.value as ResourceKind)} style={{ ...field, flex: "1 1 120px" }}>
+              <select
+              aria-label="What kind it is" value={kind} onChange={(e) => setKind(e.target.value as ResourceKind)} style={{ ...field, flex: "1 1 120px" }}>
                 {KINDS.map((k) => (
                   <option key={k} value={k}>
                     {KIND_LABEL[k]}
@@ -545,8 +549,10 @@ function EditForm({
   return (
     <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} style={{ ...field, flex: "2 1 200px" }} />
-        <select value={kind} onChange={(e) => setKind(e.target.value as ResourceKind)} style={{ ...field, flex: "1 1 120px" }}>
+        <input
+              aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} style={{ ...field, flex: "2 1 200px" }} />
+        <select
+              aria-label="What kind it is" value={kind} onChange={(e) => setKind(e.target.value as ResourceKind)} style={{ ...field, flex: "1 1 120px" }}>
           {KINDS.map((k) => (
             <option key={k} value={k}>
               {KIND_LABEL[k]}

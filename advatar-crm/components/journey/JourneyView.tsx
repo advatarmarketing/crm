@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -121,7 +122,7 @@ export function JourneyView({
       const { error: e } = await supabase.from("journey_ticks").delete().eq("profile_id", person.id).eq("level_id", level.id).eq("step_id", stepId);
       if (e) {
         setTicks(prev);
-        setError(e.message);
+        setError(plain(e));
       }
       return;
     }
@@ -130,7 +131,7 @@ export function JourneyView({
     const { error: e } = await supabase.from("journey_ticks").insert({ profile_id: person.id, level_id: level.id, step_id: stepId, status });
     if (e) {
       setTicks(prev);
-      setError(e.message);
+      setError(plain(e));
     }
   }
 
@@ -138,7 +139,7 @@ export function JourneyView({
     setError(null);
     const { error: e } = await supabase.from("journey_ticks").update({ evidence } as never).eq("profile_id", person.id).eq("level_id", level.id).eq("step_id", stepId);
     if (e) {
-      setError(e.message);
+      setError(plain(e));
       return false;
     }
     setTicks((ts) => ts.map((x) => (x.level_id === level.id && x.step_id === stepId ? { ...x, evidence } : x)));
@@ -167,7 +168,7 @@ export function JourneyView({
     const { error: e } = await supabase.from("journey_ticks").update({ status: "confirmed" }).eq("profile_id", person.id).eq("level_id", level.id).eq("step_id", stepId);
     if (e) {
       setTicks(prev);
-      setError(e.message);
+      setError(plain(e));
     }
   }
 
@@ -175,7 +176,7 @@ export function JourneyView({
     if (!confirm(`Move ${person.name} to ${level.title}?`)) return;
     setError(null);
     const { error: e } = await supabase.from("journey_members").update({ level_id: level.id }).eq("profile_id", person.id);
-    if (e) return setError(e.message);
+    if (e) return setError(plain(e));
     setLevelId(level.id);
     router.refresh();
   }
@@ -357,7 +358,7 @@ export function JourneyView({
             .select("id, kind, url, title, note, level_id, added_at")
             .single();
           if (res.error || !res.data) {
-            setError(res.error?.message ?? "Couldn't add the video.");
+            setError((res.error && plain(res.error)) ?? "Couldn't add the video.");
             return false;
           }
           setVideos((vs) => [...vs, res.data as JourneyVideo]);
@@ -365,7 +366,7 @@ export function JourneyView({
         }}
         onRemove={async (id) => {
           const { error: e } = await supabase.from("journey_videos").delete().eq("id", id);
-          if (e) return setError(e.message);
+          if (e) return setError(plain(e));
           setVideos((vs) => vs.filter((x) => x.id !== id));
         }}
         whose={mode === "self" ? "Your" : `${person.name.split(" ")[0]}'s`}

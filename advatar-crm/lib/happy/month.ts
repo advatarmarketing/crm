@@ -1,3 +1,4 @@
+import { plain } from "@/lib/plain-error";
 import "server-only";
 import { loadDelivered } from "@/lib/delivered";
 import { makeReport } from "@/lib/performance/make";
@@ -54,7 +55,7 @@ export async function draftMonthReports(admin: Db, now: Date, until: number): Pr
       ? await admin.from("month_packs").update({ tries: pack.tries + 1, tried_at: at }).eq("client_id", r.client_id).eq("period_end", r.period_end).eq("tries", pack.tries).select("client_id")
       : await admin.from("month_packs").insert({ client_id: r.client_id, period_end: r.period_end, tries: 1, tried_at: at }).select("client_id");
     if (claim.error || !claim.data?.length) continue;
-    const res = await draftFor(admin, admin, { clientId: r.client_id, from: r.period_start, to: r.period_end, userId: null }).catch((e) => ({ error: e instanceof Error ? e.message : "It failed.", id: undefined }));
+    const res = await draftFor(admin, admin, { clientId: r.client_id, from: r.period_start, to: r.period_end, userId: null }).catch((e) => ({ error: e instanceof Error ? plain(e) : "It failed.", id: undefined }));
     const why = res.id ? null : /no videos/i.test(res.error ?? "") ? "None of this month's videos have numbers yet. Add them on Performance, then draft it there." : "It didn't work this time. It'll try again tomorrow, or draft it on Performance.";
     await admin.rpc("month_drafted", { p_client: r.client_id, p_end: r.period_end, p_report: res.id ?? null, p_problem: why });
     if (res.id) made += 1;

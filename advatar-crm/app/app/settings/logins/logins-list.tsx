@@ -302,7 +302,7 @@ function LoginItem({ login }: { login: LoginRow }) {
         </div>
 
         {(login.manageable || login.previewable) && (
-          <div style={{ display: "flex", gap: 8, flexShrink: 0, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", maxWidth: "100%" }}>
             {login.previewable && (
               <button
                 type="button"

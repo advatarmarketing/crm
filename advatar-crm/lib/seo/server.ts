@@ -1,3 +1,4 @@
+import { plain } from "@/lib/plain-error";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { GoogleError, inspectUrl, listProperties, matchProperty, searchAnalytics, serviceKey, sitemaps, type IndexStatus, type SitemapInfo } from "@/lib/seo/google";
@@ -98,7 +99,7 @@ export async function seoSites(db: Db = createAdminClient(), q: { clientId?: str
   if (q.clientId) query = query.eq("build_projects.client_id", q.clientId);
   if (q.siteId) query = query.eq("id", q.siteId);
   const { data, error } = await query;
-  if (error) return { sites: [], error: /column|schema cache|does not exist/i.test(error.message ?? "") ? NEED_0082 : error.message };
+  if (error) return { sites: [], error: /column|schema cache|does not exist/i.test(error.message ?? "") ? NEED_0082 : plain(error) };
   return { sites: ((data ?? []) as Db[]).map(toSite).filter((s) => s.url && s.role === "site"), error: null };
 }
 
@@ -205,7 +206,7 @@ export async function connectSearch(siteId: string): Promise<R<{ status: string;
     props = (await listProperties()).map((p) => p.siteUrl);
   } catch (e) {
     await db.from("build_sites").update({ gsc_status: "error", gsc_checked_at: now }).eq("id", siteId);
-    return { ok: false, error: e instanceof GoogleError ? e.message : "Couldn't reach Google. Try again in a moment." };
+    return { ok: false, error: e instanceof GoogleError ? plain(e) : "Couldn't reach Google. Try again in a moment." };
   }
   const property = matchProperty(site.url!, props);
   if (!property) {

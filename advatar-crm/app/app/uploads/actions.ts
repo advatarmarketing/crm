@@ -1,5 +1,7 @@
 "use server";
 
+import { todayKey } from "@/lib/videos";
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -122,7 +124,7 @@ export async function submitWorkAction(input: SubmitWorkInput): Promise<SubmitWo
     if (createError && /row-level security/i.test(createError.message) && visibility === "team_and_client") {
       return { ok: false, error: "You can’t send videos straight to the client. Choose “CEO and team only” and they’ll send it on once it’s approved." };
     }
-    return { ok: false, error: createError?.message ?? "Could not save that." };
+    return { ok: false, error: (createError && plain(createError)) ?? "Could not save that." };
   }
 
   const submissionId = (created as { id: string }).id;
@@ -136,7 +138,7 @@ export async function submitWorkAction(input: SubmitWorkInput): Promise<SubmitWo
   });
 
   if (versionError) {
-    return { ok: false, error: `Saved, but the link didn't attach: ${versionError.message}` };
+    return { ok: false, error: `Saved, but the link didn't attach: ${plain(versionError)}` };
   }
 
   // 0042's columns, written separately and allowed to fail: before the
@@ -211,7 +213,7 @@ export async function planSlotsAction(clientId: string): Promise<PlanSlotChoice[
     .order("publish_on", { ascending: true, nullsFirst: false });
 
   if (!scheduleError) {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayKey();
     const rows = (scheduled ?? []) as {
       id: string;
       publish_on: string | null;
@@ -296,7 +298,7 @@ export async function shareWithClientAction(submissionId: string): Promise<Submi
     .select("id, title, client_id, planner_slot_id")
     .maybeSingle();
 
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: plain(error) };
   if (!updated) return { ok: false, error: "You don't have permission to share that." };
 
   const row = updated as {

@@ -1,5 +1,7 @@
 "use server";
 
+import { todayKey } from "@/lib/videos";
+import { plain } from "@/lib/plain-error";
 import { createHash } from "crypto";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -125,7 +127,7 @@ export async function submitEnquiry(payload: EnquiryPayload, from: EnquirySource
   // The Leads board sorts on this and the dashboard counts what is
   // overdue, so the promise shows up as work rather than as good
   // intentions.
-  const followUp = new Date(now + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const followUp = todayKey(new Date(now + 2 * 24 * 60 * 60 * 1000));
 
   const lead = {
     name: business,
@@ -192,7 +194,7 @@ export async function submitEnquiry(payload: EnquiryPayload, from: EnquirySource
 }
 
 function sorry(detail: string): string {
-  return `Something went wrong sending that — please try again, or email ${NOTIFY_EMAIL}. (${detail})`;
+  return `That didn't send. Please press it again, or email ${NOTIFY_EMAIL}. (${plain(detail)})`;
 }
 
 /** Notes the send, and clears out anything older than a day. */

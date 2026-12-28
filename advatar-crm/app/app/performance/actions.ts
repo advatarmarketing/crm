@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logActivity } from "@/lib/activity";
@@ -30,7 +31,7 @@ function friendly(message: string, code?: string): string {
   }
   if (code === "23505") return "This video already has a link for that platform. Remove it first to change it.";
   if (/row-level security/i.test(message)) return "You can’t change this client’s results.";
-  return message;
+  return plain({ message, code });
 }
 
 async function signedIn() {

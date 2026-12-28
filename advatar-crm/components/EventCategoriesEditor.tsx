@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -31,6 +32,7 @@ export function EventCategoriesEditor({ initialCategories }: { initialCategories
   const router = useRouter();
 
   async function add() {
+    if (busy) return;
     if (!name.trim()) return;
     setBusy(true);
     setError(null);
@@ -65,7 +67,7 @@ export function EventCategoriesEditor({ initialCategories }: { initialCategories
     const { error: updateError } = await supabase.from("event_categories").update(patch).eq("id", id);
     if (updateError) {
       setCategories(prev);
-      setError(updateError.message);
+      setError(plain(updateError));
       return;
     }
     router.refresh();
@@ -78,7 +80,7 @@ export function EventCategoriesEditor({ initialCategories }: { initialCategories
     const { error: deleteError } = await supabase.from("event_categories").delete().eq("id", id);
     if (deleteError) {
       setCategories(prev);
-      setError(deleteError.message);
+      setError(plain(deleteError));
       return;
     }
     router.refresh();

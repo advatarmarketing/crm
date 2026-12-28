@@ -1,3 +1,4 @@
+import { plain } from "@/lib/plain-error";
 import "server-only";
 import { sendEmail, emailIsConfigured } from "@/lib/email";
 import { siteUrl } from "@/lib/site-url";
@@ -173,7 +174,7 @@ async function sendEmails(admin: Db, ready: boolean, now: Date) {
     .eq("email_pending", true)
     .order("created_at", { ascending: false })
     .limit(200);
-  if (error) return { sent: 0, error: error.message };
+  if (error) return { sent: 0, error: plain(error) };
   const rows = (data ?? []) as Row[];
   if (!rows.length) return { sent: 0 };
 

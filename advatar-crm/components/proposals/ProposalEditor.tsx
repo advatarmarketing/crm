@@ -739,7 +739,8 @@ export function ProposalEditor({
               <p className="pe-help">
                 These fill in for each client: {"{{business}} {{contact}} {{email}} {{date}} {{package}} {{breakdown}} {{plan}} {{monthly}} {{total}}"}. Have the wording checked before relying on it.
               </p>
-              <textarea className="pe-long" rows={26} value={content.contract} maxLength={30000} onChange={(e) => edit((c) => void (c.contract = e.target.value))} />
+              <textarea
+              aria-label="The agreement" className="pe-long" rows={26} value={content.contract} maxLength={30000} onChange={(e) => edit((c) => void (c.contract = e.target.value))} />
             </>
           )}
 

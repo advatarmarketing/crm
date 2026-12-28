@@ -301,6 +301,7 @@ export function VideoSchedule({
   }
 
   async function add(cycle: VideoCycle | null) {
+    if (busy) return;
     setBusy(true);
     setError(null);
     const last = inMonth[inMonth.length - 1]?.publish_on;
@@ -627,6 +628,7 @@ function StartMonth({
   const shownCount = count ?? String(fromPackage);
 
   async function create() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     const res = await createCycleAction(clientId, start, end, Number(shownCount || 0));
@@ -693,6 +695,7 @@ function MonthDates({ cycle, onDone, onError }: { cycle: VideoCycle; onDone: (ch
   const [busy, setBusy] = useState(false);
 
   async function saveDates() {
+    if (busy) return;
     if (start === cycle.starts_on && end === cycle.ends_on) return onDone(false);
     setBusy(true);
     onError(null);

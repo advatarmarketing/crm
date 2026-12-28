@@ -1,5 +1,7 @@
 "use server";
 
+import { todayKey } from "@/lib/videos";
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logActivity } from "@/lib/activity";
@@ -53,7 +55,7 @@ export async function recordUploadedDocument(input: {
     .single();
 
   if (error || !data) {
-    return { error: error?.message ?? "Could not save the document." };
+    return { error: (error && plain(error)) ?? "Could not save the document." };
   }
 
   await logActivity(supabase, {
@@ -170,7 +172,7 @@ export async function deleteDocument(documentId: string, clientId: string): Prom
     .maybeSingle();
 
   const { error } = await supabase.from("documents").delete().eq("id", documentId);
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
 
   // Remove the stored file too, after the row is gone. Order matters:
   // if the row delete fails we haven't destroyed the file, whereas the
@@ -248,7 +250,7 @@ export async function linkFathomMeeting(
     created_by: user.id,
   });
 
-  if (insertError) return { error: insertError.message, success: null };
+  if (insertError) return { error: plain(insertError), success: null };
 
   // Fold the notes into the client's content plan, the same way the
   // webhook does. Best-effort: a mapping failure must not lose the
@@ -311,7 +313,7 @@ export async function addActivityNote(_prev: SimpleState, formData: FormData): P
     actor_id: user.id,
   });
 
-  if (error) return { error: error.message, success: null };
+  if (error) return { error: plain(error), success: null };
 
   revalidatePath(`/app/clients/${clientId}`);
   return { error: null, success: "Note added." };
@@ -343,7 +345,7 @@ export async function addChecklistItem(
     position: (last?.position ?? -1) + 1,
   });
 
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
 
   revalidatePath(`/app/clients/${clientId}`);
   return { error: null };
@@ -386,13 +388,13 @@ export async function applyTaskTemplate(
     return {
       client_id: clientId,
       text: item.text,
-      due_date: due.toISOString().slice(0, 10),
+      due_date: todayKey(due),
       done: false,
     };
   });
 
   const { error } = await supabase.from("tasks").insert(rows);
-  if (error) return { error: error.message, created: 0 };
+  if (error) return { error: plain(error), created: 0 };
 
   await logActivity(supabase, {
     clientId,

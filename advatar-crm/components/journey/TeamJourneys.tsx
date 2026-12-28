@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,7 +24,7 @@ export function TeamJourneys({ rows: initial, paths }: { rows: TeamJourneyRow[];
       : await supabase.from("journey_members").delete().eq("profile_id", row.id);
     if (res.error) {
       setRows(prev);
-      setError(res.error.message);
+      setError(plain(res.error));
       return;
     }
     router.refresh();

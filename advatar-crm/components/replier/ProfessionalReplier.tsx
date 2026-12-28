@@ -81,7 +81,7 @@ export function ProfessionalReplier({
     setError(null);
     start(async () => {
       const res = await generateRepliesAction({ message, clientId: clientId || null, replyingAs: role, channel, extra, mode });
-      if (res.error || !res.run) return setError(res.error ?? "Something went wrong.");
+      if (res.error || !res.run) return setError(res.error ?? "No replies came back. Press it again.");
       setRuns((rs) => [res.run!, ...rs].slice(0, 30));
       setCurrent(res.run);
       requestAnimationFrame(() => document.getElementById("pr-result")?.scrollIntoView({ behavior: "smooth", block: "start" }));

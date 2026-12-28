@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -43,6 +44,7 @@ export function PillarGuide({ view, focusVideo }: { view: GuideView; focusVideo:
   }
 
   async function save() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     const elements = elementsText
@@ -58,7 +60,7 @@ export function PillarGuide({ view, focusVideo }: { view: GuideView; focusVideo:
       : await supabase.from("pillar_guides").insert({ ...row, client_id: client!.id, pillar, stage }).select("*").single();
     setBusy(false);
     if (res.error || !res.data) {
-      setError(res.error?.message ?? "Couldn't save the guide.");
+      setError((res.error && plain(res.error)) ?? "Couldn't save the guide.");
       return;
     }
     setGuide(res.data as typeof guide);
@@ -78,7 +80,7 @@ export function PillarGuide({ view, focusVideo }: { view: GuideView; focusVideo:
       .single();
     setBusy(false);
     if (res.error || !res.data) {
-      setError(res.error?.message ?? "Couldn't start it.");
+      setError((res.error && plain(res.error)) ?? "Couldn't start it.");
       return;
     }
     setRuns((rs) => [res.data as GuideRun, ...rs]);
@@ -95,14 +97,14 @@ export function PillarGuide({ view, focusVideo }: { view: GuideView; focusVideo:
     const { error: e } = await supabase.from("guide_runs").update({ done_steps: done, finished_at: next.finished_at }).eq("id", run.id);
     if (e) {
       setRuns(prev);
-      setError(e.message);
+      setError(plain(e));
     }
   }
 
   async function removeRun(run: GuideRun) {
     if (!confirm("Remove this checklist? The guide itself stays.")) return;
     const { error: e } = await supabase.from("guide_runs").delete().eq("id", run.id);
-    if (e) return setError(e.message);
+    if (e) return setError(plain(e));
     setRuns((rs) => rs.filter((r) => r.id !== run.id));
   }
 

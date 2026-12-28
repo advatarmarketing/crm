@@ -1,3 +1,4 @@
+import { early } from "@/lib/early";
 import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -40,6 +41,7 @@ export default async function PortalVideosPage() {
   const clientId = (profile as { client_id?: string | null } | null)?.client_id ?? null;
   if (!clientId) return null; // see PortalLayout
 
+  const shapesSoon = early(supabase.from("content_videos").select("id, aspect").eq("client_id", clientId));
   const [{ uploads }, schedule, { data: pkgRow, error: pkgError }] = await Promise.all([
     loadUploads(supabase, { clientId, audience: "client" }),
     loadVideos(supabase, { clientId, undated: true }),
@@ -76,7 +78,7 @@ export default async function PortalVideosPage() {
   for (const v of schedule.videos) if (v.submission_id) videoBySubmission.set(v.submission_id, v);
 
   // 0046's shape, on its own so a missing update costs nothing.
-  const { data: shapes } = await supabase.from("content_videos").select("id, aspect").eq("client_id", clientId);
+  const { data: shapes } = await shapesSoon;
   const aspectById = new Map(((shapes ?? []) as { id: string; aspect: string | null }[]).map((a) => [a.id, a.aspect]));
 
   const today = todayKey();

@@ -1,5 +1,6 @@
 "use server";
 
+import { plain as plainWords } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,7 +24,7 @@ function plain(message: string): string {
     return "Approving isn’t switched on yet. Message your team instead and they’ll take care of it.";
   }
   // Raised by client_decide_submission itself, already in plain words.
-  return message.replace(/^.*?ERROR:\s*/i, "");
+  return plainWords(message.replace(/^.*?ERROR:\s*/i, ""));
 }
 
 export async function clientDecideAction(

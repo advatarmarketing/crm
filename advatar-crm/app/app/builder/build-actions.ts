@@ -1,5 +1,6 @@
 "use server";
 
+import { plain as plainWords } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ApiError, connections } from "@/lib/builder/config";
@@ -23,7 +24,7 @@ type Db = any;
 
 function plain(e: unknown): string {
   if (e instanceof ApiError) return e.message;
-  return e instanceof Error ? `Something went wrong: ${e.message.slice(0, 200)}` : "Something went wrong.";
+  return plainWords(e instanceof Error ? e.message.slice(0, 200) : null);
 }
 
 async function ownsJob(jobId: string, projectId?: string): Promise<boolean> {

@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -120,6 +121,7 @@ export function SchedulePanel({
   }
 
   async function addEvent() {
+    if (busy) return;
     if (!title.trim() || !date) {
       setError("A title and a date are needed.");
       return;
@@ -151,7 +153,7 @@ export function SchedulePanel({
     setBusy(false);
 
     if (insertError || !data) {
-      setError(insertError?.message ?? "Could not add that.");
+      setError((insertError && plain(insertError)) ?? "Could not add that.");
       return;
     }
 
@@ -172,7 +174,7 @@ export function SchedulePanel({
     const { error: deleteError } = await supabase.from("schedule_events").delete().eq("id", id);
     if (deleteError) {
       setEvents(prev);
-      setError(deleteError.message);
+      setError(plain(deleteError));
       return;
     }
     router.refresh();
@@ -310,12 +312,14 @@ export function SchedulePanel({
 
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
               <input
+              aria-label="Date"
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 style={{ ...field, flex: "1 1 150px" }}
               />
               <input
+              aria-label="Time (optional)"
                 type="time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
@@ -323,6 +327,7 @@ export function SchedulePanel({
                 style={{ ...field, flex: "1 1 120px" }}
               />
               <select
+              aria-label="What kind of booking"
                 value={categoryId || categories[0]?.id || ""}
                 onChange={(e) => setCategoryId(e.target.value)}
                 style={{ ...field, flex: "1 1 150px" }}
@@ -345,6 +350,7 @@ export function SchedulePanel({
               />
               {clients.length > 0 && (
                 <select
+              aria-label="Which client"
                   value={clientId}
                   onChange={(e) => setClientId(e.target.value)}
                   style={{ ...field, flex: "1 1 160px" }}

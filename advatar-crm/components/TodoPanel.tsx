@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -144,7 +145,7 @@ export function TodoPanel({
     const { error: orderError } = await (supabase as any).rpc("reorder_tasks", { task_ids: ids });
     if (orderError) {
       setTasks(prev);
-      setError(/reorder_tasks/.test(orderError.message) ? "Putting to-dos in order needs one database update (migration 0086)." : orderError.message);
+      setError(/reorder_tasks/.test(orderError.message) ? "Putting to-dos in order needs one database update (migration 0086)." : plain(orderError));
       return;
     }
     router.refresh();
@@ -217,13 +218,14 @@ export function TodoPanel({
     const { error: updateError } = await supabase.from("tasks").update({ done: nextDone }).eq("id", id);
     if (updateError) {
       setTasks(prev);
-      setError(updateError.message);
+      setError(plain(updateError));
       return;
     }
     router.refresh();
   }
 
   async function add() {
+    if (busy) return;
     if (!text.trim()) return;
     setBusy(true);
     setError(null);
@@ -243,7 +245,7 @@ export function TodoPanel({
     setBusy(false);
 
     if (insertError || !data) {
-      setError(insertError?.message ?? "Could not add that.");
+      setError((insertError && plain(insertError)) ?? "Could not add that.");
       return;
     }
 
@@ -252,14 +254,14 @@ export function TodoPanel({
     let pinned = false;
     if (pinNew && pinsAvailable) {
       const { error: pinError } = await pins().insert({ task_id: (data as TodoEntry).id });
-      if (pinError) setError(`Added, but it couldn't be pinned: ${pinError.message}`);
+      if (pinError) setError(`Added, but it couldn't be pinned: ${plain(pinError)}`);
       else pinned = true;
     }
     // `priority` is deliberately not read back: it is left out of the
     // select for the same reason it is left out of every page's, and a
     // new row always starts at the column's default anyway.
     setTasks((prev) => [...prev, { ...(data as TodoEntry), clientName, priority: "normal", pinned }]);
-    setText("");
+    setText((t) => (t === text ? "" : t));
     setDue("");
     setPinNew(false);
     setClientId(fixedClient?.id ?? "");
@@ -282,7 +284,7 @@ export function TodoPanel({
 
     if (updateError) {
       setTasks(prev);
-      setError(updateError.message);
+      setError(plain(updateError));
       return false;
     }
 
@@ -299,7 +301,7 @@ export function TodoPanel({
       : await pins().delete().eq("task_id", id);
     if (pinError) {
       setTasks(prev);
-      setError(pinError.message);
+      setError(plain(pinError));
       return;
     }
     router.refresh();
@@ -312,7 +314,7 @@ export function TodoPanel({
     const { error: deleteError } = await supabase.from("tasks").delete().eq("id", id);
     if (deleteError) {
       setTasks(prev);
-      setError(deleteError.message);
+      setError(plain(deleteError));
       return;
     }
     router.refresh();
@@ -511,10 +513,11 @@ export function TodoPanel({
             value={due}
             onChange={(e) => setDue(e.target.value)}
             title="Due date (optional)"
+            aria-label="Due date (optional)"
             style={{ ...field, flex: "1 1 140px" }}
           />
           {!fixedClient && clients.length > 0 && (
-            <select value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ ...field, flex: "1 1 150px" }}>
+            <select aria-label="Which client" value={clientId} onChange={(e) => setClientId(e.target.value)} style={{ ...field, flex: "1 1 150px" }}>
               <option value="">No client</option>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>

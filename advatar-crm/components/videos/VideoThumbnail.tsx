@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -77,13 +78,13 @@ export function VideoThumbnail({
     const { error: upErr } = await supabase.storage.from(BUCKET).upload(next, f, { contentType: f.type, upsert: false });
     if (upErr) {
       setBusy(null);
-      return setError(/bucket/i.test(upErr.message) ? "Thumbnails aren’t switched on yet: database update 0066 still needs running." : `The upload didn’t work: ${upErr.message}`);
+      return setError(/bucket/i.test(upErr.message) ? "Thumbnails aren’t switched on yet: database update 0066 still needs running." : `The upload didn’t work: ${plain(upErr)}`);
     }
     const { error: setErr } = await supabase.rpc("set_video_thumbnail" as never, { target_video: videoId, path: next, file_name: f.name } as never);
     if (setErr) {
       await supabase.storage.from(BUCKET).remove([next]);
       setBusy(null);
-      return setError(setErr.message);
+      return setError(plain(setErr));
     }
     // The old image isn't needed once the new one is saved.
     if (path && path !== next) await supabase.storage.from(BUCKET).remove([path]);
@@ -99,7 +100,7 @@ export function VideoThumbnail({
     const { error: e } = await supabase.rpc("set_video_thumbnail" as never, { target_video: videoId, path: null, file_name: null } as never);
     if (e) {
       setBusy(null);
-      return setError(e.message);
+      return setError(plain(e));
     }
     await supabase.storage.from(BUCKET).remove([path]);
     setBusy(null);

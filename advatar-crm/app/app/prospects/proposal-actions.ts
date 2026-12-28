@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { defaultContent, DEFAULT_MESSAGE, type ProposalContent } from "@/lib/proposals/content";
@@ -65,14 +66,14 @@ export async function createDealAction(input: {
     .insert({ business_name: business, contact_name: tidy(input.contact, 120) || null, email: email || null, client_id: input.clientId || null, owner_id: user.id })
     .select("id")
     .single();
-  if (error || !deal) return { error: notRun(error?.message) ? NOT_RUN : error?.message ?? "Couldn't create the deal." };
+  if (error || !deal) return { error: notRun(error?.message) ? NOT_RUN : (error && plain(error)) ?? "Couldn't create the deal." };
 
   const { data: prop, error: pErr } = await supabase
     .from("proposals")
     .insert({ deal_id: (deal as { id: string }).id, version: 1, content, message, created_by: user.id })
     .select("id")
     .single();
-  if (pErr || !prop) return { error: pErr?.message ?? "Couldn't create the proposal." };
+  if (pErr || !prop) return { error: (pErr && plain(pErr)) ?? "Couldn't create the proposal." };
   revalidatePath("/app/prospects");
   return { error: null, proposalId: (prop as { id: string }).id, dealId: (deal as { id: string }).id };
 }
@@ -87,7 +88,7 @@ export async function saveProposalAction(id: string, rawContent: unknown, messag
     .update({ content: parsed.content, message: tidy(message, 6000) || null })
     .eq("id", id)
     .select("id, deal_id");
-  if (error) return { error: /accepted/i.test(error.message) ? "The client has accepted this version, so it can't be changed. Make a new version instead." : error.message };
+  if (error) return { error: /accepted/i.test(error.message) ? "The client has accepted this version, so it can't be changed. Make a new version instead." : plain(error) };
   if (!data?.length) return { error: "You can't edit this proposal." };
   revalidatePath(`/app/prospects/deals/${(data[0] as { deal_id: string }).deal_id}`);
   return { error: null };
@@ -115,7 +116,7 @@ export async function saveDealAction(
     })
     .eq("id", id)
     .select("id");
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
   if (!data?.length) return { error: "You can't change this deal." };
   revalidatePath(`/app/prospects/deals/${id}`);
   revalidatePath("/app/prospects");
@@ -137,7 +138,7 @@ export async function markSentAction(id: string): Promise<{ error: string | null
   if (row.status === "draft") {
     const { data: sent, error } = await supabase.from("proposals").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", id).select("id");
     // 0090: the database refuses until the CEO has approved it.
-    if (error) return { error: error.message };
+    if (error) return { error: plain(error) };
     if (!sent?.length) return { error: "You can't send this proposal." };
   }
   await supabase
@@ -165,7 +166,7 @@ export async function newVersionAction(id: string): Promise<{ error: string | nu
     .insert({ deal_id: src.deal_id, version, content: src.content, message: src.message, created_by: user.id })
     .select("id")
     .single();
-  if (error || !data) return { error: error?.message ?? "Couldn't make a new version." };
+  if (error || !data) return { error: (error && plain(error)) ?? "Couldn't make a new version." };
   await supabase.from("proposal_deals").update({ status: "open", updated_at: new Date().toISOString() }).eq("id", src.deal_id).neq("status", "won");
   // Where the words came from goes with them (0090).
   const { data: from } = await supabase.from("proposal_sources").select("facts, ask, decide").eq("proposal_id", id).maybeSingle();
@@ -178,7 +179,7 @@ export async function deleteDraftAction(id: string): Promise<{ error: string | n
   const { supabase, user } = await me();
   if (!user) return { error: "Not signed in." };
   const { data, error } = await supabase.from("proposals").delete().eq("id", id).eq("status", "draft").select("deal_id");
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
   if (!data?.length) return { error: "Only drafts that haven't been sent can be deleted." };
   revalidatePath(`/app/prospects/deals/${(data[0] as { deal_id: string }).deal_id}`);
   return { error: null };
@@ -201,7 +202,7 @@ export async function saveTemplateAction(name: string, rawContent: unknown, mess
       .update({ name: n, content: parsed.content, message: tidy(message, 6000) || null, updated_at: new Date().toISOString() })
       .eq("id", replaceId)
       .select("id");
-    if (error) return { error: error.message };
+    if (error) return { error: plain(error) };
     if (!data?.length) return { error: "You can't change that template." };
     revalidatePath("/app/prospects");
     return { error: null, id: replaceId };
@@ -211,7 +212,7 @@ export async function saveTemplateAction(name: string, rawContent: unknown, mess
     .insert({ name: n, content: parsed.content, message: tidy(message, 6000) || null, created_by: user.id })
     .select("id")
     .single();
-  if (error || !data) return { error: notRun(error?.message) ? NOT_RUN : error?.message ?? "Couldn't save the template." };
+  if (error || !data) return { error: notRun(error?.message) ? NOT_RUN : (error && plain(error)) ?? "Couldn't save the template." };
   revalidatePath("/app/prospects");
   return { error: null, id: (data as { id: string }).id };
 }
@@ -221,7 +222,7 @@ export async function renameTemplateAction(id: string, name: string): Promise<{ 
   const n = tidy(name, 80);
   if (!n) return { error: "Give the template a name." };
   const { data, error } = await supabase.from("proposal_templates").update({ name: n, updated_at: new Date().toISOString() }).eq("id", id).select("id");
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
   if (!data?.length) return { error: "You can't change that template." };
   revalidatePath("/app/prospects");
   return { error: null };
@@ -230,7 +231,7 @@ export async function renameTemplateAction(id: string, name: string): Promise<{ 
 export async function deleteTemplateAction(id: string): Promise<{ error: string | null }> {
   const { supabase } = await me();
   const { data, error } = await supabase.from("proposal_templates").delete().eq("id", id).select("id");
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
   if (!data?.length) return { error: "You can't delete that template." };
   revalidatePath("/app/prospects");
   return { error: null };
@@ -244,14 +245,12 @@ export async function cashReceivedAction(id: string, amount: number, note: strin
   const { supabase, user } = await me();
   if (!user) return { error: "Not signed in." };
   const { error } = await supabase.rpc("record_cash_payment", { target: id, paid: amount, note_text: tidy(note, 500) || null });
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
   const p = await loadById(id);
   let loginProblem: string | null = null;
-  if (p && !p.deal.clientId) {
+  if (p) {
     const r = await onboard(id, requestOrigin()).catch((e: unknown) => ({ loginCreated: false, loginProblem: e instanceof Error ? e.message : "Setting the client up failed." }));
     loginProblem = r.loginProblem;
-  } else if (p) {
-    await onboard(id, requestOrigin()).catch(() => undefined);
   }
   if (p) revalidatePath(`/app/prospects/deals/${p.dealId}`);
   revalidatePath("/app/prospects");
@@ -271,13 +270,13 @@ export async function clientLoginDetailsAction(id: string): Promise<{ error: str
 }
 
 /** Re-runs the client set-up, in case something stopped half way. */
-export async function finishSetupAction(id: string): Promise<{ error: string | null; loginProblem?: string | null }> {
+export async function finishSetupAction(id: string, makeLogin = false): Promise<{ error: string | null; loginProblem?: string | null }> {
   const { supabase, user } = await me();
   if (!user) return { error: "Not signed in." };
   const { data } = await supabase.from("proposals").select("id, deal_id, paid_at").eq("id", id).maybeSingle();
   if (!data) return { error: "You can't see this proposal." };
   if (!(data as { paid_at: string | null }).paid_at) return { error: "It hasn't been paid yet." };
-  const r = await onboard(id, requestOrigin());
+  const r = await onboard(id, requestOrigin(), { makeLogin });
   revalidatePath(`/app/prospects/deals/${(data as { deal_id: string }).deal_id}`);
   return { error: null, loginProblem: r.loginProblem };
 }

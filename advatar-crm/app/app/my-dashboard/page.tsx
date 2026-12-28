@@ -1,3 +1,4 @@
+import { early } from "@/lib/early";
 import { ClientDeadlines } from "@/components/clientwork/ClientDeadlines";
 import { loadClientMeters } from "@/lib/client-work";
 import { SeveralServer } from "@/components/guide/SeveralServer";
@@ -8,7 +9,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SchedulePanel, type ScheduleEntry, type EventCategory } from "@/components/SchedulePanel";
 import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
-import { withTaskExtras, withTaskPositions, withTaskPriorities } from "@/lib/tasks";
+import { withTaskEverything } from "@/lib/tasks";
 import { PinnedTodos } from "@/components/PinnedTodos";
 import { HoursServer } from "@/components/business/HoursServer";
 import { MyStepsServer } from "@/components/system/MyStepsServer";
@@ -67,6 +68,8 @@ export default async function MyDashboardPage() {
   const calendarFrom = new Date(today.getFullYear(), today.getMonth() - 1, 1);
   const calendarTo = new Date(today.getFullYear(), today.getMonth() + 2, 1);
 
+  const namesSoon = early(supabase.from("clients").select("id, name"));
+  const metersSoon = early(loadClientMeters(supabase).catch(() => []));
   const [{ data: profile }, { data: events }, { data: tasks }, { data: categories }, { data: threads }] =
     await Promise.all([
       supabase.from("profiles").select("full_name").eq("id", user.id).single(),
@@ -113,7 +116,7 @@ export default async function MyDashboardPage() {
   };
   const myTasks = (tasks ?? []) as unknown as TaskRow[];
 
-  const { tasks: todoBase, priorityAvailable } = await withTaskPriorities<TodoEntry>(
+  const { tasks: todoEntries, priorityAvailable, pinsAvailable, orderAvailable } = await withTaskEverything<TodoEntry>(
     supabase,
     myTasks.map((t) => ({
       id: t.id,
@@ -125,8 +128,6 @@ export default async function MyDashboardPage() {
       clientName: t.clients?.name ?? null,
     }))
   );
-  const { tasks: todoExtras, pinsAvailable } = await withTaskExtras(supabase, todoBase);
-  const { tasks: todoEntries, orderAvailable } = await withTaskPositions(supabase, todoExtras);
 
   const overdue = myTasks.filter((t) => t.due_date && isPast(t.due_date));
   const dueToday = myTasks.filter(
@@ -153,7 +154,7 @@ export default async function MyDashboardPage() {
 
   // Client names for the strip's cards. The list is already narrowed
   // by RLS to the clients this videographer is on.
-  const { data: clientRows } = await supabase.from("clients").select("id, name");
+  const { data: clientRows } = await namesSoon;
   const clientNameById = new Map(
     ((clientRows ?? []) as unknown as { id: string; name: string | null }[]).map((c) => [
       c.id,
@@ -209,7 +210,7 @@ export default async function MyDashboardPage() {
     });
   }
 
-  const meters = await loadClientMeters(supabase).catch(() => []);
+  const meters = await metersSoon;
 
   return (
     <main className="page">

@@ -48,3 +48,14 @@ export function daysSince(dateStr: string | null | undefined): number | null {
   const ms = startOfToday().getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   return Math.max(0, Math.round(ms / 86400000));
 }
+
+/** Who somebody is, in words: "Operations manager", never "operations_manager". */
+export function roleWord(role: string | null | undefined): string {
+  const words: Record<string, string> = { ceo: "CEO", operations_manager: "Operations manager", staff: "Staff", videographer: "Videographer", client: "Client" };
+  return role ? words[role] ?? role.replace(/_/g, " ") : "Someone";
+}
+
+/** "28 Dec 2026, 07:34", in the UK style whatever the device is set to. */
+export function stampUK(at: string): string {
+  return new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}

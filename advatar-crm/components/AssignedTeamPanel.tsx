@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { displayName } from "@/lib/names";
@@ -97,7 +98,7 @@ export function AssignedTeamPanel({
 
     if (insertError) {
       setAssignments(prev);
-      setError(insertError.message);
+      setError(plain(insertError));
     }
   }
 
@@ -114,7 +115,7 @@ export function AssignedTeamPanel({
 
     if (deleteError) {
       setAssignments(prev);
-      setError(deleteError.message);
+      setError(plain(deleteError));
     }
   }
 
@@ -195,6 +196,7 @@ export function AssignedTeamPanel({
       ) : (
       <div style={{ display: "flex", gap: 8 }}>
         <select
+              aria-label="Who to add"
           value={selected}
           onChange={(e) => setSelected(e.target.value)}
           style={{

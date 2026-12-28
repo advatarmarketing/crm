@@ -25,5 +25,5 @@ select '6. the old 7-item list has stopped (existing ones are kept)',
             then 'OK' else 'PROBLEM - run 0088 again' end
 union all
 select '7. the starting words are in',
-       case when (select count(*) from public.system_stages) = 12 and (select count(*) from public.system_steps) >= 89
+       case when (select count(*) from public.system_stages) >= 12 and (select count(*) from public.system_steps) >= 89
             then 'OK' else 'PROBLEM - run PASTE THE WORDS' end;

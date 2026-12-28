@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -17,6 +18,7 @@ export function TemplateEditor({ template, label }: { template: GuideTemplate; l
   const router = useRouter();
 
   async function save() {
+    if (busy) return;
     setBusy(true);
     setNote(null);
     const row = {
@@ -27,7 +29,7 @@ export function TemplateEditor({ template, label }: { template: GuideTemplate; l
     };
     const { error } = await supabase.from("guide_templates").upsert(row, { onConflict: "stage" });
     setBusy(false);
-    setNote(error ? { ok: false, text: error.message } : { ok: true, text: "Saved. New guides start from this." });
+    setNote(error ? { ok: false, text: plain(error) } : { ok: true, text: "Saved. New guides start from this." });
     if (!error) router.refresh();
   }
 

@@ -36,6 +36,7 @@ export function ClientAccountPanel({
   }
 
   async function save() {
+    if (busy) return;
     setBusy(true);
     setMsg(null);
     const res = await saveClientAccountAction(clientId, day.trim() ? Number(day) : null, note);

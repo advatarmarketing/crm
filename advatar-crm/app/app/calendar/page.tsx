@@ -1,3 +1,4 @@
+import { plain } from "@/lib/plain-error";
 import { redirect } from "next/navigation";
 import { videoDay } from "@/lib/client-calendar";
 import { createClient } from "@/lib/supabase/server";
@@ -82,7 +83,7 @@ export default async function CalendarPage({
         >
           Your profile couldn&rsquo;t be loaded, so this page doesn&rsquo;t know
           which calendar to show you.
-          {profileError?.message ? ` The database said: ${profileError.message}` : ""}
+          {profileError?.message ? ` ${plain(profileError)}` : ""}
         </p>
       </main>
     );
@@ -286,7 +287,7 @@ export default async function CalendarPage({
             margin: "0 0 20px",
           }}
         >
-          The calendar could not be loaded: {eventsError.message}
+          The calendar could not be loaded: {plain(eventsError)}
         </p>
       )}
 

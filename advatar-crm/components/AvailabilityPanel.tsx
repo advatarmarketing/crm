@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -41,6 +42,7 @@ export function AvailabilityPanel({
   const router = useRouter();
 
   async function save() {
+    if (busy) return;
     setBusy(true);
     setError(null);
 
@@ -53,7 +55,7 @@ export function AvailabilityPanel({
     setBusy(false);
 
     if (updateError) {
-      setError(updateError.message);
+      setError(plain(updateError));
       return;
     }
 

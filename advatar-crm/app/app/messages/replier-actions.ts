@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { clientContext, writeReplies } from "@/lib/replier-server";
@@ -69,7 +70,7 @@ async function runReplier(
   const { message, extra } = input;
   const user = { id: userId };
   const { data: allowed, error: accessError } = await supabase.rpc("can_use_replier");
-  if (accessError) return { error: notRun(accessError.message) ? NOT_RUN : accessError.message };
+  if (accessError) return { error: notRun(accessError.message) ? NOT_RUN : plain(accessError) };
   if (!allowed) return { error: "The CEO hasn’t given you the Professional Replier." };
 
   const [pb, ex, me] = await Promise.all([
@@ -77,7 +78,7 @@ async function runReplier(
     supabase.from("replier_examples").select("id, client_message, reply, note, created_at").order("created_at", { ascending: false }).limit(12),
     supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
   ]);
-  if (pb.error) return { error: notRun(pb.error.message) ? NOT_RUN : pb.error.message };
+  if (pb.error) return { error: notRun(pb.error.message) ? NOT_RUN : plain(pb.error) };
   const playbook = (pb.data ?? { needs_ceo: "", house_style: "", never_promise: "", facts: "", updated_at: null }) as Playbook;
   const context = await clientContext(supabase, input.clientId);
 
@@ -112,7 +113,7 @@ async function runReplier(
   // still written and saved, just without the label.
   let { data, error } = await supabase.from("replier_runs").insert({ ...row, mode }).select(RUN_COLUMNS).single();
   if (error && /mode/.test(error.message)) ({ data, error } = await supabase.from("replier_runs").insert(row).select(RUN_COLUMNS).single());
-  if (error || !data) return { error: error?.message ?? "The replies couldn’t be saved." };
+  if (error || !data) return { error: (error && plain(error)) ?? "The replies couldn’t be saved." };
   const run = { ...(data as ReplierRun), mode };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   if (run.needs_ceo) await (supabase as any).rpc("replier_escalate", { target: run.id });
@@ -125,7 +126,7 @@ export async function markCopiedAction(runId: string, index: number): Promise<{ 
   if (!user) return { error: "Not signed in." };
   if (![0, 1, 2].includes(index)) return { error: "Unknown reply." };
   const { error } = await supabase.from("replier_runs").update({ chosen: index, copied_at: new Date().toISOString() }).eq("id", runId);
-  return { error: error?.message ?? null };
+  return { error: (error && plain(error)) ?? null };
 }
 
 export async function rateRunAction(runId: string, rating: -1 | 1 | null, feedback: string): Promise<{ error: string | null }> {
@@ -135,7 +136,7 @@ export async function rateRunAction(runId: string, rating: -1 | 1 | null, feedba
     .from("replier_runs")
     .update({ rating, feedback: feedback.trim().slice(0, 2000) || null })
     .eq("id", runId);
-  return { error: error?.message ?? null };
+  return { error: (error && plain(error)) ?? null };
 }
 
 export async function savePlaybookAction(p: Omit<Playbook, "updated_at">): Promise<{ error: string | null }> {
@@ -151,7 +152,7 @@ export async function savePlaybookAction(p: Omit<Playbook, "updated_at">): Promi
     updated_at: new Date().toISOString(),
   };
   const { data, error } = await supabase.from("replier_playbook").upsert(row).select("id");
-  if (error) return { error: /row-level security/i.test(error.message) ? "Only the CEO can change the playbook." : error.message };
+  if (error) return { error: /row-level security/i.test(error.message) ? "Only the CEO can change the playbook." : plain(error) };
   if (!data?.length) return { error: "Only the CEO can change the playbook." };
   revalidatePath("/app/messages");
   return { error: null };
@@ -166,7 +167,7 @@ export async function addExampleAction(clientMessage: string, reply: string, not
     .insert({ client_message: clientMessage.trim().slice(0, 4000), reply: reply.trim().slice(0, 4000), note: note.trim().slice(0, 1000) || null, created_by: user.id })
     .select("id, client_message, reply, note, created_at")
     .single();
-  if (error) return { error: /row-level security/i.test(error.message) ? "Only the CEO can add examples." : error.message };
+  if (error) return { error: /row-level security/i.test(error.message) ? "Only the CEO can add examples." : plain(error) };
   revalidatePath("/app/messages");
   return { error: null, example: data as ReplierExample };
 }
@@ -175,7 +176,7 @@ export async function deleteExampleAction(id: string): Promise<{ error: string |
   const { supabase, user } = await signedIn();
   if (!user) return { error: "Not signed in." };
   const { data, error } = await supabase.from("replier_examples").delete().eq("id", id).select("id");
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
   if (!data?.length) return { error: "Only the CEO can remove examples." };
   return { error: null };
 }
@@ -215,7 +216,7 @@ export async function loadReplyNotesAction(clientId: string): Promise<{ error: s
   const { supabase, user } = await signedIn();
   if (!user) return { error: "Not signed in.", notes: "", updatedAt: null };
   const { data, error } = await supabase.from("client_reply_notes").select("notes, updated_at").eq("client_id", clientId).maybeSingle();
-  if (error) return { error: /client_reply_notes/.test(error.message) ? "Notes for replies start once database update 0067 has been run." : error.message, notes: "", updatedAt: null };
+  if (error) return { error: /client_reply_notes/.test(error.message) ? "Notes for replies start once database update 0067 has been run." : plain(error), notes: "", updatedAt: null };
   const row = data as { notes: string; updated_at: string } | null;
   return { error: null, notes: row?.notes ?? "", updatedAt: row?.updated_at ?? null };
 }
@@ -230,7 +231,7 @@ export async function saveReplyNotesAction(clientId: string, notes: string): Pro
     .select("client_id");
   if (error) {
     if (/client_reply_notes/.test(error.message) && !/row-level/i.test(error.message)) return { error: "Notes for replies start once database update 0067 has been run." };
-    return { error: /row-level security/i.test(error.message) ? "Only the CEO, operations and staff on this client can change these notes." : error.message };
+    return { error: /row-level security/i.test(error.message) ? "Only the CEO, operations and staff on this client can change these notes." : plain(error) };
   }
   if (!data?.length) return { error: "Only the CEO, operations and staff on this client can change these notes." };
   return { error: null };

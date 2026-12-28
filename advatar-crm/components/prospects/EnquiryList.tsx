@@ -124,14 +124,14 @@ function EnquiryCard({ e, templates, clients }: { e: Enquiry; templates: { id: s
       <div className="enq-head">
         <div className="enq-pills">
           {e.last_contacted_at ? (
-            <span className="pill pill-ok">Contacted {ago(e.last_contacted_at)}</span>
+            <span className="pill pill-ok" suppressHydrationWarning>Contacted {ago(e.last_contacted_at)}</span>
           ) : (
             <span className="pill pill-accent">New</span>
           )}
           <span className="pill">{vsl ? "VSL page (/enquire)" : "Form page (/form)"}</span>
           {e.sent_by && <span className="pill pill-ok">Sent by {e.sent_by}</span>}
         </div>
-        <span className="enq-when" title={new Date(e.created_at).toLocaleString("en-GB")}>
+        <span className="enq-when" suppressHydrationWarning title={new Date(e.created_at).toLocaleString("en-GB")}>
           {ago(e.created_at)}
         </span>
       </div>

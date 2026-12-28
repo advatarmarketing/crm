@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -49,6 +50,7 @@ export function ClientTeamThread({
   const router = useRouter();
 
   async function send() {
+    if (busy) return;
     const trimmed = body.trim();
     if (!trimmed) return;
 
@@ -64,12 +66,12 @@ export function ClientTeamThread({
     setBusy(false);
 
     if (insertError || !data) {
-      setError(insertError?.message ?? "Could not send that.");
+      setError((insertError && plain(insertError)) ?? "Could not send that.");
       return;
     }
 
     setMessages((prev) => [...prev, { ...(data as TeamMessage), authorName: "You" }]);
-    setBody("");
+    setBody((b) => (b.trim() === trimmed ? "" : b)); // keep what was typed meanwhile
     router.refresh();
   }
 

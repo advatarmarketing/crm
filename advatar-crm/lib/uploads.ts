@@ -1,3 +1,4 @@
+import { plain } from "@/lib/plain-error";
 import type { SubmissionStatus, SubmissionVisibility } from "@/lib/supabase/types";
 import { loadNamesById } from "@/lib/people";
 import { isFileSection, type FileSection } from "@/lib/files";
@@ -123,7 +124,7 @@ export async function loadUploads(
 
   const { data: rows, error } = await query;
 
-  if (error) return { uploads: [], problem: error.message };
+  if (error) return { uploads: [], problem: plain(error) };
 
   const parents = (rows ?? []) as Omit<
     UploadEntry,
@@ -280,7 +281,7 @@ export async function loadAssets(
   let { data, error } = await run(`${base}, section`);
   if (error && /section/i.test(error.message)) ({ data, error } = await run(base));
 
-  if (error) return { assets: [], problem: error.message };
+  if (error) return { assets: [], problem: plain(error) };
 
   const rows = ((data ?? []) as Omit<AssetEntry, "clientName" | "uploaderName" | "fileUrl">[]).map((a) => ({
     ...a,

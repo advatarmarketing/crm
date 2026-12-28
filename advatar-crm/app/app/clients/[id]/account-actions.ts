@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logActivity } from "@/lib/activity";
@@ -47,7 +48,7 @@ export async function saveClientAccountAction(
       return { error: "This isn’t switched on yet — database update 0043 still needs running." };
     }
     if (/row-level security/i.test(error.message)) return { error: "Only management can change this." };
-    return { error: error.message };
+    return { error: plain(error) };
   }
   if (!data || (data as unknown[]).length === 0) return { error: "Only management can change this." };
 

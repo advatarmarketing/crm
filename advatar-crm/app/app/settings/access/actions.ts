@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { AccessArea } from "@/lib/team-access";
@@ -42,7 +43,7 @@ export async function setStaffAccessAction(
       }
     }
     if (/row-level security/i.test(error.message)) return { error: "Only the CEO can change what staff can see." };
-    return { error: error.message };
+    return { error: plain(error) };
   }
 
   revalidatePath("/app/settings/access");
@@ -67,7 +68,7 @@ export async function setVideographerShareAction(profileId: string, value: boole
       return { error: "This switch isn't on yet. Database update 0047 still needs running." };
     }
     if (/row-level security/i.test(error.message)) return { error: "Only the CEO can change this." };
-    return { error: error.message };
+    return { error: plain(error) };
   }
   revalidatePath("/app/settings/access");
   return { error: null };
@@ -86,7 +87,7 @@ export async function setOwnContentAction(profileId: string, value: boolean): Pr
     if (/set_own_content_access|could not find|does not exist/i.test(error.message)) {
       return { error: "This switch isn't on yet. Database update 0053 still needs running." };
     }
-    return { error: error.message };
+    return { error: plain(error) };
   }
   revalidatePath("/app/settings/access");
   return { error: null };
@@ -105,7 +106,7 @@ export async function setReplierAccessAction(profileId: string, value: boolean):
     if (/set_replier_access|could not find|does not exist/i.test(error.message)) {
       return { error: "This switch isn't on yet. Database update 0056 still needs running." };
     }
-    return { error: error.message };
+    return { error: plain(error) };
   }
   revalidatePath("/app/settings/access");
   return { error: null };

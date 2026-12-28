@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -50,7 +51,7 @@ export function JourneyEditor({ paths, minimums }: { paths: JourneyPath[]; minim
   async function saveLevel(l: JourneyLevel, patch: Partial<JourneyLevel>) {
     setError(null);
     const { error: e } = await supabase.from("journey_levels").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", l.id);
-    if (e) return setError(e.message);
+    if (e) return setError(plain(e));
     setOpen(null);
     done(`Saved ${patch.title ?? l.title}.`);
   }
@@ -61,14 +62,14 @@ export function JourneyEditor({ paths, minimums }: { paths: JourneyPath[]; minim
     const { error: e } = await supabase
       .from("journey_levels")
       .insert({ path_id: p.id, key: `level-${newId()}`, position, title: "New level", paid: true, can_do: [], steps: [] });
-    if (e) return setError(e.message);
+    if (e) return setError(plain(e));
     done("Level added at the end.");
   }
 
   async function removeLevel(l: JourneyLevel) {
     if (!confirm(`Delete "${l.title}"? Anyone on it will need a new level.`)) return;
     const { error: e } = await supabase.from("journey_levels").delete().eq("id", l.id);
-    if (e) return setError(e.message);
+    if (e) return setError(plain(e));
     done("Level deleted.");
   }
 
@@ -86,14 +87,14 @@ export function JourneyEditor({ paths, minimums }: { paths: JourneyPath[]; minim
   async function setMinimum(p: JourneyPath, levelId: string) {
     setError(null);
     const { error: e } = await supabase.from("journey_private").upsert({ path_id: p.id, minimum_level_id: levelId || null, updated_at: new Date().toISOString() }, { onConflict: "path_id" });
-    if (e) return setError(e.message);
+    if (e) return setError(plain(e));
     done("Minimum level saved (only you can see it).");
   }
 
   async function savePath(p: JourneyPath, name: string, word: string, description: string) {
     setError(null);
     const { error: e } = await supabase.from("journey_paths").update({ name: name.trim() || p.name, clients_word: word.trim() || "clients", description: description.trim() || null }).eq("id", p.id);
-    if (e) return setError(e.message);
+    if (e) return setError(plain(e));
     done("Path saved.");
   }
 
@@ -102,7 +103,7 @@ export function JourneyEditor({ paths, minimums }: { paths: JourneyPath[]; minim
     if (!name?.trim()) return;
     const key = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || `path-${newId()}`;
     const { error: e } = await supabase.from("journey_paths").insert({ key, name: name.trim(), position: paths.length });
-    if (e) return setError(e.message);
+    if (e) return setError(plain(e));
     done("Path added. Give it some levels.");
   }
 

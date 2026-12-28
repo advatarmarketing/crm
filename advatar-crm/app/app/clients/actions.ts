@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { ClientStage, LeadTemperature } from "@/lib/supabase/types";
@@ -120,7 +121,7 @@ export async function createClientRecord(
     });
 
   if (error) {
-    return { error: error.message };
+    return { error: plain(error) };
   }
 
   redirect(stage === "lead" ? "/app/leads" : `/app/clients/${id}`);

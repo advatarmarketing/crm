@@ -49,6 +49,7 @@ export function EmailClientButton({ videoId, kind }: { videoId: string; kind: Vi
   }
 
   async function send() {
+    if (sending) return;
     setSending(true);
     setError(null);
     const r = await sendVideoEmailAction(videoId, kind, { to, subject, message }).catch(() => ({ error: "The email didn’t send. Try again." }) as const);

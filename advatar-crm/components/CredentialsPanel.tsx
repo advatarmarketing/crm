@@ -209,6 +209,7 @@ export function CredentialsPanel({
   }
 
   async function save() {
+    if (busy) return;
     if (!draft) return;
     if (!draft.platform.trim()) {
       setError("Say which platform this login is for.");

@@ -56,6 +56,7 @@ export function TeamFeedback({
   const first = makers.length === 1 ? makers[0].split(/\s+/)[0] : null;
 
   async function send() {
+    if (busy) return;
     const text = body.trim();
     if (!text) return;
     const seconds = at.trim() ? parseTimecode(at.trim()) : null;

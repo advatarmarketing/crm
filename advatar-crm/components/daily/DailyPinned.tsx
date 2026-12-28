@@ -1,3 +1,4 @@
+import { todayKey } from "@/lib/videos";
 import { addDays, loadDaily } from "@/lib/daily";
 import { DailyPinnedCard } from "./Daily";
 
@@ -8,7 +9,7 @@ import { DailyPinnedCard } from "./Daily";
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function DailyPinned({ supabase }: { supabase: any }) {
-  const utc = new Date().toISOString().slice(0, 10);
+  const utc = todayKey();
   const state = await loadDaily(supabase, { activeOnly: true, checksSince: addDays(utc, -2) }).catch(() => null);
   const group = state?.groups.find((g) => g.active && g.pinned);
   if (!state || !group) return null;

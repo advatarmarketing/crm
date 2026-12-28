@@ -85,7 +85,7 @@ export function MessageComposer({
       setError(result.error);
       return;
     }
-    setValue("");
+    setValue((v) => (v.trim() === body ? "" : v)) /* keep what was typed meanwhile */;
   }
 
   return (

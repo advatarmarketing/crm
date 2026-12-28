@@ -1,3 +1,5 @@
+import { roleWord, stampUK } from "@/lib/format";
+import { plain } from "@/lib/plain-error";
 import { WelcomePanel } from "@/components/welcome/WelcomePanel";
 import { DeliveredCard } from "@/components/welcome/DeliveredCard";
 import { loadWelcome } from "@/lib/welcome/load";
@@ -89,9 +91,9 @@ function Panel({ what, context, children }: { what: string; context: string; chi
 async function settle<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<Settled<T>> {
   try {
     const { data, error } = await query;
-    return { data: data ?? null, error: error?.message ?? null };
+    return { data: data ?? null, error: (error && plain(error)) ?? null };
   } catch (e) {
-    return { data: null, error: e instanceof Error ? e.message : "Unknown error" };
+    return { data: null, error: e instanceof Error ? plain(e) : "Unknown error" };
   }
 }
 
@@ -323,7 +325,7 @@ export default async function MyClientDetailPage({ params, searchParams }: { par
                 }}
               >
                 <div style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--text-3)", textTransform: "uppercase", marginBottom: 4 }}>
-                  {m.sender_role ?? "—"} · {m.created_at ? new Date(m.created_at).toLocaleString() : ""}
+                  {roleWord(m.sender_role)} · {m.created_at ? stampUK(m.created_at) : ""}
                 </div>
                 <div style={{ fontFamily: "var(--font-body)", fontSize: 14, color: "var(--text-1)" }}>{m.body}</div>
               </li>

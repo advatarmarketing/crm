@@ -2,6 +2,8 @@
 const nextConfig = {
   reactStrictMode: true,
   experimental: {
+    // instrumentation.ts: puts the server on UK time.
+    instrumentationHook: true,
     // Adding a client from a meeting document sends the file through a
     // server action. Vercel itself caps a request at 4.5 MB.
     serverActions: { bodySizeLimit: "4mb" },

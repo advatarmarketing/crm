@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -101,6 +102,7 @@ export function AssetsPanel({
   }
 
   async function addLink() {
+    if (busy) return;
     const name = title.trim();
     const link = url.trim();
     const forClient = resolveClient();
@@ -125,7 +127,7 @@ export function AssetsPanel({
     });
 
     setBusy(false);
-    if (insertError) return setError(insertError.message);
+    if (insertError) return setError(plain(insertError));
 
     reset();
     router.refresh();
@@ -165,7 +167,7 @@ export function AssetsPanel({
         .upload(path, file, { cacheControl: "3600", upsert: false, contentType });
 
       if (uploadError) {
-        setError(uploadError.message);
+        setError(plain(uploadError));
         return;
       }
 
@@ -184,14 +186,14 @@ export function AssetsPanel({
 
       if (insertError) {
         await supabase.storage.from("upload-assets").remove([path]);
-        setError(insertError.message);
+        setError(plain(insertError));
         return;
       }
 
       reset();
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "That upload failed.");
+      setError(e instanceof Error ? plain(e) : "That upload failed.");
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -202,7 +204,7 @@ export function AssetsPanel({
     setError(null);
 
     const { error: deleteError } = await supabase.from("client_assets").delete().eq("id", asset.id);
-    if (deleteError) return setError(deleteError.message);
+    if (deleteError) return setError(plain(deleteError));
 
     if (asset.storage_path) {
       try {

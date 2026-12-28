@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -48,7 +49,7 @@ export function PortfolioItemsPanel({
     const { error: deleteError } = await supabase.from("portfolio_items").delete().eq("id", id);
     if (deleteError) {
       setItems(prev);
-      setError(deleteError.message);
+      setError(plain(deleteError));
       return;
     }
     router.refresh();
@@ -172,6 +173,7 @@ function ItemForm({
   const supabase = createClient();
 
   async function save() {
+    if (busy) return;
     if (!title.trim()) return setError("Give it a title.");
     if (url.trim() && !/^https?:\/\//i.test(url.trim())) {
       return setError("The link should start with http:// or https://");
@@ -202,7 +204,7 @@ function ItemForm({
     setBusy(false);
 
     if (saveError || !data) {
-      return setError(saveError?.message ?? "Could not save that.");
+      return setError((saveError && plain(saveError)) ?? "Could not save that.");
     }
 
     onSaved(data as unknown as ManualPortfolioItem);
@@ -258,6 +260,7 @@ function ItemForm({
         )}
 
         <input
+              aria-label="When it was finished"
           type="date"
           value={completedOn}
           onChange={(e) => setCompletedOn(e.target.value)}

@@ -111,7 +111,7 @@ export function ActivityTimeline({
                 <div style={{ fontFamily: "var(--font-body)", fontSize: 13.5, color: "var(--text-1)", lineHeight: 1.45 }}>
                   {entry.summary}
                 </div>
-                <div style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--text-3)", marginTop: 2 }}>
+                <div suppressHydrationWarning style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--text-3)", marginTop: 2 }}>
                   {whenLabel(entry.created_at)}
                   {entry.actorName ? ` · ${entry.actorName}` : ""}
                 </div>

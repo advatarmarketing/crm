@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -58,7 +59,7 @@ export function DocumentUpload({ clientId }: { clientId: string }) {
         .upload(path, file, { cacheControl: "3600", upsert: false, contentType });
 
       if (uploadError) {
-        setError(uploadError.message);
+        setError(plain(uploadError));
         return;
       }
 
@@ -80,7 +81,7 @@ export function DocumentUpload({ clientId }: { clientId: string }) {
 
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
+      setError(err instanceof Error ? plain(err) : "Upload failed.");
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";

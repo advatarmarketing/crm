@@ -21,8 +21,8 @@ function explain(error: unknown, what: string): string {
   if (error instanceof Anthropic.RateLimitError) return "Too many requests just now. Wait a minute and try again.";
   if (error instanceof Anthropic.BadRequestError) return `That ${what} couldn’t be read. Try a smaller or clearer one.`;
   if (error instanceof Anthropic.APIConnectionError) return "Couldn’t reach the service. Try again in a moment.";
-  if (error instanceof Anthropic.APIError) return `It failed (${error.status ?? "error"}). Try again in a moment.`;
-  throw error;
+  if (error instanceof Anthropic.APIError) return "It isn’t answering just now. Try again in a moment.";
+  return "The answer didn’t come through properly that time."; // cut short, or in the wrong shape
 }
 
 

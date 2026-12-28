@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -67,7 +68,7 @@ export function SopChecklist({
 
     if (saveError) {
       setSteps(prev);
-      setError(saveError.message);
+      setError(plain(saveError));
     }
   }
 
@@ -92,7 +93,7 @@ export function SopChecklist({
 
     if (deleteError) {
       setSteps(prev);
-      setError(deleteError.message);
+      setError(plain(deleteError));
     }
   }
 

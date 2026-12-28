@@ -112,6 +112,7 @@ export function ClientVideoReview({
   }
 
   async function addNote() {
+    if (busy) return;
     const seconds = time.trim() ? parseTimecode(time) : null;
     if (time.trim() && seconds === null) return setError("Write the time like 0:42 or 1:05.");
     setBusy(true);

@@ -1,3 +1,4 @@
+import { plain } from "@/lib/plain-error";
 import "server-only";
 import { londonDay } from "./sync";
 import { SOCIAL_PLATFORMS, isSocialPlatform, type Range, type SocialConnection, type SocialPlatform, type SocialPost, type SocialUrls } from "@/lib/social";
@@ -139,7 +140,7 @@ export async function loadDashboard(supabase: Db, clientId: string, range: Range
     baselines,
     rangeLabel,
   };
-  if (clientError) return { ...empty, problem: /social_|column/.test(clientError.message) ? null : clientError.message };
+  if (clientError) return { ...empty, problem: /social_|column/.test(clientError.message) ? null : plain(clientError) };
 
   const startIso = `${startedOn ?? "1970-01-01"}T00:00:00Z`;
   const [conns, reads, inRange, latest] = await Promise.all([
@@ -171,7 +172,7 @@ export async function loadDashboard(supabase: Db, clientId: string, range: Range
       .limit(60),
   ]);
 
-  const problem = reads.error?.message ?? conns.error?.message ?? null;
+  const problem = (reads.error && plain(reads.error)) ?? (conns.error && plain(conns.error)) ?? null;
   if (problem) return { ...empty, problem: /social_readings|does not exist/.test(problem) ? null : problem };
 
   const fix = (p: SocialPost & { thumbnail_path?: string | null }): SocialPost => ({ ...p, thumbnail_url: thumbUrl(p.thumbnail_path) ?? p.thumbnail_url });

@@ -1,3 +1,5 @@
+import { todayKey } from "@/lib/videos";
+import { plain } from "@/lib/plain-error";
 import "server-only";
 import crypto from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -227,7 +229,7 @@ export async function accept(
     ip: meta.ip?.slice(0, 100) ?? null,
     user_agent: meta.userAgent?.slice(0, 400) ?? null,
   });
-  if (accErr) return { ok: false, error: "Something went wrong saving that. Please try again." };
+  if (accErr) return { ok: false, error: "That didn't save, so nothing has been agreed yet. Please press it again." };
 
   await admin
     .from("proposals")
@@ -316,6 +318,9 @@ export async function cardPaid(proposalId: string, ref: string, amountPence: num
   // A repeat of the same webhook: the payment is already there, but
   // carry on in case setting the client up stopped half way last time.
   if (error && !/duplicate|unique/i.test(error.message)) throw new Error(error.message);
+  // Stripe can send the same message twice in the same second. Let the
+  // first one finish, so this one finds everything already done.
+  if (error) await new Promise((r) => setTimeout(r, 5000));
   await admin
     .from("proposals")
     .update({ status: "paid", paid_at: p.paidAt ?? new Date().toISOString(), payment_method: "card", stripe_subscription_id: subscriptionId ?? undefined })
@@ -329,7 +334,9 @@ export async function monthlyCardPaid(subscriptionId: string, ref: string, amoun
   const admin = createAdminClient();
   const { data } = await admin.from("proposals").select("id").eq("stripe_subscription_id", subscriptionId).maybeSingle();
   if (!data) return;
-  await admin.from("proposal_payments").insert({ proposal_id: (data as { id: string }).id, method: "card", amount: amountPence / 100, kind: "monthly", stripe_ref: ref });
+  const { error } = await admin.from("proposal_payments").insert({ proposal_id: (data as { id: string }).id, method: "card", amount: amountPence / 100, kind: "monthly", stripe_ref: ref });
+  // Anything but a repeat: say so, and Stripe tries again later.
+  if (error && !/duplicate|unique/i.test(error.message)) throw new Error(error.message);
 }
 
 /**
@@ -338,7 +345,7 @@ export async function monthlyCardPaid(subscriptionId: string, ref: string, amoun
  * email, and a note to the CEO to give them a team. Every step checks
  * whether it's already been done.
  */
-export async function onboard(proposalId: string, origin: string): Promise<{ loginCreated: boolean; loginProblem: string | null }> {
+export async function onboard(proposalId: string, origin: string, opts: { makeLogin?: boolean } = {}): Promise<{ loginCreated: boolean; loginProblem: string | null }> {
   const admin = createAdminClient();
   const p = await loadById(proposalId);
   if (!p || !p.paidAt || !p.choice) return { loginCreated: false, loginProblem: "Not paid yet." };
@@ -350,15 +357,28 @@ export async function onboard(proposalId: string, origin: string): Promise<{ log
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: row } = await admin.from("proposals").select("client_id, login_profile_id").eq("id", p.id).maybeSingle() as any;
   let clientId: string | null = row?.client_id ?? null;
-  const existing = Boolean(p.deal.clientId);
+  // Most proposals start from somebody already in the CRM. A lead who pays
+  // is a new client (login, welcome email, "give them a team"). Only
+  // somebody who was already a paying client is an existing one.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: before } = p.deal.clientId ? ((await admin.from("clients").select("stage, from_proposal_id, contact_name, contact_email").eq("id", p.deal.clientId).maybeSingle()) as any) : { data: null };
+  const existing = Boolean(before) && before.stage === "active" && before.from_proposal_id !== p.id;
   // Only the first run announces it; repeats (a retried webhook, a
   // monthly cash payment) stay quiet.
   const fresh = !clientId;
 
   if (!clientId) {
-    if (existing) {
-      clientId = p.deal.clientId;
-      await admin.from("clients").update({ stage: "active", service }).eq("id", clientId);
+    if (before) {
+      clientId = p.deal.clientId!;
+      const { error } = await admin
+        .from("clients")
+        .update({
+          stage: "active",
+          service,
+          ...(existing ? {} : { from_proposal_id: p.id, contact_name: before.contact_name || p.deal.contact, contact_email: before.contact_email || email }),
+        })
+        .eq("id", clientId);
+      if (error) throw new Error(error.message);
     } else {
       const { data: made, error } = await admin
         .from("clients")
@@ -387,7 +407,7 @@ export async function onboard(proposalId: string, origin: string): Promise<{ log
         number: p.invoiceNumber,
         service: `${service}, ${p.choice.plan === "upfront" ? "3 months upfront" : "first month"}`,
         amount: p.amount ?? t.dueNow,
-        invoice_date: new Date().toISOString().slice(0, 10),
+        invoice_date: todayKey(),
         status: "paid",
         paid_at: p.paidAt,
       });
@@ -415,7 +435,8 @@ export async function onboard(proposalId: string, origin: string): Promise<{ log
   let loginCreated = false;
   let loginProblem: string | null = null;
   let password: string | null = null;
-  if (!existing && !row?.login_profile_id && email) {
+  const { data: hasOne } = await admin.from("profiles").select("id").eq("role", "client").eq("client_id", clientId).limit(1);
+  if ((!existing || opts.makeLogin) && !row?.login_profile_id && !hasOne?.length && email) {
     password = tempPassword();
     const { data: created, error } = await admin.auth.admin.createUser({
       email,
@@ -475,7 +496,10 @@ export async function onboard(proposalId: string, origin: string): Promise<{ log
 
   if (!fresh) return { loginCreated, loginProblem };
   if (!existing) {
-    await notifyTeam(p, `${p.deal.business} paid: give them a team`, `${service}, ${money(p.amount ?? t.dueNow)} ${p.paymentMethod === "cash" ? "in cash" : "by card"}. They're on Prospects under "Needs a team".`, true, true);
+    const how = `${service}, ${money(p.amount ?? t.dueNow)} ${p.paymentMethod === "cash" ? "in cash" : "by card"}.`;
+    const { data: team } = await admin.from("client_staff").select("staff_id").eq("client_id", clientId).limit(1);
+    if (team?.length) await notifyTeam(p, `${p.deal.business} paid: they're a client now`, `${how} Check they have the right team on their page.`, true, true);
+    else await notifyTeam(p, `${p.deal.business} paid: give them a team`, `${how} They're on Prospects under "Needs a team".`, true, true);
   } else {
     await notifyTeam(p, `${p.deal.business} paid for their new deal`, `${service}, ${money(p.amount ?? t.dueNow)}.`, true, true);
   }
@@ -486,6 +510,6 @@ export async function resetClientLogin(profileId: string): Promise<{ ok: true; p
   const admin = createAdminClient();
   const password = tempPassword();
   const { data, error } = await admin.auth.admin.updateUserById(profileId, { password });
-  if (error || !data?.user) return { ok: false, error: error?.message ?? "Couldn't reset the password." };
+  if (error || !data?.user) return { ok: false, error: (error && plain(error)) ?? "Couldn't reset the password." };
   return { ok: true, password, email: data.user.email ?? "" };
 }

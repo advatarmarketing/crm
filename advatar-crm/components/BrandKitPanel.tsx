@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -75,7 +76,7 @@ export function BrandKitPanel({
     setBusy(false);
 
     if (saveError) {
-      setError(saveError.message);
+      setError(plain(saveError));
       return;
     }
     setSaved(true);

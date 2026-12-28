@@ -190,7 +190,7 @@ export function VideoCaption({ videoId, clientId, canEdit }: { videoId: string; 
           />
           <div className="cap-row">
             <span className={over ? "cap-count is-over" : "cap-count"}>
-              {text.length.toLocaleString()} / {CAPTION_MAX.toLocaleString()}
+              {text.length.toLocaleString("en-GB")} / {CAPTION_MAX.toLocaleString("en-GB")}
             </span>
             {savedAt && !dirty && <span className="vm-hint">Saved {new Date(savedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
             <button type="button" className="btn btn-primary" onClick={save} disabled={busy !== null || !dirty || over}>
@@ -227,7 +227,8 @@ export function VideoCaption({ videoId, clientId, canEdit }: { videoId: string; 
                 <Chips label="Emojis" items={CAPTION_EMOJIS} value={opts.emojis} onChange={(v) => setOpt("emojis", v)} />
                 <div className="cap-group">
                   <span className="vm-label">Call to action</span>
-                  <select value={opts.cta} onChange={(e) => setOpt("cta", e.target.value as CaptionOptions["cta"])}>
+                  <select
+              aria-label="What to ask people to do" value={opts.cta} onChange={(e) => setOpt("cta", e.target.value as CaptionOptions["cta"])}>
                     {CAPTION_CTAS.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.label}
@@ -262,7 +263,7 @@ export function VideoCaption({ videoId, clientId, canEdit }: { videoId: string; 
                         </div>
                         <p className="cap-result-text">{r.caption}</p>
                         <div className="cap-result-row">
-                          <span className="cap-count">{r.caption.length.toLocaleString()} characters</span>
+                          <span className="cap-count">{r.caption.length.toLocaleString("en-GB")} characters</span>
                           <button type="button" className="btn" onClick={() => doCopy(`r${i}`, r.caption)}>
                             {copied === `r${i}` ? "Copied ✓" : "Copy"}
                           </button>

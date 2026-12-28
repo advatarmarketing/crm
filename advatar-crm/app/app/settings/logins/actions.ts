@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { randomInt } from "crypto";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -179,7 +180,7 @@ export async function createLogin(
   if (profileError) {
     await admin.auth.admin.deleteUser(created.user.id);
     return {
-      error: `Could not set the role, so the login was removed again: ${profileError.message}`,
+      error: `Could not set the role, so the login was removed again: ${plain(profileError)}`,
       success: null,
       tempPassword: null,
     };
@@ -231,7 +232,7 @@ export async function resetLoginPassword(
     password: tempPassword,
   });
 
-  if (error) return { error: error.message, tempPassword: null };
+  if (error) return { error: plain(error), tempPassword: null };
 
   revalidatePath("/app/settings/logins");
   return { error: null, tempPassword };
@@ -297,7 +298,7 @@ export async function setLoginPassword(
   if (error) {
     // Supabase enforces its own project-level password rules on top of
     // ours, and its wording is the useful one when they disagree.
-    return { error: error.message };
+    return { error: plain(error) };
   }
 
   revalidatePath("/app/settings/logins");
@@ -384,7 +385,7 @@ export async function startViewAs(
 
   const hashedToken = link?.properties?.hashed_token;
   if (linkError || !hashedToken) {
-    return { error: linkError?.message ?? "Could not open a preview for that login.", href: null };
+    return { error: (linkError && plain(linkError)) ?? "Could not open a preview for that login.", href: null };
   }
 
   // A throwaway client: no session is persisted anywhere, so this
@@ -402,7 +403,7 @@ export async function startViewAs(
 
   const accessToken = exchanged?.session?.access_token;
   if (exchangeError || !accessToken) {
-    return { error: exchangeError?.message ?? "Could not open a preview for that login.", href: null };
+    return { error: (exchangeError && plain(exchangeError)) ?? "Could not open a preview for that login.", href: null };
   }
 
   const sealed = await sealViewAs({
@@ -459,7 +460,7 @@ export async function updateLoginName(
     .update({ full_name: trimmed })
     .eq("id", profileId);
 
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
 
   // Keep auth metadata in step, so the name survives anything that
   // re-runs handle_new_user() against this user later.
@@ -517,7 +518,7 @@ export async function updateLoginNotifyEmail(
     if (error.code === "42703" || /notify_email/.test(error.message ?? "")) {
       return { error: "Run migration 0030 first — this database has no notification-email field yet." };
     }
-    return { error: error.message };
+    return { error: plain(error) };
   }
 
   revalidatePath("/app/settings/logins");

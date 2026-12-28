@@ -77,7 +77,7 @@ export function DealView({
   cardOn,
   isCeo,
 }: {
-  deal: { id: string; business: string; contact: string | null; email: string | null; clientId: string | null; clientName: string | null; status: "open" | "won" | "lost"; notes: string | null };
+  deal: { id: string; business: string; contact: string | null; email: string | null; clientId: string | null; clientName: string | null; isLead: boolean; clientHasLogin: boolean; status: "open" | "won" | "lost"; notes: string | null };
   versions: DealVersion[];
   selectedId: string | null;
   report: Report | null;
@@ -191,7 +191,7 @@ export function DealView({
                 {deal.clientId && (
                   <>
                     {" · "}
-                    <Link href={`/app/clients/${deal.clientId}`}>existing client{deal.clientName ? `: ${deal.clientName}` : ""}</Link>
+                    <Link href={`/app/clients/${deal.clientId}`}>{deal.isLead ? "lead" : "client"}{deal.clientName ? `: ${deal.clientName}` : ""}</Link>
                   </>
                 )}
                 {" · "}
@@ -354,7 +354,7 @@ export function DealView({
                   onSubmit={(e) => {
                     e.preventDefault();
                     const amount = Number(cash.amount || sel.amount || 0);
-                    if (!window.confirm(`Note ${money(amount)} cash received from ${deal.business}? This sets them up as a client${deal.clientId ? "" : " and makes their login"}.`)) return;
+                    if (!window.confirm(`Note ${money(amount)} cash received from ${deal.business}? This sets them up as a client${deal.clientHasLogin ? "" : " and makes their login"}.`)) return;
                     run(async () => {
                       const r = await cashReceivedAction(sel.id, amount, cash.note);
                       if (r.error) return setError(r.error);
@@ -422,6 +422,23 @@ export function DealView({
                       }
                     >
                       Finish setting them up
+                    </button>
+                  )}
+                  {sel.clientId && !sel.hasLogin && !deal.clientHasLogin && (
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={pending}
+                      onClick={() =>
+                        run(async () => {
+                          const r = await finishSetupAction(sel.id, true);
+                          if (r.error) return setError(r.error);
+                          setNotice(r.loginProblem ?? "Login made, and their welcome email is on its way.");
+                          router.refresh();
+                        })
+                      }
+                    >
+                      Make their login
                     </button>
                   )}
                   {sel.hasLogin && (

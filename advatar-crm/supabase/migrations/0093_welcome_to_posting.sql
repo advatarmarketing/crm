@@ -134,9 +134,9 @@ comment on column public.live_moments.note is 'What we said back. The client rea
 
 do $$ begin
   alter table public.sales_script drop constraint if exists sales_script_call_check;
-  alter table public.sales_script add constraint sales_script_call_check check (call in ('discovery', 'meeting', 'worry', 'fit', 'kickoff'));
+  alter table public.sales_script add constraint sales_script_call_check check (call in ('discovery', 'meeting', 'worry', 'fit', 'kickoff', 'monthly')); -- 'monthly' is 0095's: here so running this again later still works
   alter table public.sales_calls drop constraint if exists sales_calls_call_check;
-  alter table public.sales_calls add constraint sales_calls_call_check check (call in ('discovery', 'meeting', 'kickoff'));
+  alter table public.sales_calls add constraint sales_calls_call_check check (call in ('discovery', 'meeting', 'kickoff', 'monthly'));
   alter table public.sales_calls drop constraint if exists sales_calls_outcome_check;
   alter table public.sales_calls add constraint sales_calls_outcome_check check (outcome in ('good', 'ceo', 'notyet', 'yes', 'thinking', 'no', 'done'));
 end $$;

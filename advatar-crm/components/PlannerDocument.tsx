@@ -1365,7 +1365,8 @@ function SlotPlannerSection({
               <Editable as="div" className="slot-title" editable={editable} value={slot.title} onCommit={(v) => onSlotChange(i, "title", v)} placeholder={PLANNER_PH.slots.title} />
               <Editable as="div" multiline className="slot-desc" editable={editable} value={slot.description} onCommit={(v) => onSlotChange(i, "description", v)} placeholder={PLANNER_PH.slots.description} />
               {editable ? (
-                <select className="slot-pillar-select" value={slot.pillar} onChange={(e) => onSlotChange(i, "pillar", e.target.value)}>
+                <select
+              aria-label="Pillar" className="slot-pillar-select" value={slot.pillar} onChange={(e) => onSlotChange(i, "pillar", e.target.value)}>
                   <option value="">Select content pillar…</option>
                   {pillarNames.map((name) => (
                     <option key={name} value={name}>

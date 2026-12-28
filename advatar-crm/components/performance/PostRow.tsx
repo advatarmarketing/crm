@@ -179,6 +179,7 @@ export function AddPost({ videoId, taken, onAdded }: { videoId: string; taken: P
   if (free.length === 0) return null;
 
   async function add() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     const text = link.trim();

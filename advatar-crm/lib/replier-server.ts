@@ -317,8 +317,8 @@ Write the three replies to this message.`;
     if (error instanceof Anthropic.AuthenticationError) return { ok: false, error: "The ANTHROPIC_API_KEY in Vercel was refused. Check it is copied in full and still active." };
     if (error instanceof Anthropic.RateLimitError) return { ok: false, error: "Too many requests just now. Wait a minute and try again." };
     if (error instanceof Anthropic.APIConnectionError) return { ok: false, error: "Couldn’t reach the service. Try again in a moment." };
-    if (error instanceof Anthropic.APIError) return { ok: false, error: `It failed (${error.status ?? "error"}). Try again in a moment.` };
-    throw error;
+    if (error instanceof Anthropic.APIError) return { ok: false, error: "It isn’t answering just now. Try again in a moment." };
+    return { ok: false, error: "The answer didn’t come through properly that time. Nothing is lost. Try again." }; // cut short, or in the wrong shape
   }
 }
 

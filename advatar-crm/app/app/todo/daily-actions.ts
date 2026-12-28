@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, guessAmount } from "@/lib/daily";
@@ -13,7 +14,7 @@ import { addDays, guessAmount } from "@/lib/daily";
 type Res<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const NOT_RUN = "Daily tasks start once database update 0073 has been run in Supabase.";
-const explain = (m?: string) => (/daily_|does not exist|could not find/i.test(m ?? "") ? NOT_RUN : m || "That didn't save. Try again.");
+const explain = (m?: string) => (/daily_|does not exist|could not find/i.test(m ?? "") ? NOT_RUN : plain(m, "That didn't save. Try again."));
 
 async function me() {
   // The generated table types predate 0073.

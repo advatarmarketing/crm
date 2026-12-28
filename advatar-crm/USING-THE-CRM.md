@@ -15,6 +15,11 @@ dark. Your choice is remembered on that device.
 The **magnifying glass** (or just pressing `/`) searches every client
 and lead from anywhere. Start typing a name and press it.
 
+If you see **"One moment"**, the CRM can't reach its database for a
+second. You're still signed in: leave the page open and it carries on
+by itself. If something you typed didn't save, it says so and keeps
+your words, so just press the button again.
+
 ---
 
 ## The roles
@@ -398,7 +403,11 @@ The CRM is only as good as what goes into it. Three things matter most:
 - **When they pay** (card, or you press **Cash received**), the CRM makes
   the client record (name, contact, email, package), a paid invoice, their
   billing and **their login**, and emails them the login if email is set
-  up (otherwise use **Get login details** on the deal).
+  up (otherwise use **Get login details** on the deal). A lead you were
+  already talking to turns into the client, with everything you noted kept,
+  and you're told to give them a team.
+- **Paid, but no login?** Open the deal and press **Make their login**. It
+  only shows when a client has paid and hasn't got one.
 - **"Your service"** appears in their portal menu (see below): everything
   we deliver, area by area, in the proposal's look. **No prices** unless you
   switch on *Show the price to the client*. It never says "proposal".
@@ -929,7 +938,7 @@ one to do next time, how much you talked, and what was missed. Only the
 person on the call and the CEO can see it.
 
 ### Change the scripts
-**System → Sales scripts**. CEO only.
+**System → Call scripts**. CEO only.
 
 ### Switching on Fathom (one time)
 The CEO sees the steps on **Prospects → Recorded calls**. The secret goes
@@ -1389,6 +1398,17 @@ Every form sent from app.advatar.co.uk/enquire (the VSL page) or /form (the plai
    - **Open the lead**.
 
 The number on the Enquiries tab is how many haven't been contacted yet. Enquiries are still leads on the Leads board too.
+
+## Checking the database is up to date (CEO)
+
+One file checks every update at once: `supabase/migrations/CHECK_EVERYTHING.sql`.
+In Supabase, open the **SQL editor**, paste all of it and press **Run**. It only
+reads: it changes nothing, and you can run it as often as you like.
+
+- It lists only what still needs doing, and what to do about it.
+- The last line, **ALL**, says how many updates are in and how many checks say OK.
+
+---
 
 ## Notification pop-ups
 

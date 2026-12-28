@@ -336,7 +336,7 @@ export function ProposalShow({
     const r = await cashAction(code!);
     setBusy(false);
     if (!r.ok) {
-      setError(r.error ?? "Something went wrong.");
+      setError(r.error ?? "That didn't go through. Press it again.");
       return;
     }
     setStage("cash");

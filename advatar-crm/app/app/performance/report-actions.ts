@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logActivity } from "@/lib/activity";
@@ -74,7 +75,7 @@ export async function updateReportTextAction(reportId: string, analysis: Analysi
   if (error && missing0064(error.message, error.code)) {
     ({ data, error } = await who.supabase.from("performance_reports").update({ content } as never).eq("id", reportId).select("id"));
   }
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
   if (!Array.isArray(data) || data.length === 0) return { error: "You can’t change this report." };
 
   await logActivity(who.supabase, { clientId: r.client_id, kind: "report_edited", summary: "Performance report wording changed", actorId: who.user.id });
@@ -99,7 +100,7 @@ export async function saveReportLinesAction(reportId: string, input: { win: stri
     .select("id");
   // Before 0095 there's nowhere to say it was checked; the lines still save.
   if (error && (error.code === "42703" || error.code === "PGRST204")) ({ data, error } = await who.supabase.from("performance_reports").update({ content } as never).eq("id", reportId).select("id"));
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
   if (!Array.isArray(data) || data.length === 0) return { error: "You can’t change this report." };
   revalidatePath(`/app/clients/${r.client_id}/reports/${reportId}`);
   revalidatePath(`/app/clients/${r.client_id}`);
@@ -211,7 +212,7 @@ export async function sendReportAction(
     .update({ sent_at: new Date().toISOString(), sent_by: who.user.id, sent_to: to.length ? to.join(", ") : "Portal only" } as never)
     .eq("id", reportId)
     .select("id");
-  if (error) return { error: missing0064(error.message, error.code) ? NEEDS_0064 : error.message };
+  if (error) return { error: missing0064(error.message, error.code) ? NEEDS_0064 : plain(error) };
   if (!Array.isArray(data) || data.length === 0) return { error: "You can’t send this report." };
 
   let emailed = false;
@@ -250,7 +251,7 @@ export async function unsendReportAction(reportId: string): Promise<ReportResult
     .update({ sent_at: null } as never)
     .eq("id", reportId)
     .select("client_id");
-  if (error) return { error: missing0064(error.message, error.code) ? NEEDS_0064 : error.message };
+  if (error) return { error: missing0064(error.message, error.code) ? NEEDS_0064 : plain(error) };
   const row = (data as { client_id: string }[] | null)?.[0];
   if (!row) return { error: "You can’t change this report." };
   revalidatePath(`/app/clients/${row.client_id}/reports/${reportId}`);

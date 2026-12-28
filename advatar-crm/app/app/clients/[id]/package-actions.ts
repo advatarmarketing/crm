@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logActivity } from "@/lib/activity";
@@ -36,7 +37,7 @@ function friendly(message: string, code?: string): string {
   if (/row-level security|violates row-level/i.test(message)) {
     return "Only the CEO, or an operations manager on this client, can change a package.";
   }
-  return message;
+  return plain({ message, code });
 }
 
 export async function saveClientPackageAction(

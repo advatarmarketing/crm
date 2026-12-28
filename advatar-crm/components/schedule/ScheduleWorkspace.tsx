@@ -296,6 +296,7 @@ export function ScheduleWorkspace({
   }
 
   async function save() {
+    if (busy) return;
     if (!draft) return;
 
     const title = draft.title.trim();
@@ -372,6 +373,7 @@ export function ScheduleWorkspace({
 
   /** Keeps a block's shape as a saved item for next time. */
   async function saveAsPreset() {
+    if (busy) return;
     if (!draft) return;
     const name = draft.title.trim();
     if (!name) return fail("Give it a name first.");
