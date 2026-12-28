@@ -11,6 +11,9 @@ import { GuideSidebar } from "@/components/guides/GuideSidebar";
 import { PillarGuide } from "@/components/guides/PillarGuide";
 import { TemplateEditor } from "@/components/guides/TemplateEditor";
 import { StageSelect } from "@/components/guides/StageSelect";
+import { StylesList } from "@/components/guide/StylesList";
+import { StyleView } from "@/components/guide/StyleView";
+import { loadStyle, loadStyles } from "@/lib/guide/load";
 import { GUIDE_STAGES, guideHref, isStage, loadGuide, loadGuideSidebar, loadTemplates, type GuideStage } from "@/lib/guides";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +44,7 @@ const MANAGEMENT: ProfileRole[] = ["ceo", "operations_manager"];
 export default async function ToolsPage({
   searchParams = {},
 }: {
-  searchParams?: { stage?: string; client?: string; pillar?: string; video?: string };
+  searchParams?: { stage?: string; client?: string; pillar?: string; video?: string; style?: string };
 }) {
   const supabase = createClient();
 
@@ -114,12 +117,22 @@ export default async function ToolsPage({
   const generalCount = withSteps.filter((s) => !sectionOf(s.id)).length;
   const guideView = pickedClient && pickedPillar ? await loadGuide(supabase, pickedClient, pickedPillar, stage) : null;
 
+  // 0094: the style guides sit beside them, in their own tables.
+  const { styles } = await loadStyles(supabase);
+  const seesStyles = styles.length > 0 || canManage;
+  const inStyles = searchParams.stage === "styles" && seesStyles;
+  const [styleView, pagesRes] = inStyles
+    ? await Promise.all([searchParams.style ? loadStyle(supabase, searchParams.style, searchParams.video ?? null) : null, supabase.from("guide_pages").select("key, sections")])
+    : [null, { data: [] }];
+  const guidePages = ((pagesRes.data ?? []) as { key: string; sections: unknown[] }[]).filter((x) => x.sections.length).map((x) => x.key);
+
   const sectionLinks = [
     ...GUIDE_STAGES.map((g) => ({
       key: g.id,
       label: g.label,
       href: guideView && pickedClient && pickedPillar ? guideHref(pickedClient, pickedPillar, g.id, searchParams.video) : `/app/tools?stage=${g.id}`,
     })),
+    ...(seesStyles ? [{ key: "styles", label: "Styles", href: "/app/tools?stage=styles" }] : []),
     ...(generalCount > 0 || section === "general" ? [{ key: "general", label: `General (${generalCount})`, href: "/app/tools?stage=general" }] : []),
   ];
   const sectionLabel = section === "general" ? "General" : GUIDE_STAGES.find((g) => g.id === section)!.label;
@@ -128,12 +141,19 @@ export default async function ToolsPage({
     <>
       <nav className="seg gl-sections" aria-label="Guidelines section">
         {sectionLinks.map((l) => (
-          <Link key={l.key} href={l.href} className={l.key === section ? "on" : ""} aria-current={l.key === section ? "page" : undefined}>
+          <Link key={l.key} href={l.href} className={l.key === (inStyles ? "styles" : section) ? "on" : ""} aria-current={l.key === (inStyles ? "styles" : section) ? "page" : undefined}>
             {l.label}
           </Link>
         ))}
       </nav>
 
+      {inStyles ? (
+        styleView ? (
+          <StyleView key={`${styleView.style.id}-${styleView.video?.id ?? ""}`} view={styleView} canManage={canManage} hasAi={guidePages.includes("ai")} />
+        ) : (
+          <StylesList styles={styles} canManage={canManage} pages={guidePages} />
+        )
+      ) : (
       <div className="gl">
         <aside className="gl-side">
           <GuideSidebar clients={sidebar.clients} stage={stage} selected={{ client: pickedClient, pillar: pickedPillar }} />
@@ -205,6 +225,7 @@ export default async function ToolsPage({
           )}
         </div>
       </div>
+      )}
     </>
   );
 

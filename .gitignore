@@ -19,3 +19,6 @@ next-env.d.ts
 # OS / editor noise
 .DS_Store
 Thumbs.db
+
+# The videographer guide links to private recordings. Load it on Tools, Guide set-up. Never commit it.
+*videographer-guide*.json

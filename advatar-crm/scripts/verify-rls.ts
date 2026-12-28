@@ -360,6 +360,33 @@ async function verifyTraining() {
   expectRejected("sales_people: nobody can move themselves up", pass.data, pass.error);
 }
 
+async function verifyGuide() {
+  console.log("\n--- Videographer guide (0094) ---");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const client = (await signInAs(TEST_EMAILS.client)) as any;
+  for (const t of ["styles", "style_refs", "style_runs", "recordings", "guide_pages", "guide_private", "quality_passes", "client_health_days", "handovers", "journey_learning"]) {
+    const { data, error } = await client.from(t).select("*").limit(1);
+    expectEmpty(`${t}: a client never sees it`, data, error);
+  }
+  for (const email of [TEST_EMAILS.staff, TEST_EMAILS.videographer]) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb = (await signInAs(email)) as any;
+    const uid = (await sb.auth.getUser()).data.user?.id;
+    const priv = await sb.from("guide_private").select("*").limit(1);
+    expectEmpty(`guide_private: CEO and operations only (${email})`, priv.data, priv.error);
+    const waiting = await sb.from("style_refs").select("id").neq("status", "approved").limit(1);
+    expectEmpty(`style_refs: only approved ones (${email})`, waiting.data, waiting.error);
+    for (const t of ["journey_learning", "week_ticks"]) {
+      const { data, error } = await sb.from(t).select("profile_id").neq("profile_id", uid).limit(1);
+      expectEmpty(`${t}: only your own (${email})`, data, error);
+    }
+    const style = await sb.from("styles").insert({ key: "x-test", title: "x" }).select("id");
+    expectRejected(`styles: only the CEO and operations change them (${email})`, style.data, style.error);
+    const pass = await sb.from("quality_passes").insert({ client_id: "00000000-0000-0000-0000-000000000000", done_by: uid, items: 11 }).select("id");
+    expectRejected(`quality_passes: nobody can write one by hand (${email})`, pass.data, pass.error);
+  }
+}
+
 async function verifyWelcome() {
   console.log("\n--- Welcome to posting (0093) ---");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -405,6 +432,7 @@ async function verifyAlerts() {
 }
 
 async function main() {
+  await verifyGuide();
   await verifyWelcome();
   await verifyAlerts();
   await verifyTraining();

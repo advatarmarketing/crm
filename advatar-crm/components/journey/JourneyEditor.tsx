@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { clientsText, earnText } from "@/lib/journey-format";
+import { youtubeId } from "@/lib/performance/youtube";
+import { watchUrl } from "@/lib/guide/types";
 import type { JourneyLevel, JourneyPath, JourneyStep } from "@/lib/journey";
 
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : `s${Date.now()}`);
@@ -16,6 +18,20 @@ function stepsFrom(text: string, existing: JourneyStep[]): JourneyStep[] {
     const i = pool.findIndex((s) => s.text === t);
     return i >= 0 ? pool.splice(i, 1)[0] : { id: newId(), text: t.slice(0, 300) };
   });
+}
+
+/** One video per line: "Title | link". */
+function watchFrom(text: string, had: NonNullable<JourneyLevel["watch"]>): NonNullable<JourneyLevel["watch"]> {
+  return text
+    .split("\n")
+    .map((l) => {
+      const link = l.match(/https?:\/\/\S+/)?.[0] ?? "";
+      const id = youtubeId(link);
+      const title = l.replace(link, "").replace(/\|\s*$/, "").replace(/\|/g, " ").trim();
+      return id ? { youtube_id: id, title: title || "Video", channel: had.find((w) => w.youtube_id === id)?.channel ?? null } : null;
+    })
+    .filter((w): w is NonNullable<typeof w> => Boolean(w))
+    .slice(0, 20);
 }
 
 export function JourneyEditor({ paths, minimums }: { paths: JourneyPath[]; minimums: Record<string, string> }) {
@@ -208,6 +224,11 @@ function LevelForm({ l, onSave, onCancel }: { l: JourneyLevel; onSave: (patch: P
   const [paid, setPaid] = useState(l.paid);
   const [vision, setVision] = useState(l.vision);
   const [steps, setSteps] = useState(l.steps.map((s) => s.text).join("\n"));
+  // 0094: the guide's parts. Not shown until its database update has been run.
+  const guide = l.learn !== undefined;
+  const join = (x?: JourneyStep[]) => (x ?? []).map((s) => s.text).join("\n");
+  const [g, setG] = useState({ goal: l.goal ?? "", learn: join(l.learn), practise: join(l.practise), with_clients: join(l.with_clients), watch: (l.watch ?? []).map((w) => `${w.title} | ${watchUrl(w.youtube_id)}`).join("\n"), load_text: l.load_text ?? "", load_max: l.load_max?.toString() ?? "", backlog: l.backlog ?? "" });
+  const put = (k: keyof typeof g) => (e: { target: { value: string } }) => setG((x) => ({ ...x, [k]: e.target.value }));
   return (
     <div className="pg-edit">
       <label>
@@ -258,6 +279,44 @@ function LevelForm({ l, onSave, onCancel }: { l: JourneyLevel; onSave: (patch: P
         <span>To move up: one step per line</span>
         <textarea rows={4} value={steps} onChange={(e) => setSteps(e.target.value)} />
       </label>
+      {guide && (
+        <>
+          <label>
+            <span>Goal</span>
+            <input value={g.goal} onChange={put("goal")} maxLength={300} />
+          </label>
+          <label>
+            <span>Learn: one per line</span>
+            <textarea rows={4} value={g.learn} onChange={put("learn")} />
+          </label>
+          <label>
+            <span>Practise: one per line</span>
+            <textarea rows={4} value={g.practise} onChange={put("practise")} />
+          </label>
+          <label>
+            <span>With your clients: one per line</span>
+            <textarea rows={3} value={g.with_clients} onChange={put("with_clients")} />
+          </label>
+          <label>
+            <span>Watch: one video per line, as Title | YouTube link</span>
+            <textarea rows={3} value={g.watch} onChange={put("watch")} />
+          </label>
+          <div className="script-grid">
+            <label>
+              <span>Load, in words</span>
+              <input value={g.load_text} onChange={put("load_text")} maxLength={120} />
+            </label>
+            <label>
+              <span>Most load points (blank = no limit)</span>
+              <input inputMode="numeric" value={g.load_max} onChange={put("load_max")} />
+            </label>
+            <label>
+              <span>How far ahead to be</span>
+              <input value={g.backlog} onChange={put("backlog")} maxLength={200} />
+            </label>
+          </div>
+        </>
+      )}
       <div className="script-actions">
         <button
           type="button"
@@ -275,6 +334,18 @@ function LevelForm({ l, onSave, onCancel }: { l: JourneyLevel; onSave: (patch: P
               paid,
               vision,
               steps: stepsFrom(steps, l.steps).slice(0, 30),
+              ...(guide
+                ? {
+                    goal: g.goal.trim() || null,
+                    learn: stepsFrom(g.learn, l.learn ?? []).slice(0, 30),
+                    practise: stepsFrom(g.practise, l.practise ?? []).slice(0, 30),
+                    with_clients: stepsFrom(g.with_clients, l.with_clients ?? []).slice(0, 30),
+                    watch: watchFrom(g.watch, l.watch ?? []),
+                    load_text: g.load_text.trim() || null,
+                    load_max: num(g.load_max),
+                    backlog: g.backlog.trim() || null,
+                  }
+                : {}),
             })
           }
         >

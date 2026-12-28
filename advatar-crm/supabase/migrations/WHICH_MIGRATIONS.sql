@@ -288,6 +288,10 @@ from (
     (
       '0093', 'What we need page, kick-off call, shoot and editor packs, second look, live moments',
       case when to_regclass('public.live_moments') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0094', 'The videographer guide: styles, recordings, quality check, load points, handover cards',
+      case when to_regclass('public.recordings') is not null and to_regclass('public.styles') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

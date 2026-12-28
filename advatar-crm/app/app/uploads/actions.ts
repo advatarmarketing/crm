@@ -112,17 +112,11 @@ export async function submitWorkAction(input: SubmitWorkInput): Promise<SubmitWo
     }
   }
 
-  const { data: created, error: createError } = await supabase
-    .from("submissions")
-    .insert({
-      title,
-      client_id: clientId,
-      created_by: user.id,
-      status: "submitted",
-      visibility,
-    })
-    .select("id")
-    .single();
+  const row = { title, client_id: clientId, created_by: user.id, status: "submitted", visibility };
+  const add = (more: { kind?: string }) => supabase.from("submissions").insert({ ...row, ...more }).select("id").single();
+  // Said from the start: only a video needs the quality check (0094).
+  let { data: created, error: createError } = await add(kind === "video" ? {} : { kind });
+  if (createError && kind !== "video" && /kind/.test(createError.message)) ({ data: created, error: createError } = await add({}));
 
   if (createError || !created) {
     if (createError && /row-level security/i.test(createError.message) && visibility === "team_and_client") {

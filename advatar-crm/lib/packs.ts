@@ -55,7 +55,7 @@ interface Shared {
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 const PACK = "video_id, shoot_id, shots, place, people, filmed_on, footage_url, music, music_note, first";
 
-async function loadShared(supabase: Db, clientId: string): Promise<(Shared & { kit: Db; needs: NeedAnswers; needsRow: Db }) | null> {
+export async function loadShared(supabase: Db, clientId: string): Promise<(Shared & { kit: Db; needs: NeedAnswers; needsRow: Db }) | null> {
   const [client, kit, needs, people, sys, names, kickoff] = await Promise.all([
     supabase.from("clients").select("id, name, contact_name, contact_phone").eq("id", clientId).maybeSingle(),
     supabase.from("client_brand_kits").select("*").eq("client_id", clientId).maybeSingle(),

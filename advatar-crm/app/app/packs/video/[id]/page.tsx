@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { VideoPackView } from "@/components/packs/VideoPackView";
@@ -24,9 +25,26 @@ export default async function VideoPackPage({ params }: { params: { id: string }
         <p className="access-note">Run database update 0093 in Supabase first.</p>
       </main>
     );
+  // 0094: the style guides and AI help, once they've been loaded.
+  const [{ data: ai }, { data: styles }] = await Promise.all([supabase.from("guide_pages").select("key").eq("key", "ai").maybeSingle(), supabase.from("styles").select("id").eq("active", true).limit(1)]);
+  const extra =
+    ai || styles?.length ? (
+      <p className="sl-row" style={{ marginTop: 14 }}>
+        {Boolean(styles?.length) && (
+          <Link className="btn" href="/app/tools?stage=styles">
+            Style guides
+          </Link>
+        )}
+        {ai && (
+          <Link className="btn" href={`/app/tools/ai?video=${params.id}`}>
+            AI help for this video
+          </Link>
+        )}
+      </p>
+    ) : null;
   return (
     <main className="page page-md">
-      <VideoPackView key={JSON.stringify(pack.video) + pack.footage + pack.music} pack={pack} />
+      <VideoPackView key={JSON.stringify(pack.video) + pack.footage + pack.music} pack={pack} extra={extra} />
     </main>
   );
 }

@@ -49,6 +49,7 @@ export function TeamJourneys({ rows: initial, paths }: { rows: TeamJourneyRow[];
                 <strong>{r.name}</strong>
                 <span className="access-muted">{ROLE_WORD[r.role] ?? r.role}</span>
                 {r.waiting > 0 && <span className="pill pill-warn">{r.waiting} to sign off</span>}
+                {r.ready && <span className="pill pill-ok">Ready for review</span>}
               </div>
               <label className="tj-field">
                 <span>Path</span>

@@ -12,6 +12,7 @@ import { compact, type VideoPost } from "@/lib/performance";
 import { AddPost, PostRow, type MetricsSetup } from "@/components/performance/PostRow";
 import { EmailClientButton } from "@/components/videos/EmailClientButton";
 import { TeamFeedback } from "@/components/videos/TeamFeedback";
+import { useQuality } from "@/components/guide/useQuality";
 import { SecondLook } from "@/components/packs/SecondLook";
 import { CheckList } from "@/components/packs/CheckList";
 import { VideoThumbnail } from "@/components/videos/VideoThumbnail";
@@ -139,6 +140,8 @@ export function VideoDetail({
   // "new" adds a link (the first, or a new version); "fix" corrects the
   // link on the current version when the wrong one went in.
   const [linking, setLinking] = useState<false | "new" | "fix">(false);
+  // 0094: a videographer ticks the quality check before a new video or version.
+  const quality = useQuality(linkMode === "add" && linking === "new");
   const [link, setLink] = useState("");
   const [task, setTask] = useState("");
   const [busy, setBusy] = useState(false);
@@ -195,6 +198,11 @@ export function VideoDetail({
   async function saveLink() {
     setBusy(true);
     onError(null);
+    const unchecked = linking === "new" ? await quality.pass(video.client_id) : null;
+    if (unchecked) {
+      setBusy(false);
+      return onError(unchecked);
+    }
     const res = await (linking === "fix" ? fixVideoLinkAction(video.id, link) : setVideoLinkAction(video.id, link, name)).catch(() => ({
       error: "That didn’t save. Check your connection and try again.",
     }));
@@ -205,6 +213,7 @@ export function VideoDetail({
     await onReload();
     setBusy(false);
     setLink("");
+    quality.reset();
     setLinking(false);
   }
 
@@ -477,8 +486,9 @@ export function VideoDetail({
                       : " It goes back to the CEO and operations to approve before the client sees it."
                     : ""}
                 </p>
+                {linking === "new" && quality.panel}
                 <div className="onboard-actions">
-                  <button type="button" className="btn btn-primary" onClick={saveLink} disabled={busy || !link.trim()}>
+                  <button type="button" className="btn btn-primary" onClick={saveLink} disabled={busy || !link.trim() || (linking === "new" && !quality.ready)}>
                     {busy ? "Saving…" : linking === "fix" ? "Save the right link" : hasVideo ? `Save as version ${(upload?.current_version ?? 1) + 1}` : "Show the player"}
                   </button>
                   <button type="button" className="btn" onClick={() => setLinking(false)} disabled={busy}>

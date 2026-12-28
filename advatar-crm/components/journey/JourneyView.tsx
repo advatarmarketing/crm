@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { VIDEO_KINDS, clientsText, earnText } from "@/lib/journey-format";
+import { Evidence, LevelGuide, NextStep, hasGuide } from "./LevelGuide";
 import type { JourneyData, JourneyLevel, JourneyTick, JourneyVideo } from "@/lib/journey";
 
 const prettyDate = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -38,14 +39,14 @@ export function JourneyView({
   const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
   const hereRef = useRef<HTMLLIElement>(null);
-  const [scrollFill, setScrollFill] = useState(0);
+  const [learned, setLearned] = useState(data.learned);
   const [doneFill, setDoneFill] = useState(0);
 
   const levels = path?.levels ?? [];
   const hereIndex = levels.findIndex((l) => l.id === levelId);
   const firstPaid = levels.findIndex((l) => l.paid && (l.earn_min ?? 0) > 0);
 
-  // Levels ease in as they scroll into view; the road fills as you go.
+  // Levels ease in as they scroll into view; the road is filled to your real level.
   useEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -64,30 +65,32 @@ export function JourneyView({
   }, [levels.length]);
 
   useEffect(() => {
-    const onScroll = () => {
+    const measure = () => {
       const el = root.current;
       if (!el) return;
       const road = el.querySelector<HTMLElement>(".jy-road");
       if (!road) return;
       const r = road.getBoundingClientRect();
-      const mid = window.innerHeight * 0.6;
-      setScrollFill(Math.max(0, Math.min(1, (mid - r.top) / Math.max(1, r.height))));
       const here = hereRef.current;
       setDoneFill(here ? Math.max(0, Math.min(1, (here.getBoundingClientRect().top + 24 - r.top) / Math.max(1, r.height))) : 0);
     };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
+    measure();
+    // Opening a part of a level, or turning the phone, moves the line's end.
+    window.addEventListener("resize", measure);
+    const road = root.current?.querySelector(".jy-road");
+    const ro = road && "ResizeObserver" in window ? new ResizeObserver(measure) : null;
+    if (road) ro?.observe(road);
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("resize", measure);
+      ro?.disconnect();
     };
   }, [levelId, levels.length]);
 
-  // Open on "You are here".
+  // Open on "You are here", unless "Your next step" at the top says it already.
+  const guided = hereIndex >= 0 && hasGuide(levels[hereIndex]);
   useEffect(() => {
-    if (mode === "self" && hereRef.current && window.scrollY < 50) hereRef.current.scrollIntoView({ block: "center", behavior: "auto" });
-  }, [mode]);
+    if (mode === "self" && !guided && hereRef.current && window.scrollY < 50) hereRef.current.scrollIntoView({ block: "center", behavior: "auto" });
+  }, [mode, guided]);
 
   const tickOf = (lvl: string, step: string) => ticks.find((t) => t.level_id === lvl && t.step_id === step) ?? null;
   const videosAt = useMemo(() => {
@@ -128,6 +131,32 @@ export function JourneyView({
     if (e) {
       setTicks(prev);
       setError(e.message);
+    }
+  }
+
+  async function saveEvidence(level: JourneyLevel, stepId: string, evidence: string | null): Promise<boolean> {
+    setError(null);
+    const { error: e } = await supabase.from("journey_ticks").update({ evidence } as never).eq("profile_id", person.id).eq("level_id", level.id).eq("step_id", stepId);
+    if (e) {
+      setError(e.message);
+      return false;
+    }
+    setTicks((ts) => ts.map((x) => (x.level_id === level.id && x.step_id === stepId ? { ...x, evidence } : x)));
+    return true;
+  }
+
+  async function learn(level: JourneyLevel, item: string) {
+    setError(null);
+    const before = learned;
+    const mine = learned[level.id] ?? [];
+    const on = !mine.includes(item);
+    setLearned({ ...learned, [level.id]: on ? [...mine, item] : mine.filter((x) => x !== item) });
+    const { error: e } = on
+      ? await supabase.from("journey_learning").insert({ profile_id: person.id, level_id: level.id, item_id: item } as never)
+      : await supabase.from("journey_learning").delete().eq("profile_id", person.id).eq("level_id", level.id).eq("item_id", item);
+    if (e) {
+      setLearned(before);
+      setError("That tick didn't save. Check your internet and try again.");
     }
   }
 
@@ -183,21 +212,59 @@ export function JourneyView({
         )}
       </header>
 
+      {here && guided && <NextStep level={here} learned={learned[here.id] ?? []} ticks={ticks} mine={mode === "self"} name={person.name} />}
+
       {error && (
         <p className="cw-alert" role="alert">
           {error}
         </p>
       )}
 
-      <ol className="jy-road" style={{ ["--fill" as string]: scrollFill, ["--done" as string]: doneFill }}>
+      <ol className="jy-road" style={{ ["--done" as string]: doneFill }}>
         {levels.map((l, i) => {
           const state = hereIndex < 0 ? "ahead" : i < hereIndex ? "done" : i === hereIndex ? "here" : "ahead";
           const clients = clientsText(l, path.clients_word);
           const earn = earnText(l);
           const pinned = videosAt.get(l.id) ?? [];
           const stepsDone = l.steps.filter((s) => tickOf(l.id, s.id)?.status === "confirmed").length;
+          const ready = state === "here" && l.steps.length > 0 && stepsDone === l.steps.length;
+          const showGuide = hasGuide(l);
+          const proof = state === "here" ? (
+                      <ul className="jy-steps">
+                        {l.steps.map((s) => {
+                          const t = tickOf(l.id, s.id);
+                          const locked = t?.status === "confirmed" && mode === "self";
+                          return (
+                            <li key={s.id} data-status={t?.status}>
+                              <label>
+                                <input type="checkbox" checked={Boolean(t)} disabled={locked} onChange={() => toggleStep(l, s.id)} />
+                                <span>{s.text}</span>
+                              </label>
+                              {t?.status === "pending" &&
+                                (mode === "manage" ? (
+                                  <button type="button" className="btn jy-signoff" onClick={() => signOff(l, s.id)}>
+                                    Sign off
+                                  </button>
+                                ) : (
+                                  <span className="jy-wait">Waiting for sign-off</span>
+                                ))}
+                              {t?.status === "confirmed" && <span className="jy-ok">Signed off</span>}
+                              {showGuide && t && <Evidence value={t.evidence} canEdit={!locked} onSave={(v) => saveEvidence(l, s.id, v)} />}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <ul className="jy-steps-plain">
+                        {l.steps.map((s) => (
+                          <li key={s.id} data-done={state === "done" || undefined}>
+                            {s.text}
+                          </li>
+                        ))}
+                      </ul>
+                    );
           return (
-            <li key={l.id} ref={state === "here" ? hereRef : undefined} className="jy-level" data-state={state} data-vision={l.vision || undefined}>
+            <li key={l.id} id={state === "here" ? "you-are-here" : undefined} ref={state === "here" ? hereRef : undefined} className="jy-level" data-state={state} data-vision={l.vision || undefined}>
               <span className="jy-node" aria-hidden>
                 {state === "done" ? "✓" : i + 1}
               </span>
@@ -206,6 +273,7 @@ export function JourneyView({
                   {state === "here" && <span className="jy-here">You are here</span>}
                   {state === "done" && <span className="pill pill-ok">Done{data.reached[l.id] ? ` · ${prettyDate(data.reached[l.id])}` : ""}</span>}
                   {state === "ahead" && i === hereIndex + 1 && <span className="pill pill-accent">Next</span>}
+                  {ready && mode === "manage" && <span className="pill pill-ok">Ready for review</span>}
                   {l.vision && <span className="pill pill-violet">The vision</span>}
                   {i === firstPaid && <span className="pill pill-info">First goal: get paid</span>}
                   {marker && marker.levelId === l.id && (
@@ -239,45 +307,24 @@ export function JourneyView({
                     </ul>
                   </div>
                 )}
-                {l.steps.length > 0 && (
-                  <div className="jy-block">
-                    <h3>
-                      To move up{state === "here" ? ` (${stepsDone} of ${l.steps.length} signed off)` : ""}
-                    </h3>
-                    {state === "here" ? (
-                      <ul className="jy-steps">
-                        {l.steps.map((s) => {
-                          const t = tickOf(l.id, s.id);
-                          const locked = t?.status === "confirmed" && mode === "self";
-                          return (
-                            <li key={s.id} data-status={t?.status}>
-                              <label>
-                                <input type="checkbox" checked={Boolean(t)} disabled={locked} onChange={() => toggleStep(l, s.id)} />
-                                <span>{s.text}</span>
-                              </label>
-                              {t?.status === "pending" &&
-                                (mode === "manage" ? (
-                                  <button type="button" className="btn jy-signoff" onClick={() => signOff(l, s.id)}>
-                                    Sign off
-                                  </button>
-                                ) : (
-                                  <span className="jy-wait">Waiting for sign-off</span>
-                                ))}
-                              {t?.status === "confirmed" && <span className="jy-ok">Signed off</span>}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : (
-                      <ul className="jy-steps-plain">
-                        {l.steps.map((s) => (
-                          <li key={s.id} data-done={state === "done" || undefined}>
-                            {s.text}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
+                {showGuide ? (
+                  <LevelGuide
+                    level={l}
+                    here={state === "here"}
+                    learned={learned[l.id] ?? []}
+                    onLearn={(item) => void learn(l, item)}
+                    canTick={mode === "self"}
+                    dead={data.dead}
+                    proof={proof}
+                    proofCount={state === "here" ? `${stepsDone} of ${l.steps.length} signed off` : String(l.steps.length)}
+                  />
+                ) : (
+                  l.steps.length > 0 && (
+                    <div className="jy-block">
+                      <h3>To move up{state === "here" ? ` (${stepsDone} of ${l.steps.length} signed off)` : ""}</h3>
+                      {proof}
+                    </div>
+                  )
                 )}
                 {pinned.length > 0 && (
                   <div className="jy-pinned">

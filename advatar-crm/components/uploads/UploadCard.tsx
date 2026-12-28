@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuality } from "@/components/guide/useQuality";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -108,6 +109,7 @@ export function UploadCard({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [addingVersion, setAddingVersion] = useState(false);
+  const quality = useQuality(abilities.canSubmit && addingVersion && (upload.kind ?? "video") === "video");
   const [newUrl, setNewUrl] = useState("");
   const [newStream, setNewStream] = useState("");
   const [newNotes, setNewNotes] = useState("");
@@ -212,6 +214,11 @@ export function UploadCard({
     };
     // stream_url is 0042's. Before that runs, the cut still goes in
     // with its Drive link; only the player link is dropped.
+    const unchecked = await quality.pass(upload.client_id);
+    if (unchecked) {
+      setBusy(false);
+      return setError(unchecked);
+    }
     let { error: insertError } = await supabase.from("submission_versions").insert({ ...row, ...(stream ? { stream_url: stream } : {}) } as never);
     if (insertError && stream && /stream_url/.test(insertError.message)) {
       ({ error: insertError } = await supabase.from("submission_versions").insert(row as never));
@@ -223,6 +230,7 @@ export function UploadCard({
     setNewUrl("");
     setNewStream("");
     setNewNotes("");
+    quality.reset();
     setAddingVersion(false);
     router.refresh();
   }
@@ -435,8 +443,9 @@ export function UploadCard({
                 placeholder="What changed in this version? (optional)"
                 style={{ ...field, width: "100%", resize: "vertical", marginBottom: 8 }}
               />
+              {quality.panel}
               <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" onClick={addVersion} disabled={busy} className="btn btn-primary">
+                <button type="button" onClick={addVersion} disabled={busy || !quality.ready} className="btn btn-primary">
                   {busy ? "Uploading…" : `Upload v${upload.current_version + 1}`}
                 </button>
                 <button type="button" onClick={() => setAddingVersion(false)} className="btn">

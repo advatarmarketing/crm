@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { UploadCard, type UploadAbilities } from "./UploadCard";
 import { AssetsPanel } from "./AssetsPanel";
 import { planSlotsAction, submitWorkAction } from "@/app/app/uploads/actions";
+import { useQuality } from "@/components/guide/useQuality";
 import { field, subheading, meta, errorText } from "./styles";
 
 type SubTab = "videos" | "assets";
@@ -394,6 +395,8 @@ function NewUploadForm({
   // 0042: what it is, and an optional link for the in-app player.
   const [kind, setKind] = useState<"video" | "thumbnail" | "graphic">("video");
   const [streamUrl, setStreamUrl] = useState("");
+  // 0094: a videographer ticks the quality check before a video goes in.
+  const quality = useQuality(ownsPortfolio && creating && kind === "video");
 
   const router = useRouter();
 
@@ -433,6 +436,12 @@ function NewUploadForm({
     setError(null);
     setNote(null);
 
+    const unchecked = await quality.pass(clientId);
+    if (unchecked) {
+      setBusy(false);
+      return setError(unchecked);
+    }
+
     const result = await submitWorkAction({
       title,
       clientId,
@@ -456,6 +465,7 @@ function NewUploadForm({
     setSlotId("");
     setKind("video");
     setStreamUrl("");
+    quality.reset();
     setCreating(false);
     setNote(result.note);
     onDone();
@@ -685,8 +695,10 @@ function NewUploadForm({
         </div>
       </fieldset>
 
+      {quality.panel}
+
       <div style={{ display: "flex", gap: 8 }}>
-        <button type="button" onClick={submit} disabled={busy} className="btn btn-primary">
+        <button type="button" onClick={submit} disabled={busy || !quality.ready} className="btn btn-primary">
           {busy ? "Uploading…" : visibility === "team_and_client" ? "Upload and send to the client" : "Upload for approval"}
         </button>
         <button
