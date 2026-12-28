@@ -7,19 +7,23 @@ import { plainError } from "@/lib/system-format";
 import { practiceReply, scorePractice } from "@/lib/training/practice";
 import { ITEM_COLUMNS, RUN_COLUMNS } from "@/lib/training/load";
 import type { PracticeRun, TalkLine } from "@/lib/training/types";
+import { customerBrief } from "@/lib/training/customer";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
 const MAX_LINES = 100;
 
 /** Their own practice call, still going. Read with their login, so RLS decides. */
-async function myRun(id: string): Promise<{ db: Db; run: PracticeRun & { practice_client_id: string | null } } | { error: string }> {
+async function myRun(id: string): Promise<{ db: Db; run: PracticeRun & { practice_client_id: string | null; for_client?: string | null } } | { error: string }> {
   const supabase = createClient() as Db;
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not signed in." };
-  const { data } = await supabase.from("practice_runs").select(`${RUN_COLUMNS}, practice_client_id`).eq("id", id).eq("person_id", user.id).maybeSingle();
+  const read = (cols: string) => supabase.from("practice_runs").select(cols).eq("id", id).eq("person_id", user.id).maybeSingle();
+  // for_client arrives with 0096.
+  let { data, error } = await read(`${RUN_COLUMNS}, practice_client_id, for_client`);
+  if (error) ({ data, error } = await read(`${RUN_COLUMNS}, practice_client_id`));
   return data ? { db: supabase, run: data } : { error: "That practice call isn't there any more." };
 }
 
@@ -32,10 +36,12 @@ export async function practiceSayAction(id: string, text: string): Promise<{ err
   if (r.run.finished_at) return { error: "This call has finished." };
   if (r.run.lines.length >= MAX_LINES) return { error: "That's a long call. Finish it and see your score." };
   const admin = createAdminClient() as Db;
-  const { data: c } = await admin.from("practice_clients").select("brief").eq("id", r.run.practice_client_id).maybeSingle();
+  // Practising one client's offer: the computer is somebody asking about it.
+  const { data: offer } = r.run.for_client ? await admin.from("client_offers").select("name, line, who_for, for_children, questions").eq("client_id", r.run.for_client).maybeSingle() : { data: null };
+  const { data: c } = r.run.for_client ? { data: offer ? { brief: customerBrief(offer, id) } : null } : await admin.from("practice_clients").select("brief").eq("id", r.run.practice_client_id).maybeSingle();
   if (!c) return { error: "This practice client has been taken out. Start a new call." };
   const heard: TalkLine[] = [...r.run.lines, { us: true, t: say }];
-  const back = await practiceReply({ brief: c.brief, kind: r.run.kind, lines: heard });
+  const back = await practiceReply({ brief: c.brief, kind: r.run.kind, lines: heard, customer: Boolean(r.run.for_client) });
   if (!back.ok) return { error: back.error };
   const lines = [...heard, { us: false, t: back.text }];
   // Only if nothing else was said meanwhile (two tabs, a double tap).

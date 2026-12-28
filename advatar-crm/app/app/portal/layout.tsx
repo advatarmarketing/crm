@@ -96,6 +96,8 @@ export default async function PortalLayout({ children }: { children: ReactNode }
   if ((invoices.error || !invoices.count) && (account.error || !account.count)) hidden.push("/app/portal/account");
   // "Your service" once the team has set it up (0080), or they paid a proposal.
   if (!(await loadService(clientId, { forClient: true })).deliverables) hidden.push("/app/portal/service");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (!(await (supabase as any).rpc("my_sales")).data) hidden.push("/app/portal/sales");
 
   return (
     <div>

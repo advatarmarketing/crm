@@ -111,6 +111,9 @@ export interface LeadRow {
   stage?: string | null;
   site_id?: string | null;
   extra?: Record<string, unknown> | null;
+  /** 0096: a test we sent, or someone who was already their customer. */
+  is_test?: boolean;
+  existing_customer?: boolean;
 }
 
 export interface LeadStats {
@@ -139,7 +142,8 @@ function monthStart(d: Date, back = 0) {
 }
 
 /** The Leads tab's figures. `salePct` is the commission % (null when there's no deal). */
-export function leadStats(leads: LeadRow[], salePct: number | null, now = new Date()): LeadStats {
+export function leadStats(all: LeadRow[], salePct: number | null, now = new Date()): LeadStats {
+  const leads = all.filter((l) => !l.is_test);
   const m0 = monthStart(now).getTime();
   const m1 = monthStart(now, 1).getTime();
   const inMonth = (iso: string | null) => !!iso && new Date(iso).getTime() >= m0;
@@ -152,7 +156,7 @@ export function leadStats(leads: LeadRow[], salePct: number | null, now = new Da
   for (const l of month) counts.set(sourceLabel(l), (counts.get(sourceLabel(l)) ?? 0) + 1);
   const wonMonth = leads.filter((l) => l.status === "won" && inMonth(l.won_at ?? l.lead_at));
   const sales = wonMonth.reduce((t, l) => t + (Number(l.value) || 0), 0);
-  const advatarSales = wonMonth.filter((l) => l.from_advatar).reduce((t, l) => t + (Number(l.value) || 0), 0);
+  const advatarSales = wonMonth.filter((l) => l.from_advatar && !l.existing_customer).reduce((t, l) => t + (Number(l.value) || 0), 0);
   return {
     thisMonth: month.length,
     lastMonth: leads.filter((l) => lastMonth(l.lead_at)).length,

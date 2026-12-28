@@ -16,6 +16,13 @@ import { isOpenStep, type Owner, type RunRow, type RunState, type StepRow, type 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
 
+/** Every stage. Before 0096 none of them belong to a service. */
+async function loadStages(supabase: Db): Promise<{ data: SystemStage[] | null; error: Db }> {
+  const cols = "id, name, goal, done_when, always, repeats";
+  const all = await supabase.from("system_stages").select(`${cols}, service`).order("id");
+  return all.error ? supabase.from("system_stages").select(cols).order("id") : all;
+}
+
 export interface SystemWords {
   available: boolean;
   loaded: boolean;
@@ -26,7 +33,7 @@ export interface SystemWords {
 
 export async function loadSystemWords(supabase: Db): Promise<SystemWords> {
   const [st, sp, se] = await Promise.all([
-    supabase.from("system_stages").select("id, name, goal, done_when, always, repeats").order("id"),
+    loadStages(supabase),
     supabase.from("system_steps").select("*").eq("active", true).order("stage_id").order("position"),
     supabase.from("system_settings").select("day_start, day_end, days").maybeSingle(),
   ]);
@@ -141,7 +148,7 @@ export async function loadClientSystem(supabase: Db, clientId: string, role: str
     // Brings the steps up to date first. A read-only preview can't, and shows what's there.
     await supabase.rpc("system_refresh", { p_client: clientId });
     const [words, state, runs, steps, team, staff, messages, sent, clients] = await Promise.all([
-      supabase.from("system_stages").select("id, name, goal, done_when, always, repeats").order("id"),
+      loadStages(supabase),
       supabase.from("client_systems").select("*").eq("client_id", clientId).maybeSingle(),
       supabase.from("client_stage_runs").select("*").eq("client_id", clientId).order("stage_id").order("starts_at"),
       allRows((a, b) => supabase.from("client_steps").select(STEP_COLUMNS).eq("client_id", clientId).order("id").range(a, b)),
@@ -159,7 +166,8 @@ export async function loadClientSystem(supabase: Db, clientId: string, role: str
     return {
       available: true,
       loaded: (words.data ?? []).length > 0,
-      stages: words.data ?? [],
+      // A service's own stage only shows for clients who have it (0096).
+      stages: (words.data ?? []).filter((s) => !s.service?.length || ((runs.data ?? []) as Db[]).some((r) => r.stage_id === s.id)),
       state: (state.data as ClientSystemRow | null) ?? null,
       runs: ((runs.data ?? []) as Db[]).map((r) => ({
         id: r.id,
@@ -204,7 +212,7 @@ interface OpenWork {
 /** Every open step on every client this person can see. RLS decides which. */
 async function loadOpenWork(supabase: Db): Promise<OpenWork> {
   const none: OpenWork = { available: false, steps: [], systems: [], clients: [], stages: [], names: new Map(), openRuns: [] };
-  const words = await supabase.from("system_stages").select("id, name, goal, done_when, always, repeats").order("id");
+  const words = await loadStages(supabase);
   if (words.error || !(words.data ?? []).length) return none;
   await supabase.rpc("system_refresh_all");
   const [systems, runs, steps, clients, team] = await Promise.all([
@@ -246,7 +254,7 @@ async function loadOpenWork(supabase: Db): Promise<OpenWork> {
     steps: open,
     systems: [...byClient.values()],
     clients: clientRows,
-    stages: words.data,
+    stages: words.data ?? [],
     names: new Map(team.map((p) => [p.id, nameOf(p)])),
     openRuns: runs.data ?? [],
   };

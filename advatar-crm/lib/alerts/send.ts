@@ -69,6 +69,8 @@ export async function runAlerts(admin: Db, now = new Date()): Promise<Record<str
   // Early warnings (0095). Before it's run, these do nothing.
   await checkMoods(admin, now).catch(() => 0);
   const happy = await admin.rpc("happy_due");
+  // Leads to call (0096), before the pushes go out.
+  await admin.rpc("leads_due");
   const pushed = keys ? await sendPushes(admin, keys, now) : 0;
   const emails = await sendEmails(admin, ready, now);
   // Month-end reports are slow to write, so they go last and only while there's time left.

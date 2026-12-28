@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { StatTile } from "@/components/StatTile";
 import { StripePanel } from "@/components/StripePanel";
 import { AiSpendPanel } from "./AiSpendPanel";
+import { loadOwedTotals } from "@/lib/extra/load";
+import { cash } from "@/lib/extra/types";
 import type { InvoiceListItem } from "./InvoiceRow";
 import { InvoicesBrowser, type BrowsableInvoice } from "./InvoicesBrowser";
 import { formatMoney } from "@/lib/format";
@@ -72,6 +74,9 @@ export default async function FinancePage() {
 
   const mrr = (finance ?? []).reduce((sum, f) => sum + (f.monthly_value ?? 0), 0);
 
+  // The CEO's only: the database gives nobody else a figure.
+  const owed = await loadOwedTotals(supabase);
+
   return (
     <main className="page">
       <div className="page-head">
@@ -99,6 +104,27 @@ export default async function FinancePage() {
       </div>
 
       <InvoicesBrowser invoices={browsable} />
+      {owed.length > 0 && (
+        <section className="card card-pad-sm xs-card" aria-label="Owed for sales we closed" style={{ marginTop: 24 }}>
+          <h2 className="xs-h">Owed for sales we closed</h2>
+          <p className="cw-sub">Our share, on top of their invoices. Only you can see this.</p>
+          <ul className="xs-owed">
+            {owed.map((o) => (
+              <li key={o.client_id}>
+                <div>
+                  <strong>
+                    <Link href={`/app/clients/${o.client_id}?tab=sales`}>{o.client}</Link>
+                  </strong>
+                  <span className="sl-hint">
+                    {o.paid_when}. {cash(Number(o.paid))} paid so far.
+                  </span>
+                </div>
+                <b>{Number(o.due) < 0 ? `${cash(-Number(o.due))} to give back` : cash(Number(o.due))}</b>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {/* CEO only: Stripe is the company's bank-side view. */}
       {profile?.role === "ceo" && <StripePanel />}
       {/* CEO and operations manager (this page's own gate): AI costs. */}

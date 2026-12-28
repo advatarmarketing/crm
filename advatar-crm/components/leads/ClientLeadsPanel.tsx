@@ -129,6 +129,8 @@ export function ClientLeadsPanel({ leads, salePct, connected, leadLinks = {} }: 
                     <td>
                       {sourceLabel(l)}
                       {l.from_advatar && <span className="pill pill-accent cl-adv">Advatar</span>}
+                      {l.is_test && <span className="pill cl-adv">Test</span>}
+                      {l.existing_customer && <span className="pill cl-adv">Already a customer</span>}
                     </td>
                     <td>
                       <span className={TONE[l.status] ?? "pill"}>{STATUS_LABEL[l.status]}</span>

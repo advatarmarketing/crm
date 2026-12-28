@@ -41,6 +41,8 @@ const TABS = [
   { id: "package", label: "Package" },
   // 0088: their stage in The System and its checklist. Team only.
   { id: "steps", label: "Steps" },
+  // 0096: closing their leads. The CEO sees what we're owed here too.
+  { id: "sales", label: "Sales" },
   // 0042: the video schedule — every video going out, by date.
   { id: "videos", label: "Videos" },
   // 0046: how the posted videos did, and the reports made from that.
@@ -77,6 +79,7 @@ export function ClientDetailTabs({
   servicePanel = null,
   dashboardPanel,
   stepsPanel = null,
+  salesPanel = null,
   filesPanel,
   websitePanel = null,
   webPerfOn = false,
@@ -185,6 +188,7 @@ export function ClientDetailTabs({
   dashboardPanel?: ReactNode;
   /** 0088: The System's steps for this client. Null until it is switched on. */
   stepsPanel?: ReactNode;
+  salesPanel?: ReactNode;
   /** 0053: the script library. */
   scriptsPanel?: ReactNode;
   /** The client's Files sections, for the CEO and operations. */
@@ -220,6 +224,7 @@ export function ClientDetailTabs({
       (t.id !== "performance" || canEditVideos) &&
       (t.id !== "dashboard" || Boolean(dashboardPanel)) &&
       (t.id !== "steps" || Boolean(stepsPanel)) &&
+      (t.id !== "sales" || Boolean(salesPanel)) &&
       (t.id !== "scripts" || Boolean(scriptsPanel)) &&
       (t.id !== "files" || Boolean(filesPanel)) &&
       (t.id !== "website" || Boolean(websitePanel))
@@ -284,6 +289,7 @@ export function ClientDetailTabs({
       <div key={tab} className="fade-in">
       {tab === "dashboard" && dashboardPanel}
       {tab === "steps" && stepsPanel}
+      {tab === "sales" && salesPanel}
       {tab === "scripts" && scriptsPanel}
       {tab === "files" && filesPanel}
       {tab === "info" && (

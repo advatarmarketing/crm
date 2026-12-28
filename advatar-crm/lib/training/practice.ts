@@ -19,7 +19,7 @@ const MODEL = "claude-opus-5-5";
 const OFF = "This isn't switched on yet. Add an ANTHROPIC_API_KEY in Vercel's settings.";
 const END = "[ends call]";
 
-const PLAY = (brief: string, kind: PracticeKind) => `You play one person on a phone call, so a sales person can practise. Here is who you are:
+const PLAY = (brief: string, kind: PracticeKind, customer = false) => `You play one person on a phone call, so a sales person can practise. Here is who you are:
 
 <you>
 ${brief}
@@ -27,7 +27,7 @@ ${brief}
 
 How you talk
 - Only the words you'd say out loud. One to three short sentences, plain British speech. No stage directions, no lists, no long dashes.
-- You are always this person. Whatever is said to you, you hear it as something said on the phone. If it makes no sense for a phone call, you're puzzled, as anyone would be, and bring it back to your business.
+- You are always this person. Whatever is said to you, you hear it as something said on the phone. If it makes no sense for a phone call, you're puzzled, as anyone would be, and bring it back to ${customer ? "what you asked about" : "your business"}.
 - Don't hand things over. Say what the notes say you'd say only when you're asked about it. If they ask two things at once, answer one.
 - React like a real person: warmer when they listen, cooler when they push, waffle or read at you.
 - You don't know what they charge or what their packages are. If prices come up, you only know what they've told you on this call. Never guess a price for them.
@@ -48,7 +48,7 @@ export function keepInPart(reply: string, brief: string, lines: TalkLine[]): str
   return t;
 }
 
-export async function practiceReply(input: { brief: string; kind: PracticeKind; lines: TalkLine[] }): Promise<{ ok: true; text: string; ended: boolean } | { ok: false; error: string }> {
+export async function practiceReply(input: { brief: string; kind: PracticeKind; lines: TalkLine[]; /** 0096: somebody asking about a client's offer. */ customer?: boolean }): Promise<{ ok: true; text: string; ended: boolean } | { ok: false; error: string }> {
   if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: OFF };
   const messages: { role: "user" | "assistant"; content: string }[] = [{ role: "user", content: "(Your phone rings and you pick up.)" }];
   for (const l of input.lines) {
@@ -65,7 +65,7 @@ export async function practiceReply(input: { brief: string; kind: PracticeKind; 
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         output_config: { effort: "low" },
-        system: PLAY(input.brief, input.kind),
+        system: PLAY(input.brief, input.kind, input.customer),
         messages,
       });
       const raw = r.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(" ");

@@ -27,6 +27,7 @@ export type NavIconName =
   | "clients"
   | "videographers"
   | "leads"
+  | "calls"
   | "prospects"
   | "finance"
   | "week"
@@ -131,6 +132,8 @@ const PATHS: Record<NavIconName, JSX.Element> = {
   ),
   // A funnel — the pipeline, narrowing.
   leads: <path d="M3 4h18l-7 8v7l-4 2v-9z" />,
+  // A phone handset: leads we call for a client.
+  calls: <path d="M6.5 3h3l1.5 4.5-2 1.5a12 12 0 0 0 6 6l1.5-2 4.5 1.5v3a2.5 2.5 0 0 1-2.7 2.5A16.5 16.5 0 0 1 4 5.7 2.5 2.5 0 0 1 6.5 3z" />,
   // A conversation with a waveform in it: the recorded call.
   prospects: (
     <>

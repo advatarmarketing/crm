@@ -1007,6 +1007,28 @@ Needs database update **0095** and the "happy clients words". Everything here is
 
 ---
 
+## Extra services: calling a client's leads, websites and apps
+Needs database update **0096** and the "extra services words". Switch these on under **Steps → Change → What they have with us**. Each one adds its own steps to that client only.
+
+**Website** and **App or CRM** add the build steps, using the Builder. If a client already had one when this arrived, nothing shows as late: press **Start these steps** if you want them.
+
+**Sales team** means our people call the client's leads and sign them up.
+
+1. **Is this client right for it?** On the client's **Sales** tab, answer the six questions. All six have to be a yes, with at least 20 leads a month. Then the CEO fills in **What they've agreed** (our share, what counts, when we're paid) and says yes. It can't be switched on before that.
+2. **Set-up, about 2 weeks.** The Sales tab shows what's left: the offer sheet, the script, who calls and who covers, the hours and number, 5 practice calls, a test lead, and the client listening to 2 practice calls. The client approves the offer and the calls in their app, under **Your sales**. Change the offer later and they're asked again.
+3. **Only people who've passed the 14 days of sales training** can be picked to call.
+4. **Start calling.** The CEO or an operations manager presses it once everything is ticked.
+
+**Calls to make** is in the menu only for people who call. New leads come first, with a phone alert: call within 5 minutes in our hours. If nobody has called after 10 minutes, whoever covers is told. Tap a lead to see what they asked, the script with their name in it, and what's been tried. Then tap what happened: **No answer, Call back, Booked, Joined** or **Not for them**. The next follow-up sets itself: a message straight away, then days 1, 2, 4, 7, 10 and 14, then once a month. **They asked us to stop** closes it for good. The CRM never sends anything itself: you send each message from the business number and press **I've sent it**.
+
+**Weekly update.** The numbers fill themselves in on the Sales tab. Write one or two honest lines and press **Send it to the client**.
+
+**What we're owed (CEO only).** Worked out from what they've agreed. It counts sales from leads that came from us. Anyone who was already their customer never counts. You can say a sale does or doesn't count, with a reason, mark a refund, and press **They've paid us**. The totals for every client are on Finance.
+
+Sales people see the leads of the clients they call for, and nothing else about those clients. A test lead (name it "Test") is never counted.
+
+---
+
 ## Notifications on your phone
 
 Everything in the bell can reach your phone or computer, even when the

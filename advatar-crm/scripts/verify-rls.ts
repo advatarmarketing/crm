@@ -387,6 +387,35 @@ async function verifyGuide() {
   }
 }
 
+async function verifyServices() {
+  console.log("\n--- Extra services (0096) ---");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const client = (await signInAs(TEST_EMAILS.client)) as any;
+  for (const t of ["client_sales", "client_sales_terms", "client_offers", "client_scripts", "client_sales_people", "client_sales_recordings", "client_lead_work", "client_lead_tries", "client_lead_owed", "client_sales_updates"]) {
+    const { data, error } = await client.from(t).select("*").limit(1);
+    expectEmpty(`${t}: a client never reads it straight from the table`, data, error);
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const vid = (await signInAs(TEST_EMAILS.videographer)) as any;
+  for (const t of ["client_sales", "client_sales_terms", "client_lead_work", "client_lead_tries", "client_lead_owed"]) {
+    const { data, error } = await vid.from(t).select("*").limit(1);
+    expectEmpty(`${t}: not for videographers`, data, error);
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const staff = (await signInAs(TEST_EMAILS.staff)) as any;
+  for (const t of ["client_sales_terms", "client_lead_owed"]) {
+    const { data, error } = await staff.from(t).select("*").limit(1);
+    expectEmpty(`${t}: the CEO's only`, data, error);
+  }
+  const none = "00000000-0000-0000-0000-000000000000";
+  const owed = await staff.rpc("sales_owed_all");
+  expectEmpty("what we're owed: the CEO's only", owed.data ? [owed.data] : [], owed.error);
+  const yes = await staff.rpc("sales_check_decide", { p_client: none, p_yes: true, p_why: null });
+  expectRejected("the sales service: only the CEO says yes", yes.data, yes.error);
+  const lead = await staff.rpc("lead_result", { p_lead: none, p_result: "won", p: { value: "1" } });
+  expectRejected("a lead: only people who call for that client", lead.data, lead.error);
+}
+
 async function verifyHappy() {
   console.log("\n--- Happy clients (0095) ---");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -459,6 +488,7 @@ async function verifyAlerts() {
 }
 
 async function main() {
+  await verifyServices();
   await verifyHappy();
   await verifyGuide();
   await verifyWelcome();

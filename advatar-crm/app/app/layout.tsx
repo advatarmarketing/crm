@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { AppNav } from "@/components/AppNav";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { loadMyAccess } from "@/lib/team-access";
+import { mySalesClients } from "@/lib/extra/load";
 import { PreviewNavigation } from "@/components/PreviewNavigation";
 import { NotificationToasts } from "@/components/NotificationToasts";
 import { AlertSync } from "@/components/alerts/AlertSync";
@@ -76,6 +77,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // Staff whose Logins switch is off (0044) have nothing behind Passwords.
   const access = await loadMyAccess(supabase, user.id, (profile as { role?: string }).role);
   const hiddenLinks = access.logins ? [] : ["/app/passwords"];
+  // "Calls to make" (0096) is only there for people who call a client's leads.
+  if (["ceo", "operations_manager", "staff"].includes((profile as { role: string }).role) && !(await mySalesClients(supabase)).length) hiddenLinks.push("/app/calls");
 
   // The team walkthrough (welcome + tour). Sales and videographers get
   // their own once; the CEO and operations can preview either. Not
