@@ -63,7 +63,7 @@ export function Handbook({ stages, steps, hours, canEdit }: { stages: SystemStag
                 {st.id}. {st.name}
               </strong>
               <span>
-                {st.repeats === "month" ? "Every month · " : st.repeats === "week" ? "Every week · " : ""}
+                {st.service?.length ? `Only for ${st.service.map((x) => SERVICES.find((s) => s.id === x)?.label ?? x).join(" or ")} · ` : st.repeats === "month" ? "Every month · " : st.repeats === "week" ? "Every week · " : ""}
                 {list.length} steps
               </span>
             </summary>
@@ -153,7 +153,7 @@ export function Handbook({ stages, steps, hours, canEdit }: { stages: SystemStag
 }
 
 function onlyFor(s: SystemStep): string {
-  const special: Record<string, string> = { day14: "the week of day 14", day30: "the week of day 30" };
+  const special: Record<string, string> = { day14: "the week of day 14", day30: "the week of day 30", calling: "clients we call for" };
   return [...s.needs.map((n) => SERVICES.find((x) => x.id === n)?.label ?? special[n] ?? n), ...s.came.map((c) => HOW_CAME.find((h) => h.id === c)?.label ?? c)].join(", ").toLowerCase();
 }
 

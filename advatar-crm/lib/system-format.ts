@@ -21,7 +21,8 @@ export const SERVICES: { id: string; label: string }[] = [
   { id: "posting", label: "Posting for them" },
   { id: "approvals", label: "They approve videos" },
   { id: "ads", label: "Ads" },
-  { id: "web", label: "Website or app" },
+  { id: "web", label: "Website" },
+  { id: "app", label: "App or CRM" },
   { id: "sales", label: "Sales team" },
   { id: "partner", label: "Partnership deal" },
 ];
@@ -33,6 +34,8 @@ export interface SystemStage {
   done_when: string | null;
   always: string | null;
   repeats: "month" | "week" | null;
+  /** 0096: only for clients with one of these services. Not one of the 12 everyone goes through. */
+  service?: string[] | null;
 }
 
 export interface SystemStep {
@@ -93,6 +96,7 @@ export const DUE_FROM: { id: string; label: string }[] = [
   { id: "meeting", label: "the meeting" },
   { id: "shoot", label: "the shoot" },
   { id: "end", label: "the end of their month" },
+  { id: "golive", label: "it going live" },
 ];
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 

@@ -94,6 +94,19 @@ const team = (kind: string): Look | null => {
       return { group: "enquiries", one: "An enquiry is still waiting", body: "Nobody has replied in a working hour.", many: (n) => `${n} enquiries are still waiting`, list: "/app/prospects?tab=enquiries", urgent: true };
     case "proposal":
       return { group: "proposals", one: "News on a proposal", many: (n) => `News on ${n} proposals`, list: "/app/prospects" };
+    // A client's leads, and the sales service (0096).
+    case "lead_new":
+      return { group: "enquiries", one: "A new lead to call", body: "Call within 5 minutes.", many: (n) => `${n} new leads to call`, list: "/app/calls", urgent: true };
+    case "lead_late":
+      return { group: "enquiries", one: "A lead hasn't been called yet", body: "It's been over an hour.", many: (n) => `${n} leads haven't been called yet`, list: "/app/calls", urgent: true };
+    case "lead_back":
+      return { group: "meetings", one: "", own: true };
+    case "calls_today":
+      return { group: "steps", one: "", own: true };
+    case "sales_ok":
+      return { group: "decisions", one: "News on the sales service", many: (n) => `${n} bits of news on the sales service` };
+    case "sales_answer":
+      return { group: "feedback", one: "A client answered about our sales calls" };
     case "meeting":
       return { group: "decisions", one: "A recorded call needs you", many: (n) => `${n} recorded calls need you`, list: "/app/prospects?tab=calls" };
     case "training":
@@ -178,6 +191,10 @@ const client = (kind: string): Look | null => {
       return { group: "live", one: "Your video is live", many: (n) => `${n} of your videos are live`, list: "/app/portal/videos" };
     case "report_ready":
       return { group: "report", one: "Your report is ready", list: "/app/portal/reports" };
+    case "sales_update":
+      return { group: "report", one: "Your weekly sales update is ready", list: "/app/portal/sales" };
+    case "sales_ask":
+      return { group: "report", one: "Something to check before we call your leads", list: "/app/portal/sales" };
     case "case_ask":
       return { group: "report", one: "Can we share your story?" };
     case "story_ready":
@@ -214,6 +231,8 @@ export function wordsFor(rows: AlertRow[], count: number, role: ProfileRole): { 
   const look = lookOf(r.kind, role);
   // Someone's own title for a call could say anything. The phone gets the time.
   if (r.kind === "meeting_soon") return { title: `You have a call or meeting at ${r.title.match(/(\d\d:\d\d)$/)?.[1] ?? "any minute"}`, body: "Tap to open it." };
+  // The time only, never whose lead it is.
+  if (r.kind === "lead_back") return { title: r.title, body: "Tap to open it." };
   if (look.own) return { title: r.title, body: r.body ?? "" };
   if (count > 1 && look.many) return { title: look.many(count), body: "Tap to see them." };
   if (r.kind === "website_enquiry" && r.nudge) return { title: "Still waiting: a new enquiry", body: "Nobody has opened it yet." };

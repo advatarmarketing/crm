@@ -15,6 +15,7 @@ import { useSystem } from "./useSystem";
 export function StepsTab({ clientId, isClient, system, role, canManage, now }: { clientId: string; isClient: boolean; system: ClientSystem; role: string; canManage: boolean; now: number }) {
   const { stages, state, runs, people, names } = system;
   const openRuns = runs.filter((r) => r.state === "open");
+  const ladder = stages.filter((s) => !s.service?.length);
   // Open on the run whose next step is due first.
   const urgent = [...openRuns].sort((a, b) => nextDue(a).localeCompare(nextDue(b)))[0];
   const [picked, setPicked] = useState<number | null>(null);
@@ -35,7 +36,7 @@ export function StepsTab({ clientId, isClient, system, role, canManage, now }: {
       <div className="card card-pad-sm">
         <h2 className="cw-h">Put them on the System</h2>
         <p className="cw-sub">They were here before it started. Pick where they are now. Earlier stages won&rsquo;t show as late.</p>
-        {canManage ? <SetStage clientId={clientId} isClient={isClient} stages={stages} /> : <p className="cw-empty">The CEO or an operations manager sets this.</p>}
+        {canManage ? <SetStage clientId={clientId} isClient={isClient} stages={ladder} /> : <p className="cw-empty">The CEO or an operations manager sets this.</p>}
       </div>
     );
 
@@ -44,6 +45,7 @@ export function StepsTab({ clientId, isClient, system, role, canManage, now }: {
   const stage = stages.find((s) => s.id === stageId);
   const here = runs.filter((r) => r.stageId === stageId);
   const current = here.filter((r) => r.state === "open").sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const waiting = stage?.service?.length ? here.filter((r) => r.state === "before") : [];
   const past = here.filter((r) => r.state === "done" || r.state === "closed").reverse();
   const person = (o: Owner) => (o === "lead" ? state.lead_id : o === "videographer" ? state.videographer_id : null);
   const whoOf = (o: Owner) => (person(o) ? names[person(o)!] ?? null : null);
@@ -110,7 +112,18 @@ export function StepsTab({ clientId, isClient, system, role, canManage, now }: {
           {current.map((r) => (
             <Run key={r.id} run={r} role={role} now={now} names={names} whoOf={whoOf} doneWhen={stage.done_when} titled={current.length > 1 || Boolean(r.label)} sequence={stage.id <= 6} />
           ))}
-          {!current.length && (
+          {waiting.map((r) => (
+            <div key={r.id} className="card card-pad-sm sy-run">
+              <h3 className="sy-run-title">{r.label ?? stage.name}</h3>
+              <p className="cw-sub">They already had this when these steps came in, so nothing here is late.</p>
+              {role !== "videographer" && (
+                <button type="button" className="btn" disabled={busy} onClick={() => call("service_begin", { p_run: r.id })}>
+                  Start these steps
+                </button>
+              )}
+            </div>
+          ))}
+          {!current.length && !waiting.length && (
             <p className="cw-empty">
               {look(stageId) === "ahead"
                 ? stage.repeats
@@ -162,7 +175,7 @@ export function StepsTab({ clientId, isClient, system, role, canManage, now }: {
               {isClient ? "They're leaving" : "Didn't go ahead"}
             </button>
           )}
-          {moving && <SetStage clientId={clientId} isClient={isClient} stages={stages} current={Math.min(state.stage_id, 7)} onDone={() => (setMoving(false), setPicked(null))} />}
+          {moving && <SetStage clientId={clientId} isClient={isClient} stages={ladder} current={Math.min(state.stage_id, 7)} onDone={() => (setMoving(false), setPicked(null))} />}
           {ending && <EndForm onSave={(why) => call("system_end", { p_client: clientId, p_kind: isClient ? "left" : "lost", p_reason: why })} busy={busy} left={isClient} />}
         </div>
       )}

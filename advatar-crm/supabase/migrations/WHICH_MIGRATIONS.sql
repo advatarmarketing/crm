@@ -296,6 +296,10 @@ from (
     (
       '0095', 'Happy clients: scores, rescue plans, month-end reports, monthly meetings, reviews, referrals, stories',
       case when to_regclass('public.client_rescues') is not null and to_regclass('public.month_packs') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0096', 'Extra services: calling a client''s leads, their offer and script, weekly sales updates, what we''re owed',
+      case when to_regclass('public.client_offers') is not null and to_regclass('public.client_lead_owed') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

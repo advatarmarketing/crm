@@ -22,6 +22,8 @@ const LINKS = [
   { href: "/app/portal/content", label: "Content Hub" },
   // Everything we deliver for them, with no prices (0080).
   { href: "/app/portal/service", label: "Your service" },
+  // The leads we call for them (0096). Hidden unless they have that.
+  { href: "/app/portal/sales", label: "Your sales" },
   { href: "/app/portal/account", label: "Account" },
   { href: "/app/portal/messages", label: "Messages" },
   { href: "/app/portal/uploads", label: "Files" },

@@ -22,6 +22,8 @@ import { createClient } from "@/lib/supabase/server";
 import { ClientDetailTabs } from "@/components/ClientDetailTabs";
 import { ClientLeadsPanel } from "@/components/leads/ClientLeadsPanel";
 import type { LeadRow } from "@/lib/leads";
+import { SalesServicePanel } from "@/components/extra/SalesServicePanel";
+import { loadSalesService } from "@/lib/extra/load";
 import { WebsitePanel } from "@/components/website/WebsitePanel";
 import { loadWebsite } from "@/lib/site-analytics";
 import { SeoPanel } from "@/components/seo/SeoPanel";
@@ -359,7 +361,9 @@ export default async function ClientDetailPage({
     const readLeads = (cols: string) =>
       (supabase as any).from("client_leads").select(cols).eq("client_id", leadsClientId).order("lead_at", { ascending: false }).limit(500);
     // stage arrives with 0079; without it, load the rest.
-    let { data: leadRows, error: leadsError } = await readLeads(`${leadCols}, stage`);
+    // 0096 marks test leads and people who were customers already.
+    let { data: leadRows, error: leadsError } = await readLeads(`${leadCols}, stage, is_test, existing_customer`);
+    if (leadsError) ({ data: leadRows, error: leadsError } = await readLeads(`${leadCols}, stage`));
     if (leadsError) ({ data: leadRows, error: leadsError } = await readLeads(leadCols));
     if (!leadsError) {
       const admin = createAdminClient() as any;
@@ -372,7 +376,8 @@ export default async function ClientDetailPage({
         leadsPanel = (
           <ClientLeadsPanel
             leads={(leadRows ?? []) as LeadRow[]}
-            salePct={commission?.enabled && Number(commission.salePct) > 0 ? Number(commission.salePct) : null}
+            // What we earn is the CEO's to see, nobody else's.
+            salePct={callerRole === "ceo" && commission?.enabled && Number(commission.salePct) > 0 ? Number(commission.salePct) : null}
             connected={sitesHere.some((x) => !!x.ingest_key_hash)}
             leadLinks={leadLinks}
           />
@@ -547,6 +552,17 @@ export default async function ClientDetailPage({
       <StepsTab clientId={forSystem.id} isClient={forSystem.stage === "active"} system={system} role={callerRole ?? ""} canManage={canAssign} now={Date.now()} />
     </>
   ) : null;
+  // 0096: closing their leads. Everyone who runs the client sees the set-up; only the CEO sees the terms and what we're owed.
+  const closing = system?.state && callerRole !== "videographer" && user ? await loadSalesService(supabase, forSystem.id, callerRole ?? "", user.id, system.names) : null;
+  if (closing && callerRole === "ceo" && !closing.terms) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: agreed } = await (supabase as any).from("proposals").select("content").eq("client_id", forSystem.id).not("paid_at", "is", null).order("paid_at", { ascending: false }).limit(1);
+    const deal = (agreed?.[0]?.content as { commission?: { enabled?: boolean; salePct?: number; note?: string | null } } | undefined)?.commission;
+    if (deal?.enabled && Number(deal.salePct) > 0) closing.fromProposal = { share: Number(deal.salePct), note: deal.note ?? null };
+  }
+  const salesPanel = closing ? (
+    <SalesServicePanel clientId={forSystem.id} client={(client as { name: string }).name} s={closing} role={callerRole ?? ""} now={Date.now()} today={new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date())} loaded={closing.startScript} />
+  ) : null;
   const scriptsPanel = (
     <ScriptsPanel clientId={client.id} initialScripts={scripts.scripts} videos={scripts.videos} pillars={scripts.pillars} available={scripts.available} />
   );
@@ -570,6 +586,7 @@ export default async function ClientDetailPage({
         socialPanel={socialPanel}
         dashboardPanel={dashboardPanel}
         stepsPanel={stepsPanel}
+        salesPanel={salesPanel}
         scriptsPanel={scriptsPanel}
         filesPanel={filesPanel}
         websitePanel={websitePanel}
@@ -586,6 +603,7 @@ export default async function ClientDetailPage({
           searchParams?.tab === "plan" ||
           searchParams?.tab === "info" ||
           (searchParams?.tab === "steps" && Boolean(stepsPanel)) ||
+          (searchParams?.tab === "sales" && Boolean(salesPanel)) ||
           searchParams?.tab === "scripts" ||
           (searchParams?.tab === "files" && Boolean(filesPanel)) ||
           searchParams?.tab === "calendar" ||
