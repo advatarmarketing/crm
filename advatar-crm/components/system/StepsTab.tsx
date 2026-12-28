@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { AddTime } from "@/components/business/AddTime";
 import type { ClientSystem } from "@/lib/system";
 import { dueNow, HOW_CAME, isOpenStep, SERVICES, shortDate, type Owner, type RunRow } from "@/lib/system-format";
 import { SendAnother } from "./SendAnother";
@@ -21,6 +23,7 @@ export function StepsTab({ clientId, isClient, system, role, canManage, now }: {
   const [picked, setPicked] = useState<number | null>(null);
   const [moving, setMoving] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [timing, setTiming] = useState(false);
   const { call, busy, error } = useSystem();
   const line = useRef<HTMLOListElement>(null);
   // On a phone the line scrolls sideways: bring the stage they're in into view.
@@ -170,11 +173,17 @@ export function StepsTab({ clientId, isClient, system, role, canManage, now }: {
               Move them to another stage
             </button>
           )}
-          {(!isClient || canManage) && (
+          {/* Ending a client is the CEO's to decide (0097). */}
+          {(!isClient || role === "ceo") && (
             <button type="button" className="sy-linkbtn" onClick={() => setEnding(!ending)}>
               {isClient ? "They're leaving" : "Didn't go ahead"}
             </button>
           )}
+          {role !== "ceo" && <Link href={`/app/ask?client=${clientId}`}>Ask the CEO</Link>}
+          <button type="button" className="sy-linkbtn" onClick={() => setTiming(!timing)}>
+            Add time you spent
+          </button>
+          {timing && <AddTime clientId={clientId} done={() => setTiming(false)} />}
           {moving && <SetStage clientId={clientId} isClient={isClient} stages={ladder} current={Math.min(state.stage_id, 7)} onDone={() => (setMoving(false), setPicked(null))} />}
           {ending && <EndForm onSave={(why) => call("system_end", { p_client: clientId, p_kind: isClient ? "left" : "lost", p_reason: why })} busy={busy} left={isClient} />}
         </div>

@@ -3,6 +3,7 @@ import { sendEmail, emailIsConfigured } from "@/lib/email";
 import { siteUrl } from "@/lib/site-url";
 import { loadClientMeters } from "@/lib/client-work";
 import { checkBehind, draftMonthReports } from "@/lib/happy/month";
+import { keepTruths } from "@/lib/business/load";
 import { checkMoods } from "@/lib/happy/moods";
 import type { ProfileRole } from "@/lib/supabase/types";
 import { isQuiet, lookOf, tagOf, wayFor, wordsFor, type AlertRow } from "./kinds";
@@ -71,10 +72,14 @@ export async function runAlerts(admin: Db, now = new Date()): Promise<Record<str
   const happy = await admin.rpc("happy_due");
   // Leads to call (0096), before the pushes go out.
   await admin.rpc("leads_due");
+  // Decisions and the CEO's Monday check (0097).
+  await admin.rpc("business_due");
   const pushed = keys ? await sendPushes(admin, keys, now) : 0;
   const emails = await sendEmails(admin, ready, now);
   // Month-end reports are slow to write, so they go last and only while there's time left.
   const drafted = happy.error ? 0 : await draftMonthReports(admin, now, began + 20000).catch(() => 0);
+  // Once a day: which lines about our next size are true.
+  await keepTruths(admin, now).catch(() => {});
   return { pushed, ...emails, ...(drafted ? { drafted } : {}) };
 }
 

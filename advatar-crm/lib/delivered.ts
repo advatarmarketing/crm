@@ -20,19 +20,24 @@ export interface Delivered {
 type Db = any;
 const londonDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(d);
 
+/** Their first video in the calendar, for when nobody has said what day posting started. */
+const firstPlanned = (supabase: Db, clientId: string) => supabase.from("content_videos").select("publish_on").eq("client_id", clientId).not("publish_on", "is", null).order("publish_on").limit(1);
+
 export async function loadDelivered(supabase: Db, clientId: string, now = new Date()): Promise<Delivered | null> {
   const today = londonDay(now);
-  const [pkgRes, cycleRes, clientRes] = await Promise.all([
+  const [pkgRes, cycleRes, clientRes, firstRes] = await Promise.all([
     supabase.from("client_packages").select("*").eq("client_id", clientId).maybeSingle(),
     supabase.from("content_cycles").select("starts_on, ends_on").eq("client_id", clientId).lte("starts_on", today).gte("ends_on", today).order("number", { ascending: false }).limit(1),
     supabase.from("clients").select("posting_started_on").eq("id", clientId).maybeSingle(),
+    firstPlanned(supabase, clientId),
   ]);
   if (!pkgRes.data) return null;
   const pkg = packageFromRow(pkgRes.data);
   const cycle = cycleRes.data?.[0] as { starts_on: string; ends_on: string } | undefined;
   const month = cycle ? { from: cycle.starts_on, to: cycle.ends_on } : monthBounds(today);
-  const start = clientRes.data?.posting_started_on as string | null | undefined;
-  if (start && start > month.to) return null;
+  const start = (clientRes.data?.posting_started_on as string | null | undefined) ?? firstRes.data?.[0]?.publish_on ?? null;
+  // Nothing planned yet means nothing's promised yet: they're still being set up.
+  if (!start || start > month.to) return null;
   const from = !cycle && start && start > month.from ? start : month.from;
   // A day either side for London against UTC, then placed on its London day.
   const { data, error } = await supabase.from("content_videos").select("posted_at").eq("client_id", clientId).gte("posted_at", `${addDays(from, -1)}T00:00:00Z`).lte("posted_at", `${addDays(month.to, 1)}T23:59:59Z`);
@@ -48,14 +53,15 @@ export async function loadDelivered(supabase: Db, clientId: string, now = new Da
 
 /** The same sum for one finished month. Null when they had no package, or hadn't started. */
 export async function deliveredBetween(supabase: Db, clientId: string, from: string, to: string): Promise<{ promised: number; posted: number } | null> {
-  const [pkgRes, clientRes, vids] = await Promise.all([
+  const [pkgRes, clientRes, vids, firstRes] = await Promise.all([
     supabase.from("client_packages").select("*").eq("client_id", clientId).maybeSingle(),
     supabase.from("clients").select("posting_started_on").eq("id", clientId).maybeSingle(),
     supabase.from("content_videos").select("posted_at").eq("client_id", clientId).gte("posted_at", `${addDays(from, -1)}T00:00:00Z`).lte("posted_at", `${addDays(to, 1)}T23:59:59Z`),
+    firstPlanned(supabase, clientId),
   ]);
   if (!pkgRes.data || vids.error) return null;
-  const start = clientRes.data?.posting_started_on as string | null | undefined;
-  if (start && start > to) return null;
+  const start = (clientRes.data?.posting_started_on as string | null | undefined) ?? firstRes.data?.[0]?.publish_on ?? null;
+  if (!start || start > to) return null;
   const promised = packageCount(packageFromRow(pkgRes.data), start && start > from ? start : from, to);
   const posted = ((vids.data ?? []) as { posted_at: string }[]).filter((v) => {
     const d = londonDay(new Date(v.posted_at));
