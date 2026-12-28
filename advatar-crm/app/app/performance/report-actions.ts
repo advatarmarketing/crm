@@ -7,6 +7,7 @@ import { emailIsConfigured, sendEmail } from "@/lib/email";
 import { clientEmails, parseRecipients } from "@/lib/client-emails";
 import { requestOrigin } from "@/lib/proposals/origin";
 import { compact, percent } from "@/lib/performance";
+import { honestLines } from "@/lib/performance/honest";
 import type { Analysis, ReportContent } from "@/lib/performance/read";
 
 /**
@@ -81,6 +82,37 @@ export async function updateReportTextAction(reportId: string, analysis: Analysi
   return { error: null };
 }
 
+/** The three lines at the top (0095). Saving them is how someone says "I've checked this report". */
+export async function saveReportLinesAction(reportId: string, input: { win: string; learned: string; next: string }): Promise<ReportResult> {
+  const who = await signedInTeam();
+  if (!who.user) return { error: who.error };
+  const lines = { win: clean(input.win, 300), learned: clean(input.learned, 300), next: clean(input.next, 300) };
+  if (!lines.win || !lines.learned || !lines.next) return { error: "Write all three lines." };
+  const { data: row } = await who.supabase.from("performance_reports").select("id, client_id, content").eq("id", reportId).maybeSingle();
+  const r = row as { id: string; client_id: string; content: ReportContent } | null;
+  if (!r) return { error: "That report isn’t there, or you can’t change it." };
+  const content: ReportContent = { ...r.content, lines };
+  let { data, error } = await who.supabase
+    .from("performance_reports")
+    .update({ content, checked_at: new Date().toISOString(), checked_by: who.user.id } as never)
+    .eq("id", reportId)
+    .select("id");
+  // Before 0095 there's nowhere to say it was checked; the lines still save.
+  if (error && (error.code === "42703" || error.code === "PGRST204")) ({ data, error } = await who.supabase.from("performance_reports").update({ content } as never).eq("id", reportId).select("id"));
+  if (error) return { error: error.message };
+  if (!Array.isArray(data) || data.length === 0) return { error: "You can’t change this report." };
+  revalidatePath(`/app/clients/${r.client_id}/reports/${reportId}`);
+  revalidatePath(`/app/clients/${r.client_id}`);
+  return { error: null };
+}
+
+/** Drafted by the CRM and nobody has checked it. Before 0095, never. */
+async function unchecked(supabase: ReturnType<typeof createClient>, reportId: string): Promise<boolean> {
+  const { data } = await supabase.from("performance_reports").select("auto, checked_at" as never).eq("id", reportId).maybeSingle();
+  const r = data as { auto?: boolean; checked_at?: string | null } | null;
+  return Boolean(r?.auto && !r.checked_at);
+}
+
 export interface ReportSendDraft extends ReportResult {
   to: string[];
   subject: string;
@@ -115,6 +147,9 @@ function draft(content: ReportContent, contactName: string | null, sender: strin
     "",
     `Your performance report for ${content.range} is ready.`,
     "",
+    ...(content.lines
+      ? [`What went well: ${content.lines.win}`, `What we learned: ${content.lines.learned}`, `${honestLines(content).down ? "What we'll change" : "What we'll do next month"}: ${content.lines.next}`, ""]
+      : []),
     `${content.analysis.headline}.`.replace(/\.\.$/, "."),
     `${compact(t.views)} views across ${t.videos} video${t.videos === 1 ? "" : "s"}, with ${percent(t.rate)} engagement.`,
     "",
@@ -132,6 +167,7 @@ export async function reportSendDraftAction(reportId: string): Promise<ReportSen
   const loaded = await loadReport(who.supabase, reportId);
   if (typeof loaded === "string") return { ...empty, error: loaded };
   const { report, client } = loaded;
+  if (await unchecked(who.supabase, reportId)) return { ...empty, error: "Check it and write the three lines first." };
   const { to, hasLogin } = await clientEmails(report.client_id, client.contact_email);
   return {
     error: null,
@@ -158,6 +194,7 @@ export async function sendReportAction(
   const loaded = await loadReport(who.supabase, reportId);
   if (typeof loaded === "string") return { error: loaded };
   const { report } = loaded;
+  if (await unchecked(who.supabase, reportId)) return { error: "Check it and write the three lines first." };
 
   let to: string[] = [];
   if (input.email) {

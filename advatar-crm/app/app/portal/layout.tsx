@@ -52,6 +52,10 @@ export default async function PortalLayout({ children }: { children: ReactNode }
 
   const clientId = profile.client_id;
 
+  // 0095: they opened their app. Never counted when we're only looking at it ourselves.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  if (headers().get(VIEW_AS_HEADER) === null) await (supabase as any).rpc("app_opened");
+
   // `messages` has no `client_id` column of its own, only `thread_id`
   // (Phase 3's schema) — one thread per client, enforced by
   // `message_threads.client_id` being `unique`. So "subscribe to

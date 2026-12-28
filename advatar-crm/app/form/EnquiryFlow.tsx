@@ -38,6 +38,7 @@ type Screen = 1 | 2 | 3 | 4 | 5;
 export function EnquiryFlow({
   embedded = false,
   source = "enquire",
+  from = null,
 }: {
   /**
    * Inside another page (the VSL page) rather than the whole page: no
@@ -47,6 +48,8 @@ export function EnquiryFlow({
    */
   embedded?: boolean;
   source?: EnquirySource;
+  /** The code of the client whose link they used. */
+  from?: string | null;
 } = {}) {
   const top = useRef<HTMLDivElement>(null);
   const toTop = () => {
@@ -123,7 +126,7 @@ export function EnquiryFlow({
     setProblem(null);
     setFieldErrors({});
 
-    const result = await submitEnquiry(answers, source);
+    const result = await submitEnquiry(answers, source, from);
 
     if (result.ok) {
       setSent(true);

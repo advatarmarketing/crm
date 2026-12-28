@@ -6,6 +6,8 @@ import { loadVariety } from "@/lib/variety";
 import { todayKey } from "@/lib/videos";
 import { StepsTab } from "@/components/system/StepsTab";
 import { loadClientSystem } from "@/lib/system";
+import { HappyPanel } from "@/components/happy/HappyPanel";
+import { loadHappy } from "@/lib/happy/load";
 import { ClientWorkDashboard } from "@/components/clientwork/ClientWorkDashboard";
 import { ScriptsPanel } from "@/components/clientwork/ScriptsPanel";
 import { loadClientWork } from "@/lib/client-work";
@@ -143,10 +145,12 @@ export default async function MyClientDetailPage({ params, searchParams }: { par
   const { canShare: canShareWithClient } = user ? await loadVideographerShare(supabase, user.id) : { canShare: false };
 
   // 0053: what needs doing for this client and when, and its scripts.
-  const [work, scripts, system] = await Promise.all([
+  const [work, scripts, system, happy] = await Promise.all([
     loadClientWork(supabase, clientRow.id).catch(() => null),
     loadScripts(supabase, clientRow.id).catch(() => null),
     loadClientSystem(supabase, clientRow.id, "videographer"),
+    // 0095: how happy they are, and anything agreed that's theirs to do.
+    loadHappy(supabase, clientRow.id),
   ]);
 
   // 0093: the next shoot, anything happening now, and how many videos are out.
@@ -199,6 +203,7 @@ export default async function MyClientDetailPage({ params, searchParams }: { par
           <h2 className="section-title" style={{ marginBottom: 16 }}>
             Steps
           </h2>
+          {happy && <HappyPanel clientId={clientRow.id} happy={happy} role="videographer" me={user?.id ?? null} now={Date.now()} origin="" />}
           <StepsTab clientId={clientRow.id} isClient system={system} role="videographer" canManage={false} now={Date.now()} />
         </section>
       )}

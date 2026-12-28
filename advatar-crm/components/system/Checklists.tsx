@@ -24,6 +24,9 @@ const LISTS: { id: string; label: string; where: string }[] = [
   { id: "handover", label: "Before you hand over their app", where: "On a new client's Steps." },
   { id: "walkthrough", label: "The 10-minute walkthrough", where: "On a new client's Steps." },
   { id: "ads_before", label: "Before any ads go live", where: "On the Steps of clients who have ads." },
+  { id: "rescue", label: "Putting it right: the 7 steps", where: "Starts by itself when a client is unhappy. On their Steps." },
+  { id: "win", label: "When something goes really well", where: "On a client's Steps, after a 9 or 10 or a big win." },
+  { id: "referral", label: "When a client sends us someone", where: "On the new person's Steps: when their call is booked, and when they join." },
 ];
 
 /** The ready-made checklists (0093). The team reads them; the CEO changes any words. */
@@ -33,7 +36,7 @@ export function Checklists({ rows, canEdit, inARow }: { rows: CheckRow[]; canEdi
     <div className="sl-script">
       {shown.map((l) => {
         const mine = rows.filter((r) => r.list === l.id && (canEdit || r.active));
-        if (!mine.length && l.id === "quality") return null;
+        if (!mine.length && ["quality", "rescue", "win", "referral"].includes(l.id)) return null;
         return (
           <details key={l.id} className="card card-pad-sm">
             <summary>

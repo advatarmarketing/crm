@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { ReportContent } from "@/lib/performance/read";
 import { ReportButtons } from "./report-buttons";
 import { ReportView } from "@/components/reports/ReportView";
+import { honestLines } from "@/lib/performance/honest";
 import { ReportTools } from "./ReportTools";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,8 @@ export default async function ReportPage({ params }: { params: { id: string; rep
 
   const pick = (cols: string) => supabase.from("performance_reports").select(cols).eq("id", params.reportId).eq("client_id", params.id).maybeSingle();
   // sent_at and edited_at come with 0064; before it, the report still opens.
-  let { data, error } = await pick("id, client_id, title, content, created_at, sent_at, sent_to, edited_at");
+  let { data, error } = await pick("id, client_id, title, content, created_at, sent_at, sent_to, edited_at, auto, checked_at");
+  if (error) ({ data, error } = await pick("id, client_id, title, content, created_at, sent_at, sent_to, edited_at"));
   if (error) ({ data, error } = await pick("id, client_id, title, content, created_at"));
   if (!data) notFound();
 
@@ -39,6 +41,8 @@ export default async function ReportPage({ params }: { params: { id: string; rep
     sent_at?: string | null;
     sent_to?: string | null;
     edited_at?: string | null;
+    auto?: boolean;
+    checked_at?: string | null;
   };
   const c = report.content;
   return (
@@ -55,6 +59,9 @@ export default async function ReportPage({ params }: { params: { id: string; rep
         analysis={c.analysis}
         sent={report.sent_at ? { at: report.sent_at, to: report.sent_to ?? null } : null}
         edited={report.edited_at ?? null}
+        lines={c.lines ?? null}
+        toCheck={Boolean(report.auto) && !report.checked_at}
+        honest={honestLines(c)}
       />
 
       <ReportView content={c} internal />

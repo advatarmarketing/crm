@@ -167,4 +167,8 @@ export interface ReportContent {
   followers?: { start: number; end: number; rows: { platform: string; start: number; startDay: string; end: number; endDay: string; lateStart: boolean }[] } | null;
   /** Their website, leads and Google numbers, as they were when made (Phase 4). */
   web?: WebPerf | null;
+  /** 0095: made for one of their months. What we promised, and how their last month went. */
+  month?: { promised: number; posted: number; last: { range: string; views: number; videos: number; rate: number | null } | null } | null;
+  /** The three lines their client lead wrote: what went well, what we learned, what's next. */
+  lines?: { win: string; learned: string; next: string } | null;
 }

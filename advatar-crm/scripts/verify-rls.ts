@@ -387,6 +387,33 @@ async function verifyGuide() {
   }
 }
 
+async function verifyHappy() {
+  console.log("\n--- Happy clients (0095) ---");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const client = (await signInAs(TEST_EMAILS.client)) as any;
+  for (const t of ["client_scores", "client_rescues", "client_flags", "client_actions", "client_wins", "client_reviews", "client_stories", "month_packs", "app_opens", "message_moods"]) {
+    const { data, error } = await client.from(t).select("*").limit(1);
+    expectEmpty(`${t}: a client never sees it`, data, error);
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const vid = (await signInAs(TEST_EMAILS.videographer)) as any;
+  for (const t of ["client_rescues", "client_flags", "client_reviews", "client_stories", "month_packs"]) {
+    const { data, error } = await vid.from(t).select("*").limit(1);
+    expectEmpty(`${t}: not for videographers`, data, error);
+  }
+  const theirs = await vid.from("client_actions").select("id").neq("owner", "videographer").limit(1);
+  expectEmpty("client_actions: a videographer sees only their own jobs", theirs.data, theirs.error);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const staff = (await signInAs(TEST_EMAILS.staff)) as any;
+  const none = "00000000-0000-0000-0000-000000000000";
+  const score = await staff.from("client_scores").insert({ client_id: none, score: 10, kind: "other" }).select("id");
+  expectRejected("client_scores: nobody can write one by hand", score.data, score.error);
+  const gift = await staff.rpc("referral_gift_set", { p_gift: "x" });
+  expectRejected("the referral gift: CEO only", gift.data, gift.error);
+  const page = await staff.rpc("case_publish", { p_client: none, p_id: "x" });
+  expectRejected("case studies: only the CEO or operations put one on the page", page.data, page.error);
+}
+
 async function verifyWelcome() {
   console.log("\n--- Welcome to posting (0093) ---");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -432,6 +459,7 @@ async function verifyAlerts() {
 }
 
 async function main() {
+  await verifyHappy();
   await verifyGuide();
   await verifyWelcome();
   await verifyAlerts();

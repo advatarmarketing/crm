@@ -88,6 +88,11 @@ export async function emailMessageAction(s: Sent & { to: string }): Promise<{ er
   const who = (message as { who: Parameters<typeof maySend>[0] } | null)?.who;
   if (!client || !who || !maySend(who, me.role)) return { error: "You can’t send this message to this client." };
 
+  // Some messages can't go right now (a review ask in the middle of a rescue plan, 0095). Asked before it leaves.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: no } = await (me.supabase as any).rpc("message_check", { p_client: s.clientId, p_message: s.messageId, p_text: `${subject} ${body}` });
+  if (typeof no === "string") return { error: no };
+
   const r = await sendEmail({
     to,
     subject,

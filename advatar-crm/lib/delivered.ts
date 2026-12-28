@@ -12,6 +12,8 @@ export interface Delivered {
   due: number;
   from: string;
   to: string;
+  /** Behind on something that should have been out 3 days ago or more. */
+  owed: number;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -41,7 +43,25 @@ export async function loadDelivered(supabase: Db, clientId: string, now = new Da
   }).length;
   const promised = packageCount(pkg, from, month.to);
   if (!promised) return null;
-  return { promised, posted, due: today > from ? packageCount(pkg, from, addDays(today, -1)) : 0, from, to: month.to };
+  return { promised, posted, due: today > from ? packageCount(pkg, from, addDays(today, -1)) : 0, from, to: month.to, owed: addDays(today, -3) >= from ? Math.max(0, packageCount(pkg, from, addDays(today, -3)) - posted) : 0 };
+}
+
+/** The same sum for one finished month. Null when they had no package, or hadn't started. */
+export async function deliveredBetween(supabase: Db, clientId: string, from: string, to: string): Promise<{ promised: number; posted: number } | null> {
+  const [pkgRes, clientRes, vids] = await Promise.all([
+    supabase.from("client_packages").select("*").eq("client_id", clientId).maybeSingle(),
+    supabase.from("clients").select("posting_started_on").eq("id", clientId).maybeSingle(),
+    supabase.from("content_videos").select("posted_at").eq("client_id", clientId).gte("posted_at", `${addDays(from, -1)}T00:00:00Z`).lte("posted_at", `${addDays(to, 1)}T23:59:59Z`),
+  ]);
+  if (!pkgRes.data || vids.error) return null;
+  const start = clientRes.data?.posting_started_on as string | null | undefined;
+  if (start && start > to) return null;
+  const promised = packageCount(packageFromRow(pkgRes.data), start && start > from ? start : from, to);
+  const posted = ((vids.data ?? []) as { posted_at: string }[]).filter((v) => {
+    const d = londonDay(new Date(v.posted_at));
+    return d >= from && d <= to;
+  }).length;
+  return promised ? { promised, posted } : null;
 }
 
 export function deliveredWords(d: Delivered): { count: string; state: string; behind: number } {

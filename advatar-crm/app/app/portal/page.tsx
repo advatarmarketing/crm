@@ -163,6 +163,11 @@ export default async function PortalOverviewPage() {
       href: "/app/portal/videos",
     });
   }
+  // 0095: their case study is waiting for a yes or no.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const stories = supabase as any;
+  const [{ data: caseStory }, { data: renewal }] = await Promise.all([stories.rpc("my_story", { p_kind: "case" }), stories.rpc("my_story", { p_kind: "renewal" })]);
+  if (caseStory?.status === "asked") needs.push({ key: "case", tone: "accent", text: "Can we share your story? Have a read and tell us yes or no.", href: "/app/portal/story/case" });
   for (const inv of account.overdue) {
     needs.push({
       key: `inv-${inv.id}`,
@@ -274,6 +279,16 @@ export default async function PortalOverviewPage() {
         {!schedule.available && <StatTile label="Documents" value={String(documentCount ?? 0)} tone="info" hint="in your Files" />}
         {!schedule.available && <StatTile label="Messages" value={String(messageCount)} tone="violet" hint="in your thread" />}
       </div>
+
+      {renewal && (
+        <Link href="/app/portal/story/renewal" className="card card-link card-pad-sm hp-read">
+          <span>
+            <strong>Your story so far</strong>
+            Where you started, what we&rsquo;ve done and what&rsquo;s changed.
+          </span>
+          <span className="btn">Read it</span>
+        </Link>
+      )}
 
       {live !== null && <LiveNow moments={live.filter((m) => !m.answered_at || Date.now() - Date.parse(m.answered_at) < 3 * 86400000)} />}
 
