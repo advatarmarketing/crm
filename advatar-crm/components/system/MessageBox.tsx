@@ -12,7 +12,7 @@ import { shortDate } from "@/lib/system-format";
  * highlighted and asked for first. Copy, WhatsApp or email it, then say
  * whether it was sent. Nothing goes out by itself.
  */
-export function MessageBox({ clientId, messageId, stepId, onClose }: { clientId: string; messageId: string; stepId: string | null; onClose: () => void }) {
+export function MessageBox({ clientId, messageId, stepId, given, onClose }: { clientId: string; messageId: string; stepId: string | null; /** Details already known, like what changed (0098). */ given?: Record<string, string>; onClose: () => void }) {
   const router = useRouter();
   const [draft, setDraft] = useState<MessageDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +42,8 @@ export function MessageBox({ clientId, messageId, stepId, onClose }: { clientId:
         if (!r.draft) return setError(r.error ?? "That message couldn't be opened.");
         const d = r.draft;
         const v = d.videos[0]?.id ?? "";
-        const values = { ...d.values, ...(d.videos[0]?.values ?? {}) };
+        const values: Record<string, string> = { ...d.values, ...(d.videos[0]?.values ?? {}), ...given };
+        if (given) setTyped(given);
         const all = `${d.message.subject ?? ""}\n${d.message.body}`;
         setDraft(d);
         setSubject(d.message.subject ?? "");
@@ -54,6 +55,7 @@ export function MessageBox({ clientId, messageId, stepId, onClose }: { clientId:
     return () => {
       off = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId, messageId, stepId]);
 
   const values = useMemo(() => {

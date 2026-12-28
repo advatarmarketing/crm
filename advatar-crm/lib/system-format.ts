@@ -72,6 +72,10 @@ export interface StepRow {
   doneBy: string | null;
   why: string | null;
   skipReason: string | null;
+  /** 0098: the one person it's been given to, instead of whoever it normally belongs to. */
+  given?: string | null;
+  /** That person is whoever is looking. */
+  givenMe?: boolean;
   /** 0089: the messages this step needs, that this person may send. */
   messages?: StepMessage[];
 }

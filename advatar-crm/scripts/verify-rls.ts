@@ -387,6 +387,43 @@ async function verifyGuide() {
   }
 }
 
+async function verifyLocks() {
+  console.log("\n--- Locks (0099) ---");
+  const none = "00000000-0000-0000-0000-000000000000";
+  for (const who of ["staff", "videographer", "client"] as const) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = (await signInAs(TEST_EMAILS[who])) as any;
+    const list = await db.from("team_directory").update({ full_name: "x" }).eq("id", none).select("id");
+    expectRejected(`${who} can't write through the team list`, list.data?.length ? list.data : null, list.error);
+    const alert = await db.rpc("notify_user", { target_user_id: none, notification_kind: "x", notification_title: "x", notification_body: "x", notification_href: null, wants_email: false });
+    expectRejected(`${who} can't send an alert to someone`, alert.data, alert.error);
+    const { data: me } = await db.auth.getUser();
+    const up = await db.from("profiles").update({ role: "ceo" }).eq("id", me.user.id).select("id");
+    expectRejected(`${who} can't make themselves the CEO`, up.data?.length ? up.data : null, up.error);
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const client = (await signInAs(TEST_EMAILS.client)) as any;
+  const { data, error } = await client.from("tasks").select("id").not("assigned_to", "is", null).limit(1);
+  expectEmpty("a client doesn't see the team's own to-dos", data, error);
+}
+
+async function verifyVoice() {
+  console.log("\n--- Talk to the CRM (0098) ---");
+  const none = "00000000-0000-0000-0000-000000000000";
+  for (const who of ["staff", "videographer", "client"] as const) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = (await signInAs(TEST_EMAILS[who])) as any;
+    const { data, error } = await db.from("voice_runs").select("id").limit(1);
+    expectEmpty(`voice_runs: the CEO's only, not ${who}`, data, error);
+    const save = await db.rpc("voice_apply", { p_id: none, p_said: "x", p_lines: [], p: [{ op: "note_add", client_id: none, text: "x" }] });
+    expectRejected(`${who} can't change things by voice`, save.data, save.error);
+    const undo = await db.rpc("voice_undo", { p_id: none });
+    expectRejected(`${who} can't undo what the CEO did`, undo.data, undo.error);
+    const set = await db.rpc("voice_set", { p_table: "profiles", p_id: none, p_was: {}, p_now: { role: "ceo" }, p_cols: ["role"] });
+    expectRejected(`${who} can't use the inside part of it`, set.data, set.error);
+  }
+}
+
 async function verifyBusiness() {
   console.log("\n--- The Business (0097) ---");
   const none = "00000000-0000-0000-0000-000000000000";
@@ -509,6 +546,8 @@ async function verifyAlerts() {
 }
 
 async function main() {
+  await verifyLocks();
+  await verifyVoice();
   await verifyBusiness();
   await verifyServices();
   await verifyHappy();

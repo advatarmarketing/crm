@@ -13,6 +13,7 @@ import { SwitchOnPrompt } from "@/components/alerts/SwitchOn";
 import { TeamTour } from "@/components/TeamTour";
 import { internalClientIds } from "@/lib/internal-clients";
 import type { TeamTourKind } from "@/lib/team-tour";
+import { TalkButton } from "@/components/voice/TalkButton";
 import { HOME_BY_ROLE, VIEW_AS_HEADER } from "@/lib/view-as";
 import type { AppNotification } from "@/components/NotificationBell";
 import type { ProfileRole } from "@/lib/supabase/types";
@@ -74,6 +75,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const alertsReady = !(await (supabase as any).from("alert_settings").select("user_id").limit(1)).error;
 
+  // The microphone, for the CEO, once 0098 has been run.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const talks = !isPreview && (profile as { role?: string }).role === "ceo" && !(await (supabase as any).from("voice_runs").select("id").limit(1)).error;
+
   // Staff whose Logins switch is off (0044) have nothing behind Passwords.
   const access = await loadMyAccess(supabase, user.id, (profile as { role?: string }).role);
   const hiddenLinks = access.logins ? [] : ["/app/passwords"];
@@ -101,6 +106,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       {/* Not on a client's very first visit: the welcome comes first. */}
       {!isPreview && alertsReady && !(role === "client" && !toured) && <SwitchOnPrompt home={HOME_BY_ROLE[role]} client={role === "client"} />}
       {children}
+      {talks && <TalkButton />}
       {tour && (
         <Suspense fallback={null}>
           <TeamTour kind={tourKind} autoStart={tour.firstVisit} clientId={tour.clientId} hidden={hiddenLinks} replier={tour.replier} />

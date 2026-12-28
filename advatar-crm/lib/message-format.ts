@@ -54,6 +54,7 @@ export const DETAILS: Record<string, string> = {
   shoot_time: "Time of the next shoot",
   shoot_place: "Where the shoot is",
   shoot_change_by: "Last moment to change the shoot (48 hours before)",
+  changes: "What has changed, with the new dates",
   first_video_by: "When the first video is due (3 days after the shoot)",
   day_3: "3 days after they signed",
   day_7: "7 days after they signed",

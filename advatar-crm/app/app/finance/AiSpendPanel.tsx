@@ -28,6 +28,7 @@ const FEATURE: Record<string, string> = {
   practice_score: "Practice call scores",
   mood: "Spotting unhappy messages",
   case_study: "Case studies",
+  voice: "Talk to the CRM",
 };
 
 export async function AiSpendPanel() {
