@@ -1,5 +1,6 @@
 import { ClientDeadlines } from "@/components/clientwork/ClientDeadlines";
 import { loadClientMeters } from "@/lib/client-work";
+import { SeveralServer } from "@/components/guide/SeveralServer";
 import { DueFromYou } from "@/components/videos/DueFromYou";
 import Link from "next/link";
 import { DailyPinned } from "@/components/daily/DailyPinned";
@@ -207,6 +208,8 @@ export default async function MyDashboardPage() {
     });
   }
 
+  const meters = await loadClientMeters(supabase).catch(() => []);
+
   return (
     <main className="page">
       <header style={{ marginBottom: 40 }}>
@@ -304,8 +307,10 @@ export default async function MyDashboardPage() {
 
       {/* 0053: how far ahead each client's videos are. */}
       <div data-tour="deadlines">
-        <ClientDeadlines meters={await loadClientMeters(supabase).catch(() => [])} base="/app/my-clients" />
+        <ClientDeadlines meters={meters} base="/app/my-clients" />
       </div>
+      {/* 0094: the Monday check, how much they're carrying, and "ready for another client". */}
+      <SeveralServer supabase={supabase} me={{ id: user.id, role: "videographer" }} meters={meters} />
 
       {/* Prompt 8: the compact "coming up" view. Deliberately not the
           month grid — that lives on the Calendar tab, and a whole

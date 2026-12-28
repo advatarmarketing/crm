@@ -164,6 +164,54 @@ process**. A filled dot means that guide is written.
   **How to edit this** links. The CEO, ops manager and the team on that
   client can edit guides; clients never see them.
 
+### Styles: how we film and edit each kind of video
+**Tools → Guidelines → Styles.** One page for each style: an example to
+watch, what it's for, a checklist (**Plan, Film, Edit, Deliver**), our
+guidelines, and videos to learn from. **From the web** are YouTube videos,
+**Our recordings** are your own tutorials.
+
+- Choose **Which video is this for?** and the ticks are kept for that one
+  video, so each video gets its own fresh list.
+- **Craft basics**, **Running several clients** and **AI help** are at the
+  top. AI help has four messages to copy into an AI tool, with the client's
+  details filled in. Anything in [square brackets] you fill in yourself.
+- The CEO and operations manager can change, add and reorder everything.
+  **Stand-in** means the example is someone else's video: paste one of ours
+  in **Replace with our own video**. Staff don't see that label.
+
+**The quality check.** A videographer ticks all the points before sending a
+video, and again for each new version. Without it the video can't be sent.
+We keep who ticked it and when. The points are on **System → Checklists**.
+
+### Guide set-up (CEO and operations manager)
+**Tools → Guidelines → Styles → Guide set-up.**
+
+- **Load the guide**: choose your guide file. You see what will be added
+  first, then press **Load**. It only fills empty places. Where you've
+  written something different, yours stays and you see both. It's safe to
+  load the same file again.
+- **To review**: every Tuesday it looks on YouTube for new videos for each
+  style. Staff only see the ones you **Approve**. Videos that stop working
+  are hidden by themselves and you're told which.
+- **Our recordings**: ones marked **Waiting for the video** need a Drive
+  link. New ones need a style. Staff see neither until they're ready.
+- **Is it connected?**: checks the YouTube key and your Drive folder.
+  A folder has to be shared as "Anyone with the link", which means anyone
+  who gets the link could watch what's in it. Or paste each link yourself.
+
+### Running several clients (on a videographer's dashboard)
+- **The Monday check** lists their clients, the ones needing most help
+  first: where the videos are, weeks ahead, last contact, what's stuck and
+  what's next.
+- **How much you're carrying** counts load points: 1 point is about 8
+  videos a month, from the client's real package. Too much is a warning,
+  not a block. **Videographers** shows this for everyone, with any client
+  that's behind.
+- **Ready for another client** goes through five checks, with a link to
+  help with each one.
+- **Handover card** (on each client) has everything somebody covering
+  needs. Never put a password on it: it won't save.
+
 ### Your Journey
 **Your Journey** (in the menu for everyone on the team) shows each person
 their path: where they started, **You are here**, and every level ahead
@@ -171,6 +219,11 @@ out to the long-term vision (your own office). Each level shows what it
 means, what you can do, a **client range** and an **earnings range in £**
 (always a range), and a **To move up** checklist.
 
+- Once the guide is loaded, videographers see **Your next step** at the
+  top, and each level opens into **Learn, Practise, With your clients,
+  Watch** and **Proof to move up**. They can add a link or note to show a
+  proof was done. When every proof is signed off it says **Ready for
+  review**. Nobody moves up by themselves: you decide.
 - There are two paths to start with: **Videographer** and **Sales**. Put
   each person on one under **Your Journey → Team journeys**.
 - People tick their own steps; they show as **Waiting for sign-off** until

@@ -237,7 +237,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 begin
   -- Not for where they start.
   if exists (select 1 from journey_reached where profile_id = new.profile_id and level_id <> new.level_id) then
-    perform alert_add(new.profile_id, 'level:' || new.level_id, 'journey', 'You reached ' || (select name from journey_levels where id = new.level_id), 'Well done. See what''s next in Your Journey.', '/app/journey');
+    perform alert_add(new.profile_id, 'level:' || new.level_id, 'journey', 'You reached ' || coalesce((select title from journey_levels where id = new.level_id), 'a new level'), 'Well done. See what''s next in Your Journey.', '/app/journey');
   end if;
   return new;
 end $$;

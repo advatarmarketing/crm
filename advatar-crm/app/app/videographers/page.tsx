@@ -2,6 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { ProfileRole } from "@/lib/supabase/types";
+import { loadClientMeters } from "@/lib/client-work";
+import { HEALTH_LABEL } from "@/lib/deadlines";
+import { loadLoads } from "@/lib/guide/load";
+import { points } from "@/lib/guide/types";
 import { displayName, initials as initialsOf } from "@/lib/names";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +60,10 @@ export default async function VideographersPage() {
   type Row = { id: string; full_name: string | null; avatar_url: string | null };
   const rows = (videographers ?? []) as unknown as Row[];
 
+  // 0094: how much each person is carrying, and any of their clients that's behind.
+  const [loads, meters] = await Promise.all([loadLoads(supabase, rows.map((r) => r.id)).catch(() => new Map()), loadClientMeters(supabase).catch(() => [])]);
+  const behind = new Map(meters.filter((m) => !m.internal && (m.meter.health === "late" || m.meter.health === "behind")).map((m) => [m.clientId, HEALTH_LABEL[m.meter.health].toLowerCase()]));
+
   const clientCount = new Map<string, number>();
   for (const a of (assignments ?? []) as unknown as { staff_id: string }[]) {
     clientCount.set(a.staff_id, (clientCount.get(a.staff_id) ?? 0) + 1);
@@ -90,6 +98,10 @@ export default async function VideographersPage() {
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
           {rows.map((v) => {
             const next = nextEvent.get(v.id);
+            const load = loads.get(v.id) as import("@/lib/guide/load").PersonLoad | undefined;
+            const over = Boolean(load && load.max !== null && load.total > load.max + 1e-9);
+            const late = (load?.rows ?? []).filter((r) => behind.has(r.clientId));
+            const unset = (load?.rows ?? []).filter((r) => r.points === null);
             return (
               <li key={v.id}>
                 <Link
@@ -134,6 +146,20 @@ export default async function VideographersPage() {
                         ? ` · next: ${new Date(next).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
                         : " · nothing scheduled"}
                     </span>
+                    {load && load.rows.length > 0 && (
+                      <span className="vg-person">
+                        <span className={over ? "pill pill-danger" : "pill"}>
+                          {points(load.total)}
+                          {load.max !== null ? ` of ${points(load.max)}` : ""} load points{over ? ": too much for their level" : ""}
+                        </span>
+                        {late.map((r) => (
+                          <span key={r.clientId} className={behind.get(r.clientId) === "late" ? "pill pill-danger" : "pill pill-warn"}>
+                            {r.name}: {behind.get(r.clientId)}
+                          </span>
+                        ))}
+                        {unset.length > 0 && <span className="pill pill-warn">No package set: {unset.map((r) => r.name).join(", ")}</span>}
+                      </span>
+                    )}
                   </span>
 
                   <span aria-hidden="true" style={{ color: "var(--accent)", flexShrink: 0, lineHeight: 0 }}>

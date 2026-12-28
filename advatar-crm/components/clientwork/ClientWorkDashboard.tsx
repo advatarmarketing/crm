@@ -34,6 +34,9 @@ export function ClientWorkDashboard({
   return (
     <div className="cw">
       <MeterCard meter={work.meter} />
+      <p className="cw-sub">
+        <Link href={`/app/packs/handover/${client.id}`}>Handover card</Link>, for when somebody else covers this client.
+      </p>
 
       {late.length > 0 && (
         <p className="cw-alert" role="alert">

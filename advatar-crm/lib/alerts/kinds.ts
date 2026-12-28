@@ -98,6 +98,10 @@ const team = (kind: string): Look | null => {
       return { group: "decisions", one: "A recorded call needs you", many: (n) => `${n} recorded calls need you`, list: "/app/prospects?tab=calls" };
     case "training":
       return { group: "decisions", one: "News from sales training", list: "/app/journey/sales" };
+    case "journey_ready":
+      return { group: "decisions", one: "Someone is ready for review", many: (n) => `${n} people are ready for review`, list: "/app/journey/team" };
+    case "guide_review":
+      return { group: "other", one: "Something to check in the videographer guide", many: () => "A few things to check in the videographer guide", list: "/app/tools/guide" };
     case "client_at_risk":
       return { group: "messages", one: "A client needs you", many: (n) => `${n} clients need you`, urgent: true };
     case "message":

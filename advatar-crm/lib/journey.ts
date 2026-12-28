@@ -29,6 +29,15 @@ export interface JourneyLevel {
   paid: boolean;
   vision: boolean;
   steps: JourneyStep[];
+  /** 0094: the videographer guide. Missing before it's run, empty for a level without one. */
+  goal?: string | null;
+  learn?: JourneyStep[];
+  practise?: JourneyStep[];
+  with_clients?: JourneyStep[];
+  watch?: { youtube_id: string; title: string; channel?: string | null }[];
+  load_text?: string | null;
+  load_max?: number | null;
+  backlog?: string | null;
 }
 
 export interface JourneyPath {
@@ -45,6 +54,7 @@ export interface JourneyTick {
   level_id: string;
   step_id: string;
   status: "pending" | "confirmed";
+  evidence?: string | null;
 }
 
 export interface JourneyVideo {
@@ -66,6 +76,10 @@ export interface JourneyData {
   reached: Record<string, string>;
   ticks: JourneyTick[];
   videos: JourneyVideo[];
+  /** 0094: Learn and Practise ticks ("l:<id>", "p:<id>") for the level they're on. */
+  learned: Record<string, string[]>;
+  /** YouTube videos that stopped working. */
+  dead: string[];
 }
 
 export { VIDEO_KINDS, clientsText, earnText } from "@/lib/journey-format";
@@ -90,14 +104,16 @@ export async function loadMinimums(supabase: QueryableClient): Promise<Map<strin
 }
 
 export async function loadJourney(supabase: QueryableClient, profileId: string, name: string): Promise<JourneyData> {
-  const empty: JourneyData = { available: false, person: { id: profileId, name }, path: null, levelId: null, startedOn: null, reached: {}, ticks: [], videos: [] };
+  const empty: JourneyData = { available: false, person: { id: profileId, name }, path: null, levelId: null, startedOn: null, reached: {}, ticks: [], videos: [], learned: {}, dead: [] };
   const { available, paths } = await loadPaths(supabase);
   if (!available) return empty;
-  const [m, r, t, v] = await Promise.all([
+  const [m, r, t, v, learn, gone] = await Promise.all([
     supabase.from("journey_members").select("path_id, level_id, started_on").eq("profile_id", profileId).maybeSingle(),
     supabase.from("journey_reached").select("level_id, reached_on").eq("profile_id", profileId),
-    supabase.from("journey_ticks").select("level_id, step_id, status").eq("profile_id", profileId),
+    supabase.from("journey_ticks").select("*").eq("profile_id", profileId),
     supabase.from("journey_videos").select("id, kind, url, title, note, level_id, added_at").eq("profile_id", profileId).order("added_at"),
+    supabase.from("journey_learning").select("level_id, item_id").eq("profile_id", profileId),
+    supabase.from("guide_dead").select("youtube_id"),
   ]);
   const member = m.data as { path_id: string; level_id: string | null; started_on: string } | null;
   const path = member ? paths.find((p) => p.id === member.path_id) ?? null : null;
@@ -110,6 +126,8 @@ export async function loadJourney(supabase: QueryableClient, profileId: string, 
     reached: Object.fromEntries(((r.data ?? []) as { level_id: string; reached_on: string }[]).map((x) => [x.level_id, x.reached_on])),
     ticks: (t.data ?? []) as JourneyTick[],
     videos: (v.data ?? []) as JourneyVideo[],
+    learned: ((learn.data ?? []) as { level_id: string; item_id: string }[]).reduce<Record<string, string[]>>((m2, x) => ({ ...m2, [x.level_id]: [...(m2[x.level_id] ?? []), x.item_id] }), {}),
+    dead: ((gone.data ?? []) as { youtube_id: string }[]).map((x) => x.youtube_id),
   };
 }
 
@@ -120,18 +138,29 @@ export interface TeamJourneyRow {
   pathId: string | null;
   levelId: string | null;
   waiting: number;
+  /** Every proof at their level is signed off. */
+  ready: boolean;
 }
 
 /** Everyone on the team and where they are. Management only (RLS). */
 export async function loadTeamJourneys(supabase: QueryableClient): Promise<TeamJourneyRow[]> {
-  const [people, members, ticks] = await Promise.all([
+  const [people, members, ticks, levels] = await Promise.all([
     supabase.from("profiles").select("id, full_name, role").in("role", ["operations_manager", "staff", "videographer"]).order("full_name"),
     supabase.from("journey_members").select("profile_id, path_id, level_id"),
-    supabase.from("journey_ticks").select("profile_id").eq("status", "pending"),
+    supabase.from("journey_ticks").select("profile_id, level_id, step_id, status"),
+    supabase.from("journey_levels").select("id, steps"),
   ]);
   const byId = new Map(((members.data ?? []) as { profile_id: string; path_id: string; level_id: string | null }[]).map((x) => [x.profile_id, x]));
   const waiting = new Map<string, number>();
-  for (const t of (ticks.data ?? []) as { profile_id: string }[]) waiting.set(t.profile_id, (waiting.get(t.profile_id) ?? 0) + 1);
+  const all = (ticks.data ?? []) as { profile_id: string; level_id: string; step_id: string; status: string }[];
+  const stepsOf = new Map(((levels.data ?? []) as { id: string; steps: JourneyStep[] }[]).map((l) => [l.id, l.steps]));
+  const signed = new Set(all.filter((t) => t.status === "confirmed").map((t) => `${t.profile_id}:${t.level_id}:${t.step_id}`));
+  const ready = (id: string) => {
+    const l = byId.get(id)?.level_id;
+    const steps = l ? stepsOf.get(l) ?? [] : [];
+    return steps.length > 0 && steps.every((s) => signed.has(`${id}:${l}:${s.id}`));
+  };
+  for (const t of all.filter((x) => x.status === "pending")) waiting.set(t.profile_id, (waiting.get(t.profile_id) ?? 0) + 1);
   return ((people.data ?? []) as { id: string; full_name: string | null; role: string }[]).map((p) => ({
     id: p.id,
     name: p.full_name?.trim() || "Name not set",
@@ -139,5 +168,6 @@ export async function loadTeamJourneys(supabase: QueryableClient): Promise<TeamJ
     pathId: byId.get(p.id)?.path_id ?? null,
     levelId: byId.get(p.id)?.level_id ?? null,
     waiting: waiting.get(p.id) ?? 0,
+    ready: ready(p.id),
   }));
 }
