@@ -432,6 +432,7 @@ function NewUploadForm({
   }, [clientId]);
 
   async function submit() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setNote(null);

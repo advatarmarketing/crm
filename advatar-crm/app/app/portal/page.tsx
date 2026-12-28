@@ -1,3 +1,4 @@
+import { early } from "@/lib/early";
 import Link from "next/link";
 import { LiveNow } from "@/components/welcome/LiveNow";
 import { deliveredWords, loadDelivered } from "@/lib/delivered";
@@ -53,6 +54,26 @@ export default async function PortalOverviewPage() {
 
   const clientId = profile.client_id;
 
+  // Asked for together, waited for where they're used below.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const stories = supabase as any;
+  const day0 = todayKey();
+  const videosSoon = early(
+    supabase.from("submissions").select("id, title, status, current_version, created_at").order("created_at", { ascending: false }).limit(6)
+  );
+  const homeSoon = early(
+    Promise.all([
+      loadVideos(supabase, { clientId, from: addDays(day0, -40), to: addDays(day0, 45) }),
+      loadClientAccount(supabase, clientId),
+      supabase.from("client_packages").select("revisions").eq("client_id", clientId).maybeSingle(),
+      loadNeeds(supabase, clientId).catch(() => null),
+      loadLive(supabase, clientId, 3).catch(() => null),
+      loadDelivered(supabase, clientId).catch(() => null),
+    ])
+  );
+  const storiesSoon = early(Promise.all([stories.rpc("my_story", { p_kind: "case" }), stories.rpc("my_story", { p_kind: "renewal" })]));
+  const serviceSoon = early(loadService(clientId, { forClient: true }).catch(() => ({ deliverables: null })));
+  const sitesSoon = early<{ data: unknown }>(stories.rpc("portal_sites"));
   const [{ data: client }, { count: documentCount }, { data: publishedPlanner }, { data: thread }] = await Promise.all([
     supabase.from("clients").select("name, service, next_action").eq("id", clientId).single(),
     supabase.from("documents").select("id", { count: "exact", head: true }).eq("client_id", clientId),
@@ -63,11 +84,7 @@ export default async function PortalOverviewPage() {
   // Videos the team has deliberately shared (0025). A team-only
   // submission never appears here — RLS won't return it, so there is
   // no filter to forget.
-  const { data: sharedVideos } = await supabase
-    .from("submissions")
-    .select("id, title, status, current_version, created_at")
-    .order("created_at", { ascending: false })
-    .limit(6);
+  const { data: sharedVideos } = await videosSoon;
 
   const videoRows = (sharedVideos ?? []) as unknown as {
     id: string;
@@ -112,16 +129,11 @@ export default async function PortalOverviewPage() {
   // Each read is allowed to come back empty before its migration runs.
   const today = todayKey();
   const { from: monthFrom, to: monthTo } = monthBounds(today);
-  const [schedule, account, pkgRes, decisions, welcome, live, delivered] = await Promise.all([
-    loadVideos(supabase, { clientId, from: addDays(today, -40), to: addDays(today, 45) }),
-    loadClientAccount(supabase, clientId),
-    supabase.from("client_packages").select("revisions").eq("client_id", clientId).maybeSingle(),
+  const [[schedule, account, pkgRes, welcome, live, delivered], decisions] = await Promise.all([
+    homeSoon,
     videoRows.length
       ? supabase.from("submissions").select("id, kind, client_decision").in("id", videoRows.map((v) => v.id))
       : Promise.resolve({ data: [] as unknown[] }),
-    loadNeeds(supabase, clientId).catch(() => null),
-    loadLive(supabase, clientId, 3).catch(() => null),
-    loadDelivered(supabase, clientId).catch(() => null),
   ]);
   const revisions = ((pkgRes as { data: { revisions?: string } | null }).data?.revisions ?? "unset") as string;
   const decisionById = new Map(
@@ -164,9 +176,7 @@ export default async function PortalOverviewPage() {
     });
   }
   // 0095: their case study is waiting for a yes or no.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const stories = supabase as any;
-  const [{ data: caseStory }, { data: renewal }] = await Promise.all([stories.rpc("my_story", { p_kind: "case" }), stories.rpc("my_story", { p_kind: "renewal" })]);
+  const [{ data: caseStory }, { data: renewal }] = await storiesSoon;
   if (caseStory?.status === "asked") needs.push({ key: "case", tone: "accent", text: "Can we share your story? Have a read and tell us yes or no.", href: "/app/portal/story/case" });
   for (const inv of account.overdue) {
     needs.push({
@@ -193,7 +203,8 @@ export default async function PortalOverviewPage() {
     const { data } = await (supabase as unknown as { rpc: (fn: string) => PromiseLike<{ data: unknown }> }).rpc("portal_sites");
     return (Array.isArray(data) ? data : []) as OwnSite[];
   };
-  let ownSites = await readSites();
+  const firstSites = (await sitesSoon).data;
+  let ownSites = (Array.isArray(firstSites) ? firstSites : []) as OwnSite[];
   // 0079: where the CEO switched on visitor numbers, bring today's up to date first.
   const withStats = ownSites.filter((x) => typeof x.visitors_month === "number");
   if (withStats.length) {
@@ -206,7 +217,7 @@ export default async function PortalOverviewPage() {
   }
 
   // 0080: what we deliver for them, with no prices.
-  const { deliverables } = await loadService(clientId, { forClient: true }).catch(() => ({ deliverables: null }));
+  const { deliverables } = await serviceSoon;
 
   const who = firstNameOf(profile.full_name, client?.name ?? "there");
   const serverHour = new Date().getHours();

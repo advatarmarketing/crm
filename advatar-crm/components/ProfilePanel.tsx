@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -96,7 +97,7 @@ export function ProfilePanel({
             0.85
           );
         };
-        img.onerror = () => reject(new Error("Could not read image"));
+        img.onerror = () => reject(new Error("That isn't a picture we can use. Try a JPG or a PNG."));
         img.src = String(e.target?.result);
       };
       reader.onerror = () => reject(new Error("Could not read file"));
@@ -139,13 +140,14 @@ export function ProfilePanel({
       router.refresh();
     } catch (e) {
       setAvatarUrl(profile.avatar_url); // revert
-      setError(e instanceof Error ? e.message : "Could not upload that photo.");
+      setError(e instanceof Error ? plain(e) : "Could not upload that photo.");
     } finally {
       setBusy(false);
     }
   }
 
   async function saveFields() {
+    if (busy) return;
     const trimmed = name.trim();
     if (!trimmed) {
       setError("A name is required — it's what everyone sees you as across the app.");
@@ -177,7 +179,7 @@ export function ProfilePanel({
     setBusy(false);
 
     if (saveError) {
-      setError(saveError.message);
+      setError(plain(saveError));
       return;
     }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { createClient } from "@/lib/supabase/client";
 import { EditableField } from "./EditableField";
 import { EditableSelect } from "./EditableSelect";
@@ -26,7 +27,7 @@ export function ClientInfoForm({ client }: { client: Client }) {
       // shouldn't be editing this client) comes back as an update
       // error here — surfaced to the field, not pre-empted by a
       // client-side role check.
-      return error ? { error: error.message } : undefined;
+      return error ? { error: plain(error) } : undefined;
     };
   }
 

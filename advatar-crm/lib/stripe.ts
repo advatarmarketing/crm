@@ -1,3 +1,4 @@
+import { plain } from "@/lib/plain-error";
 import "server-only";
 
 /**
@@ -86,7 +87,7 @@ export async function loadStripeOverview(): Promise<StripeOverview> {
       })),
     };
   } catch (e) {
-    return { state: "error", message: e instanceof Error ? e.message : "Stripe could not be reached." };
+    return { state: "error", message: e instanceof Error ? plain(e) : "Stripe could not be reached." };
   }
 }
 

@@ -402,6 +402,10 @@ async function verifyLocks() {
     expectRejected(`${who} can't make themselves the CEO`, up.data?.length ? up.data : null, up.error);
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const staff = (await signInAs(TEST_EMAILS.staff)) as any;
+  const gone = await staff.from("client_activity").delete().not("id", "is", null).select("id");
+  expectRejected("staff can't remove a client's history (0100)", gone.data?.length ? gone.data : null, gone.error);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const client = (await signInAs(TEST_EMAILS.client)) as any;
   const { data, error } = await client.from("tasks").select("id").not("assigned_to", "is", null).limit(1);
   expectEmpty("a client doesn't see the team's own to-dos", data, error);

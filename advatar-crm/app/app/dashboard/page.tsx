@@ -1,3 +1,4 @@
+import { early } from "@/lib/early";
 import { ClientDeadlines } from "@/components/clientwork/ClientDeadlines";
 import { loadClientMeters } from "@/lib/client-work";
 import { internalClientIds } from "@/lib/internal-clients";
@@ -11,7 +12,7 @@ import { AttentionList, type AttentionItem } from "@/components/AttentionList";
 import { RevenueChart, type PaidInvoice } from "@/components/RevenueChart";
 import { SchedulePanel, type ScheduleEntry, type ClientChoice, type EventCategory } from "@/components/SchedulePanel";
 import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
-import { withTaskExtras, withTaskPositions, withTaskPriorities } from "@/lib/tasks";
+import { withTaskEverything, withTaskPriorities } from "@/lib/tasks";
 import { PinnedTodos } from "@/components/PinnedTodos";
 import { NeedsYou } from "@/components/happy/NeedsYou";
 import { HoursServer } from "@/components/business/HoursServer";
@@ -63,6 +64,8 @@ export default async function DashboardPage() {
   const calendarFrom = new Date(today.getFullYear(), today.getMonth() - 1, 1);
   const calendarTo = new Date(today.getFullYear(), today.getMonth() + 2, 1);
 
+  const internalSoon = early(internalClientIds(supabase));
+  const metersSoon = early(loadClientMeters(supabase).catch(() => []));
   const [
     { data: clients },
     { data: invoices },
@@ -98,7 +101,7 @@ export default async function DashboardPage() {
   ]);
 
   // 0053: your own brands are not clients for these figures.
-  const internal = await internalClientIds(supabase);
+  const internal = await internalSoon;
   const allClients = (clients ?? []).filter((c) => !internal.has(c.id));
 
   type InvoiceRow = {
@@ -323,9 +326,7 @@ export default async function DashboardPage() {
     return at >= today && at < weekEnd;
   });
 
-  const { tasks: allTodos, priorityAvailable } = await withTaskPriorities<TodoEntry>(
-    supabase,
-    openTasks.map((t) => ({
+  const baseTodos: TodoEntry[] = openTasks.map((t) => ({
       id: t.id,
       text: t.text,
       due_date: t.due_date,
@@ -334,8 +335,9 @@ export default async function DashboardPage() {
       assigned_to: t.assigned_to,
       clientName: t.clients?.name ?? null,
       personName: t.assigned_to ? nameById.get(t.assigned_to) ?? null : null,
-    }))
-  );
+    }));
+  const mine = baseTodos.filter((t) => !t.assigned_to || t.assigned_to === user?.id);
+  const [{ tasks: allTodos, priorityAvailable }, { tasks: todoEntries, pinsAvailable, orderAvailable }] = await Promise.all([withTaskPriorities<TodoEntry>(supabase, baseTodos), withTaskEverything<TodoEntry>(supabase, mine)]);
 
   /**
    * Yours, and everybody else's, as two lists rather than one.
@@ -350,9 +352,7 @@ export default async function DashboardPage() {
    * forgotten -- putting it in the collapsed half would hide the one
    * item that most needs picking up.
    */
-  const { tasks: todoExtras, pinsAvailable } = await withTaskExtras(supabase, allTodos.filter((t) => !t.assigned_to || t.assigned_to === user?.id));
-  // 0086: your own order, the same as on the To-do page.
-  const { tasks: todoEntries, orderAvailable } = await withTaskPositions(supabase, todoExtras);
+  // (`mine` and `todoEntries` above, in your own order: 0086, the same as on the To-do page.)
 
   const staffTodos = allTodos
     .filter((t) => t.assigned_to && t.assigned_to !== user?.id)
@@ -420,7 +420,7 @@ export default async function DashboardPage() {
           person, which is the one value every role's RLS will accept
           on a write. */}
       {/* 0053: how far ahead each client's videos are. */}
-      <ClientDeadlines meters={await loadClientMeters(supabase).catch(() => [])} base="/app/clients" />
+      <ClientDeadlines meters={await metersSoon} base="/app/clients" />
 
       <section className="section">
         <div className="dashboard-widgets">
@@ -625,7 +625,7 @@ export default async function DashboardPage() {
                 <span style={{ fontFamily: "var(--font-body)", fontSize: 13.5, color: "var(--text-1)", minWidth: 0 }}>
                   {t.text}
                 </span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--text-3)", flexShrink: 0 }}>
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--text-3)", maxWidth: "50%", overflowWrap: "anywhere", textAlign: "right" }}>
                   {t.clients?.name ? `${t.clients.name} · ` : ""}
                   {new Date(t.due_date!).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                 </span>

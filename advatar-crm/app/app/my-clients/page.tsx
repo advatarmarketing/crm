@@ -1,3 +1,4 @@
+import { plain } from "@/lib/plain-error";
 import { createClient } from "@/lib/supabase/server";
 import { ClientCard } from "@/components/ClientCard";
 import { EmptyState } from "@/components/EmptyState";
@@ -37,7 +38,7 @@ export default async function MyClientsPage() {
         <div style={{ marginTop: 32 }}>
           <EmptyState
             title="Couldn't load your clients"
-            body={`Something went wrong fetching them: ${error.message}. Tell your account manager what this says and they can sort it.`}
+            body={`${plain(error)} If it keeps happening, tell the CEO what this says.`}
           />
         </div>
       </main>

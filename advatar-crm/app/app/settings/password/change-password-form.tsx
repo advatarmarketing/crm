@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState, type CSSProperties } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -21,6 +22,7 @@ export function ChangePasswordForm() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setError(null);
     setDone(false);
 
@@ -39,7 +41,7 @@ export function ChangePasswordForm() {
     setBusy(false);
 
     if (updateError) {
-      setError(updateError.message);
+      setError(plain(updateError));
       return;
     }
 

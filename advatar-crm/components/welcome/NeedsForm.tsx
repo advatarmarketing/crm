@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveMyLoginAction } from "@/app/app/portal/needs/actions";
@@ -52,7 +53,7 @@ export function NeedsForm({ clientId, services, initial, finished, team, leadNam
         if (r.error) {
           const lost = /fetch|network|load failed/i.test(r.error.message);
           setStatus("retry");
-          setError(lost ? null : r.error.message);
+          setError(lost ? null : plain(r.error));
           if (lost) timer.current = setTimeout(() => void flush(), 3000);
           return false;
         }
@@ -104,7 +105,7 @@ export function NeedsForm({ clientId, services, initial, finished, team, leadNam
     // An empty list can still be sent: they've told us they can't do it alone.
     const r = await rpc("needs_finish", { p_client: clientId, p_missing: missing.length });
     setBusy(false);
-    if (r.error) return setError(r.error.message);
+    if (r.error) return setError(plain(r.error));
     setDone(true);
     window.scrollTo({ top: 0 });
   }
@@ -363,7 +364,7 @@ function LogoUpload({ clientId, has, onDone }: { clientId: string; has: boolean;
       }
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "That didn't upload.");
+      setError(e instanceof Error ? plain(e) : "That didn't upload.");
     } finally {
       setBusy(false);
     }
@@ -398,6 +399,7 @@ function Logins({ team, clientId, list, onChange }: { team: boolean; clientId: s
   const [error, setError] = useState<string | null>(null);
 
   async function add() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     if (how === "login" && !team) {

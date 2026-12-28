@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -29,7 +30,7 @@ export function StepChips({ steps, canTick, today }: { steps: Record<StepId, Ste
     const { error: e } = await supabase.from("tasks").update({ done: next }).eq("id", s.taskId);
     if (e) {
       setState(prev);
-      setError(e.message);
+      setError(plain(e));
       return;
     }
     router.refresh();

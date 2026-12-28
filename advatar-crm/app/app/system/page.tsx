@@ -1,3 +1,4 @@
+import { early } from "@/lib/early";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SectionTabs } from "@/components/SectionTabs";
@@ -25,9 +26,23 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  const wordsSoon = early(loadSystemWords(supabase));
   const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   const role = (me as { role?: string } | null)?.role ?? "";
-  const words = await loadSystemWords(supabase);
+  // Everything the tabs show, asked for at the same time.
+  const at = Date.now();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sdb = supabase as any;
+  const film = role === "videographer";
+  const teamSoon = early(film ? Promise.resolve([]) : loadTeamDirectory(supabase).catch(() => []));
+  const soon = {
+    script: early(film ? Promise.resolve({ available: false, rows: [] }) : loadScript(supabase, role === "ceo")),
+    checks: early(Promise.all([sdb.from("system_checks").select("id, list, position, text, hint, active").order("position"), sdb.from("system_settings").select("*").maybeSingle()])),
+    library: early(loadMessageLibrary(supabase, role)),
+    happy: early(film ? Promise.resolve(null) : teamSoon.then((team) => loadHappyAll(supabase, new Map(team.map((p) => [p.id, p.full_name?.trim() || "Someone"])), at))),
+    overview: early(film ? Promise.resolve(null) : loadOverview(supabase, at)),
+  };
+  const words = await wordsSoon;
 
   if (!words.available || !words.loaded)
     return (
@@ -39,7 +54,7 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
       </main>
     );
 
-  const now = Date.now();
+  const now = at;
   const manages = role === "ceo" || role === "operations_manager";
   const book = {
     key: "stages",
@@ -47,14 +62,12 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
     blurb: role === "ceo" ? "What we do for every client, in order. Change any words here and every open checklist updates." : "What we do for every client, in order. The CEO keeps this up to date.",
     content: <Handbook stages={words.stages} steps={words.steps} hours={words.hours} canEdit={role === "ceo"} />,
   };
-  const script = role === "videographer" ? { available: false, rows: [] } : await loadScript(supabase, role === "ceo");
+  const script = await soon.script;
   const scripts = script.rows.length
     ? [{ key: "script", label: "Call scripts", blurb: role === "ceo" ? "What we say on each call. Change any words here." : "What we say on each call. Open a lead's Steps to run one.", content: <SalesScript rows={script.rows} canEdit={role === "ceo"} /> }]
     : [];
   // 0093: the ready-made checklists. The CEO also sees the tab empty, as a reminder of what's left to run.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db = supabase as any;
-  const [checkRes, setRes] = await Promise.all([db.from("system_checks").select("id, list, position, text, hint, active").order("position"), db.from("system_settings").select("*").maybeSingle()]);
+  const [checkRes, setRes] = await soon.checks;
   const checkRows = (checkRes.data ?? []) as CheckRow[];
   const checklists =
     checkRes.error || (!checkRows.length && role !== "ceo")
@@ -67,7 +80,7 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
             content: checkRows.length ? <Checklists rows={checkRows} canEdit={role === "ceo"} inARow={setRes.data?.same_in_a_row ?? 3} /> : <p className="access-note">One more step: run the &ldquo;welcome words&rdquo; SQL in Supabase to fill this in.</p>,
           },
         ];
-  const library = await loadMessageLibrary(supabase, role);
+  const library = await soon.library;
   // The CEO also sees the tab when it's empty, as a reminder of what's left to run.
   const messages =
     library.messages.length || (library.available && role === "ceo")
@@ -85,13 +98,13 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
         ]
       : [];
   // 0095: how happy everyone is. Not there until that update is run.
-  const team = role === "videographer" ? [] : await loadTeamDirectory(supabase).catch(() => []);
-  const everyone = role === "videographer" ? null : await loadHappyAll(supabase, new Map(team.map((p) => [p.id, p.full_name?.trim() || "Someone"])), now);
+  const everyone = await soon.happy;
+  const overview = await soon.overview;
   const happy = everyone ? [{ key: "happy", label: "Happy clients", blurb: "How happy everyone is, worst first. Reviews, renewals and month-end reports too.", content: <HappyBoard data={everyone} role={role} /> }] : [];
   return (
     <main className="page">
       <h1 className="page-title page-title-accent">The System</h1>
-      {role === "videographer" ? (
+      {role === "videographer" || !overview ? (
         <SectionTabs start={searchParams.tab ?? null} tabs={[book, ...messages, ...checklists]} />
       ) : (
         <SectionTabs
@@ -101,7 +114,7 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
               key: "clients",
               label: manages ? "Every client" : "Your clients",
               blurb: "Worst first. Tap a client to see their steps.",
-              content: <OverviewBoard data={await loadOverview(supabase, now)} stages={words.stages} canManage={manages} now={now} />,
+              content: <OverviewBoard data={overview} stages={words.stages} canManage={manages} now={now} />,
             },
             ...happy,
             book,

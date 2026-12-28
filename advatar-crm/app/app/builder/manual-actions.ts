@@ -1,5 +1,6 @@
 "use server";
 
+import { plain as plainWords } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { ceoSession } from "@/lib/builder/server";
 import { loadView, type SiteView } from "@/lib/builder/jobs";
@@ -29,7 +30,7 @@ const CEO_ONLY = "Only the CEO can use the builder.";
 type Fail = { ok: false; error: string };
 
 function plain(e: unknown): Fail {
-  return { ok: false, error: e instanceof Error ? `Something went wrong: ${e.message.slice(0, 200)}` : "Something went wrong." };
+  return { ok: false, error: plainWords(e instanceof Error ? e.message.slice(0, 200) : null) };
 }
 
 export async function startManualAction(projectId: string): Promise<{ ok: true; sites: SiteView[] } | Fail> {

@@ -65,7 +65,7 @@ export default async function PaymentsPage() {
               {rows.map((row) => (
                 <tr key={row.id} style={{ borderBottom: "1px solid var(--border)" }}>
                   <Td>{row.profiles?.full_name ?? "Unknown"}</Td>
-                  <Td mono>£{Number(row.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</Td>
+                  <Td mono>£{Number(row.amount).toLocaleString("en-GB", { minimumFractionDigits: 2 })}</Td>
                   <Td>{row.note ?? "—"}</Td>
                   <Td mono>{row.paid_on}</Td>
                 </tr>

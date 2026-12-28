@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -126,6 +127,7 @@ export function SubmissionsPanel({
    * own session is allowed to do. See app/app/my-work/actions.ts.
    */
   async function createSubmission() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setNote(null);
@@ -162,7 +164,7 @@ export function SubmissionsPanel({
     const { error: updateError } = await supabase.from("submissions").update({ status }).eq("id", id);
     if (updateError) {
       setSubmissions(prev);
-      setError(updateError.message);
+      setError(plain(updateError));
       return;
     }
     router.refresh();
@@ -389,6 +391,7 @@ function SubmissionCard({
   }
 
   async function leaveFeedback() {
+    if (busy) return;
     if (!feedbackText.trim()) return;
     setBusy(true);
     setError(null);
@@ -401,13 +404,14 @@ function SubmissionCard({
     });
 
     setBusy(false);
-    if (insertError) return setError(insertError.message);
+    if (insertError) return setError(plain(insertError));
 
     setFeedbackText("");
     router.refresh();
   }
 
   async function addVersion() {
+    if (busy) return;
     if (!newUrl.trim()) return setError("Paste the link to the new cut.");
     if (!/^https?:\/\//i.test(newUrl.trim())) {
       return setError("The link should start with http:// or https://");
@@ -427,7 +431,7 @@ function SubmissionCard({
     });
 
     setBusy(false);
-    if (insertError) return setError(insertError.message);
+    if (insertError) return setError(plain(insertError));
 
     setNewUrl("");
     setNewNotes("");

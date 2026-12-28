@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";

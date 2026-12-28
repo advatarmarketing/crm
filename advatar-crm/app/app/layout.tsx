@@ -6,6 +6,7 @@ import { AppNav } from "@/components/AppNav";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { loadMyAccess } from "@/lib/team-access";
 import { mySalesClients } from "@/lib/extra/load";
+import { early } from "@/lib/early";
 import { PreviewNavigation } from "@/components/PreviewNavigation";
 import { NotificationToasts } from "@/components/NotificationToasts";
 import { AlertSync } from "@/components/alerts/AlertSync";
@@ -45,17 +46,31 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // (0025) returns your own rows only, so there is nothing to filter.
   // A missing table (0025 not run yet) comes back as an error, not a
   // throw — the bell then simply renders empty.
+  //
+  // Everything this frame needs is asked for at once: it runs before
+  // every page, so each wait here is a wait everywhere.
+  //
+  // The preview header is set by middleware only, and only on a verified
+  // request. By this point `supabase` is already the other person's
+  // client, so their role, nav and notifications are genuinely theirs.
+  const isPreview = headers().get(VIEW_AS_HEADER) !== null;
+  const myRole = profile.role as ProfileRole;
+  const teamTour = myRole === "videographer" || myRole === "staff";
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any;
+  const soon = {
+    seen: early(myRole === "client" ? db.from("profiles").select("tour_seen_at").eq("id", user.id).maybeSingle() : Promise.resolve(null)),
+    alerts: early(db.from("alert_settings").select("user_id").limit(1)),
+    voice: early(!isPreview && myRole === "ceo" ? db.from("voice_runs").select("id").limit(1) : Promise.resolve({ error: true })),
+    access: early(loadMyAccess(supabase, user.id, myRole)),
+    calls: early(["ceo", "operations_manager", "staff"].includes(myRole) ? mySalesClients(supabase) : Promise.resolve([])),
+    tour: early(!isPreview && (teamTour || myRole === "ceo" || myRole === "operations_manager") ? loadTourBits(supabase, user.id, teamTour) : Promise.resolve(null)),
+  };
   const { data: notifications } = await supabase
     .from("notifications")
     .select("id, kind, title, body, href, read, created_at")
     .order("created_at", { ascending: false })
     .limit(20);
-
-  // Set by middleware only, and only on a verified preview request. By
-  // this point `supabase` is already the other person's client, so
-  // everything above — their role, their nav, their notifications —
-  // is genuinely theirs.
-  const isPreview = headers().get(VIEW_AS_HEADER) !== null;
 
   // A client is never greeted with pop-ups about things that happened
   // before they first signed in (videos shared while their login was
@@ -66,24 +81,22 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   let popupsFrom: string | null = null;
   let toured = false;
   if ((profile as { role?: string }).role === "client") {
-    const { data: seenRow, error: seenError } = await supabase.from("profiles").select("tour_seen_at").eq("id", user.id).maybeSingle();
+    const { data: seenRow, error: seenError } = (await soon.seen) as { data: unknown; error: unknown };
     if (!seenError) popupsFrom = (seenRow as { tour_seen_at?: string | null } | null)?.tour_seen_at ?? new Date().toISOString();
     toured = Boolean((seenRow as { tour_seen_at?: string | null } | null)?.tour_seen_at);
   }
 
   // Phone alerts: offered once 0092 has been run.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const alertsReady = !(await (supabase as any).from("alert_settings").select("user_id").limit(1)).error;
+  const alertsReady = !((await soon.alerts) as { error: unknown }).error;
 
   // The microphone, for the CEO, once 0098 has been run.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const talks = !isPreview && (profile as { role?: string }).role === "ceo" && !(await (supabase as any).from("voice_runs").select("id").limit(1)).error;
+  const talks = !isPreview && myRole === "ceo" && !((await soon.voice) as { error: unknown }).error;
 
   // Staff whose Logins switch is off (0044) have nothing behind Passwords.
-  const access = await loadMyAccess(supabase, user.id, (profile as { role?: string }).role);
+  const access = await soon.access;
   const hiddenLinks = access.logins ? [] : ["/app/passwords"];
   // "Calls to make" (0096) is only there for people who call a client's leads.
-  if (["ceo", "operations_manager", "staff"].includes((profile as { role: string }).role) && !(await mySalesClients(supabase)).length) hiddenLinks.push("/app/calls");
+  if (["ceo", "operations_manager", "staff"].includes((profile as { role: string }).role) && !(await soon.calls).length) hiddenLinks.push("/app/calls");
 
   // The team walkthrough (welcome + tour). Sales and videographers get
   // their own once; the CEO and operations can preview either. Not
@@ -92,7 +105,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const role = profile.role as ProfileRole;
   const tourKind: TeamTourKind | null = role === "videographer" ? "videography" : role === "staff" ? "sales" : null;
   const showsTour = !isPreview && (tourKind !== null || role === "ceo" || role === "operations_manager");
-  const tour = showsTour ? await loadTourBits(supabase, user.id, tourKind !== null) : null;
+  const tour = showsTour ? await soon.tour : null;
 
   return (
     <div style={{ minHeight: "100vh" }}>

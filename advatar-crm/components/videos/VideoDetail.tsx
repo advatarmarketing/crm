@@ -196,6 +196,7 @@ export function VideoDetail({
   ];
 
   async function saveLink() {
+    if (busy) return;
     setBusy(true);
     onError(null);
     const unchecked = linking === "new" ? await quality.pass(video.client_id) : null;
@@ -249,6 +250,7 @@ export function VideoDetail({
   const [editText, setEditText] = useState("");
 
   async function saveItem(item: UploadChecklistItem) {
+    if (busy) return;
     const text = editText.trim().slice(0, 500);
     if (!text) return;
     if (text === item.text) return setEditingId(null);
@@ -280,6 +282,7 @@ export function VideoDetail({
   }
 
   async function addTask() {
+    if (busy) return;
     const text = task.trim();
     if (!text || !upload) return;
     setBusy(true);

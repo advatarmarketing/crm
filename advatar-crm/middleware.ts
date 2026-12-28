@@ -134,6 +134,7 @@ export async function middleware(request: NextRequest) {
 
   const {
     data: { user },
+    error: userError,
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
@@ -147,16 +148,25 @@ export async function middleware(request: NextRequest) {
     return withCookies(NextResponse.next({ request: { headers: requestHeaders } }));
   }
 
+  // Couldn't ask who this is (the database or the sign-in service is
+  // having a moment). That isn't the same as being signed out, so say
+  // so and try again, rather than sending them to the sign-in page.
+  const cantAsk = !user && userError && (userError.name === "AuthRetryableFetchError" || (userError.status ?? 0) >= 500);
+  if (cantAsk && isAppRoute) return withCookies(cantReachUs(request));
+
   if (!user) {
     if (isFrontDoor) return withCookies(NextResponse.next({ request: { headers: requestHeaders } }));
     return redirectTo("/login");
   }
 
-  const { data: profile } = await supabase
+  // maybeSingle: "there's no such login" is an answer, an error is not.
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("role")
     .eq("id", user.id)
-    .single();
+    .maybeSingle();
+
+  if (profileError && isAppRoute) return withCookies(cantReachUs(request));
 
   const role = profile?.role as ProfileRole | undefined;
 
@@ -218,6 +228,15 @@ export async function middleware(request: NextRequest) {
   }
 
   return withCookies(NextResponse.next({ request: { headers: requestHeaders } }));
+}
+
+/** Shown for the few seconds the CRM can't be reached. Tries again by itself, and nobody is signed out. */
+function cantReachUs(request: NextRequest) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new NextResponse("We can't reach the CRM right now. Try again in a minute.", { status: 503 });
+  }
+  const html = `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="8"><title>One moment | Advatar</title><style>:root{color-scheme:light dark}body{font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f3f3f8;color:#14141c}main{max-width:34ch;padding:24px;text-align:center}h1{font-size:22px;margin:0 0 8px}a{display:inline-block;margin-top:16px;padding:12px 20px;border-radius:10px;background:#14141c;color:#fff;text-decoration:none}@media(prefers-color-scheme:dark){body{background:#0a0a10;color:#f4f4f8}a{background:#f4f4f8;color:#0a0a10}}</style></head><body><main><h1>One moment</h1><p>We can&rsquo;t reach the CRM right now. You&rsquo;re still signed in and nothing is lost. This page tries again by itself.</p><a href="">Try now</a></main></body></html>`;
+  return new NextResponse(html, { status: 503, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "retry-after": "8" } });
 }
 
 export const config = {

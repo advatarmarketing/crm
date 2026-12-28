@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { plainError } from "@/lib/system-format";
@@ -78,6 +79,7 @@ export function SecondLook({ submissionId, version, children, onLooked }: { subm
     );
 
   async function save() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -87,7 +89,7 @@ export function SecondLook({ submissionId, version, children, onLooked }: { subm
       await load();
       onLooked?.();
     } catch (e) {
-      setError(e instanceof Error && !/fetch/i.test(e.message) ? e.message : "That didn't save. Check your internet and try again.");
+      setError(e instanceof Error && !/fetch/i.test(e.message) ? plain(e) : "That didn't save. Check your internet and try again.");
     } finally {
       setBusy(false);
     }

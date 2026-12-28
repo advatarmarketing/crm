@@ -161,3 +161,17 @@ export function inListOrder<T extends { priority?: TaskPriority | null; position
     })
     .map((x) => x.t);
 }
+
+/**
+ * Everything the three functions above add, asked for at the same time
+ * instead of one after another. Same answers, a third of the wait.
+ */
+export async function withTaskEverything<T extends { id: string }>(supabase: QueryableClient, entries: T[]) {
+  const [a, b, c] = await Promise.all([withTaskPriorities(supabase, entries), withTaskExtras(supabase, entries), withTaskPositions(supabase, entries)]);
+  return {
+    tasks: entries.map((e, i) => ({ ...e, priority: a.tasks[i].priority, link: b.tasks[i].link, pinned: b.tasks[i].pinned, position: c.tasks[i].position })),
+    priorityAvailable: a.priorityAvailable,
+    pinsAvailable: b.pinsAvailable,
+    orderAvailable: c.orderAvailable,
+  };
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -107,14 +108,14 @@ export function FeedbackThread({
         .upload(path, file, { cacheControl: "3600", upsert: false, contentType: file.type });
 
       if (uploadError) {
-        setError(uploadError.message);
+        setError(plain(uploadError));
         return;
       }
 
       setShotPath(path);
       setShotName(file.name);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "That upload failed.");
+      setError(e instanceof Error ? plain(e) : "That upload failed.");
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -134,6 +135,7 @@ export function FeedbackThread({
   }
 
   async function post() {
+    if (busy) return;
     const text = body.trim();
     if (!text) return;
 
@@ -159,7 +161,7 @@ export function FeedbackThread({
     setBusy(false);
 
     if (insertError) {
-      setError(insertError.message);
+      setError(plain(insertError));
       return;
     }
 

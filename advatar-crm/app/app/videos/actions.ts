@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -42,7 +43,7 @@ function friendly(message: string, code?: string): string {
   if (/row-level security|violates row-level/i.test(message)) {
     return "You can’t change this client’s schedule.";
   }
-  return message;
+  return plain({ message, code });
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -109,7 +110,7 @@ export async function createCycleAction(
     .eq("client_id", clientId)
     .order("number", { ascending: false })
     .limit(1);
-  if (lastError) return { error: cyclesMissing(lastError.message, lastError.code) ? NEEDS_0045 : lastError.message };
+  if (lastError) return { error: cyclesMissing(lastError.message, lastError.code) ? NEEDS_0045 : plain(lastError) };
   const number = (((last ?? []) as { number: number }[])[0]?.number ?? 0) + 1;
 
   const { data: made, error } = await supabase
@@ -388,11 +389,11 @@ export async function setPostedAction(id: string, posted: boolean): Promise<Post
     if (day) {
       const { data, error } = await supabase.rpc("set_video_posted_on" as never, { target_video: id, posted_on: day } as never);
       if (!error) stamp = data as unknown as string;
-      else if (!missingFn(error, "set_video_posted_on")) return { error: error.message };
+      else if (!missingFn(error, "set_video_posted_on")) return { error: plain(error) };
     }
     if (!stamp) {
       const { data, error } = await supabase.rpc("set_video_posted" as never, { target_video: id, posted } as never);
-      if (error) return { error: missingFn(error, "set_video_posted") ? NEEDS_0061 : error.message };
+      if (error) return { error: missingFn(error, "set_video_posted") ? NEEDS_0061 : plain(error) };
       stamp = (data as unknown as string | null) ?? null;
     }
     const { data: v } = await supabase.from("content_videos").select("client_id").eq("id", id).maybeSingle();
@@ -445,7 +446,7 @@ export async function setPostedDayAction(id: string, day: string): Promise<Poste
 
   if (await isVideographer(supabase, user.id)) {
     const { data, error } = await supabase.rpc("set_video_posted_on" as never, { target_video: id, posted_on: day } as never);
-    if (error) return { error: missingFn(error, "set_video_posted_on") ? NEEDS_0063 : error.message };
+    if (error) return { error: missingFn(error, "set_video_posted_on") ? NEEDS_0063 : plain(error) };
     const { data: v } = await supabase.from("content_videos").select("client_id").eq("id", id).maybeSingle();
     const reordered = await reorderByPosted(id);
     await shareOncePosted(id);
@@ -513,7 +514,7 @@ export async function setVideoLinkAction(videoId: string, pasted: string, label:
       if (error.code === "PGRST202" || error.code === "42883" || /add_video_link/.test(error.message)) {
         return { error: "Adding links isn’t switched on for videographers yet: database update 0058 still needs running." };
       }
-      return { error: error.message };
+      return { error: plain(error) };
     }
     refresh((clientId as { client_id: string } | null)?.client_id);
     revalidatePath("/app/my-clients");
@@ -588,7 +589,7 @@ export async function fixVideoLinkAction(videoId: string, pasted: string): Promi
 
   if (await isVideographer(supabase, user.id)) {
     const { error } = await supabase.rpc("fix_video_link" as never, { target_video: videoId, link: url } as never);
-    if (error) return { error: missingFn(error, "fix_video_link") ? NEEDS_0061 : error.message };
+    if (error) return { error: missingFn(error, "fix_video_link") ? NEEDS_0061 : plain(error) };
   } else {
     if (!v.submission_id) return { error: "That video has no link to correct yet. Add one first." };
     const { data: sub } = await supabase.from("submissions").select("current_version").eq("id", v.submission_id).maybeSingle();

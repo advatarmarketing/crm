@@ -20,7 +20,9 @@ select '4. the new alerts are connected',
             then 'OK' else 'PROBLEM - run 0092 again' end
 union all
 select '5. straight away (pg_net)',
-       case when to_regnamespace('net') is not null then 'OK' else 'CLICK: Database, Extensions, find pg_net, switch it on. Then run 0092 again' end
+       case when to_regnamespace('net') is not null then 'OK' else 'CLICK: Database, Extensions, find pg_net, switch it on. That''s all' end
 union all
 select '6. the 5 minute timer (pg_cron)',
-       case when to_regnamespace('cron') is not null then 'OK' else 'CLICK: Database, Extensions, find pg_cron, switch it on. Then run 0092 again' end;
+       case when to_regclass('cron.job') is null then 'CLICK: Database, Extensions, find pg_cron, switch it on. Then run TIMER_0092'
+            when query_to_xml('select 1 from cron.job where jobname = ''advatar-alerts''', false, true, '')::text = '' then 'TO DO - run TIMER_0092'
+            else 'OK' end;

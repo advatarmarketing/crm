@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { ClientTeamThread, type TeamMessage } from "./ClientTeamThread";
@@ -54,7 +55,7 @@ export function ClientThreadPicker({
     setLoading(false);
 
     if (loadError) {
-      setError(loadError.message);
+      setError(plain(loadError));
       return;
     }
 

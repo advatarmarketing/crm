@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -39,7 +40,7 @@ export async function markEnquiryContactedAction(clientId: string, contacted: bo
     .update({ last_contacted_at: contacted ? new Date().toISOString() : null } as never)
     .eq("id", clientId)
     .select("id");
-  if (error) return { error: error.message };
+  if (error) return { error: plain(error) };
   if (!data || data.length === 0) return { error: "You can’t change this enquiry." };
   if (contacted) await logActivity(supabase, { clientId, kind: "contact_logged", summary: "Contacted about their website enquiry", actorId: user.id });
   revalidatePath("/app/prospects");

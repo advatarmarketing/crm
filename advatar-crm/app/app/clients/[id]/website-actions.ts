@@ -1,5 +1,6 @@
 "use server";
 
+import { plain as plainWords } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { ceoSession } from "@/lib/builder/server";
 import { checkConnection, createLinked } from "@/lib/builder/manual-server";
@@ -54,6 +55,6 @@ export async function connectSiteAction(clientId: string, input: ConnectInput): 
     revalidatePath("/app/builder");
     return { ok: true, projectId: res.id };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? `Something went wrong: ${e.message.slice(0, 200)}` : "Something went wrong." };
+    return { ok: false, error: plainWords(e instanceof Error ? e.message.slice(0, 200) : null) };
   }
 }

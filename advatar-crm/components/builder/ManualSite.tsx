@@ -597,7 +597,7 @@ function ConnectionBox({ site, projectId, patch }: { site: SiteView; projectId: 
         <button type="button" className="btn" onClick={check} disabled={pending}>
           {pending ? "Checking…" : "Check connection"}
         </button>
-        {c && <span className="bd-hint">Checked {ago(c.at)}</span>}
+        {c && <span className="bd-hint" suppressHydrationWarning>Checked {ago(c.at)}</span>}
       </div>
       {error && <p className="dl-error">{error}</p>}
     </div>

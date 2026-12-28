@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
@@ -50,7 +51,7 @@ export async function saveAiSettingsAction(input: {
     .update({ scraper_model: model, posts_per_profile: posts, gbp_per_usd: rate, monthly_budget_usd: budget, prices, updated_by: user.id, updated_at: new Date().toISOString() })
     .eq("id", true)
     .select("id");
-  if (error) return { ok: false, error: /ai_settings/.test(error.message) ? "Run database update 0052 in Supabase first." : error.message };
+  if (error) return { ok: false, error: /ai_settings/.test(error.message) ? "Run database update 0052 in Supabase first." : plain(error) };
   if (!data?.length) return { ok: false, error: "Only the CEO or operations manager can change these." };
   revalidatePath("/app/finance");
   return { ok: true };

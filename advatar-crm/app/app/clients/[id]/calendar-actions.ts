@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { updateVideoAction } from "@/app/app/videos/actions";
@@ -35,7 +36,7 @@ function friendly(message: string, code?: string): string {
   if (/row-level security|violates row-level/i.test(message)) {
     return "Only the CEO, or an operations manager on this client, can change their calendar.";
   }
-  return message;
+  return plain({ message, code });
 }
 
 function refresh(clientId: string) {

@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
@@ -67,7 +68,7 @@ export async function addPayment(_prev: AddPaymentState, formData: FormData): Pr
     created_by: user.id,
   });
 
-  if (error) return { error: error.message, success: false };
+  if (error) return { error: plain(error), success: false };
 
   revalidatePath("/app/payments");
   return { error: null, success: true };

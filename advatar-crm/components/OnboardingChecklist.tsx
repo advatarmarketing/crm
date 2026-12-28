@@ -61,6 +61,7 @@ export function OnboardingChecklist({
   }
 
   async function addStep() {
+    if (busy) return;
     const label = newLabel.trim();
     if (!label) return;
     setBusy(true);

@@ -1,3 +1,4 @@
+import { stampUK } from "@/lib/format";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { reviewAndOpen } from "./actions";
@@ -222,7 +223,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams?: {
                 )}
                 {row.received_at && (
                   <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--text-3)" }}>
-                    {new Date(row.received_at).toLocaleString()}
+                    {stampUK(row.received_at)}
                   </span>
                 )}
               </div>

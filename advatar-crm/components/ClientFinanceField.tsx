@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney } from "@/lib/format";
@@ -82,7 +83,7 @@ export function ClientFinanceField({
     });
 
     if (upsertError) {
-      setError(upsertError.message);
+      setError(plain(upsertError));
       return;
     }
     setSaved(true);

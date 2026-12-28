@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -78,7 +79,7 @@ export function TeamDirectMessages({
     setLoading(false);
 
     if (loadError) {
-      setError(loadError.message);
+      setError(plain(loadError));
       return;
     }
 
@@ -103,6 +104,7 @@ export function TeamDirectMessages({
   }
 
   async function send() {
+    if (busy) return;
     if (!selected) return;
     const trimmed = body.trim();
     if (!trimmed) return;
@@ -119,12 +121,12 @@ export function TeamDirectMessages({
     setBusy(false);
 
     if (sendError || !data) {
-      setError(sendError?.message ?? "Could not send that.");
+      setError((sendError && plain(sendError)) ?? "Could not send that.");
       return;
     }
 
     setMessages((prev) => [...prev, data as unknown as DirectMessage]);
-    setBody("");
+    setBody((b) => (b.trim() === trimmed ? "" : b)); // keep what was typed meanwhile
   }
 
   if (teammates.length === 0) {

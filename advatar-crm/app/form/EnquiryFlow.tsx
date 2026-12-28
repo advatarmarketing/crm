@@ -122,6 +122,7 @@ export function EnquiryFlow({
   }
 
   async function send() {
+    if (sending) return;
     setSending(true);
     setProblem(null);
     setFieldErrors({});

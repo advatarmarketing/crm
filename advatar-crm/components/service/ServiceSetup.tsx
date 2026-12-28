@@ -387,7 +387,8 @@ function Editor({
             </div>
             <div className="ss-field">
               <label>Under</label>
-              <select value={GROUP_LABELS.includes(s.group) ? s.group : "Other"} onChange={(e) => setSec(i, { group: e.target.value })}>
+              <select
+              aria-label="Which group it's in" value={GROUP_LABELS.includes(s.group) ? s.group : "Other"} onChange={(e) => setSec(i, { group: e.target.value })}>
                 {GROUP_LABELS.map((g) => (
                   <option key={g}>{g}</option>
                 ))}

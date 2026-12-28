@@ -1,5 +1,6 @@
 "use client";
 
+import { todayKey } from "@/lib/videos";
 import { useState } from "react";
 import { logContact } from "./actions";
 
@@ -16,7 +17,7 @@ export function LogContactButton({ clientId, clientName }: { clientId: string; c
 
   const inAWeek = new Date();
   inAWeek.setDate(inAWeek.getDate() + 7);
-  const defaultFollowUp = inAWeek.toISOString().slice(0, 10);
+  const defaultFollowUp = todayKey(inAWeek);
 
   if (!open) {
     return (

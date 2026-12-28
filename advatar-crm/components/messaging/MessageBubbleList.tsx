@@ -1,3 +1,5 @@
+import { roleWord, stampUK } from "@/lib/format";
+
 export interface ChatMessage {
   id: string;
   body: string;
@@ -47,11 +49,11 @@ export function MessageBubbleList({ messages, currentUserId }: { messages: ChatM
                 textTransform: "uppercase",
                 letterSpacing: "0.04em",
                 color: own ? "var(--bg)" : "var(--text-3)",
-                opacity: 0.75,
+                opacity: own ? 0.85 : 1,
                 marginBottom: 3,
               }}
             >
-              {m.sender_role ?? "—"} · {new Date(m.created_at).toLocaleString()}
+              {roleWord(m.sender_role)} · <span suppressHydrationWarning>{stampUK(m.created_at)}</span>
             </div>
             <div style={{ fontFamily: "var(--font-body)", fontSize: 14, lineHeight: 1.4 }}>{m.body}</div>
           </div>

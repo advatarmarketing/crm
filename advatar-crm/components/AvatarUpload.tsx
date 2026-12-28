@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -53,7 +54,7 @@ export function AvatarUpload({
             0.85
           );
         };
-        img.onerror = () => reject(new Error("Could not read image"));
+        img.onerror = () => reject(new Error("That isn't a picture we can use. Try a JPG or a PNG."));
         img.src = String(e.target?.result);
       };
       reader.onerror = () => reject(new Error("Could not read file"));
@@ -93,7 +94,7 @@ export function AvatarUpload({
 
       setUrl(bustedUrl);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
+      setError(err instanceof Error ? plain(err) : "Upload failed");
       setUrl(initialUrl); // revert
     } finally {
       setBusy(false);

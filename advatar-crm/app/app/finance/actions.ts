@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -100,10 +101,10 @@ export async function saveInvoice(
     }
 
     const { error } = await supabase.from("invoices").update(fields).eq("id", invoiceId);
-    if (error) return { error: error.message };
+    if (error) return { error: plain(error) };
   } else {
     const { error } = await supabase.from("invoices").insert(fields);
-    if (error) return { error: error.message };
+    if (error) return { error: plain(error) };
   }
 
   revalidatePath("/app/finance");

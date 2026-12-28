@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useQuality } from "@/components/guide/useQuality";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -169,7 +170,7 @@ export function UploadCard({
 
     if (updateError) {
       setStatus(before);
-      setError(updateError.message);
+      setError(plain(updateError));
       return;
     }
     router.refresh();
@@ -190,6 +191,7 @@ export function UploadCard({
   }
 
   async function addVersion() {
+    if (busy) return;
     const url = newUrl.trim();
     if (!url) return setError("Paste the link to the new cut.");
     if (!/^https?:\/\//i.test(url)) return setError("The link should start with http:// or https://");
@@ -225,7 +227,7 @@ export function UploadCard({
     }
 
     setBusy(false);
-    if (insertError) return setError(insertError.message);
+    if (insertError) return setError(plain(insertError));
 
     setNewUrl("");
     setNewStream("");

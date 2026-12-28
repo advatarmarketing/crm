@@ -156,9 +156,9 @@ export async function readMeeting(input: { text?: string; pdf?: string; packageS
       return { ok: false, error: "Couldn't reach the service that reads meetings. Try again in a moment." };
     }
     if (error instanceof Anthropic.APIError) {
-      return { ok: false, error: `Reading the meeting failed (${error.status ?? "error"}). Try again in a moment.` };
+      return { ok: false, error: "The meeting couldn't be read just now. Try again in a moment." };
     }
-    throw error;
+    return { ok: false, error: "The answer didn’t come through properly that time. Nothing is lost. Try again." }; // cut short, or in the wrong shape
   }
 }
 

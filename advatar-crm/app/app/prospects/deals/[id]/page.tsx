@@ -26,7 +26,7 @@ export default async function DealPage({ params, searchParams }: { params: { id:
   const supabase = createClient();
   const { data: deal } = await supabase
     .from("proposal_deals")
-    .select("id, business_name, contact_name, email, client_id, status, notes, owner_id, created_at, clients(name)")
+    .select("id, business_name, contact_name, email, client_id, status, notes, owner_id, created_at, clients(name, stage)")
     .eq("id", params.id)
     .maybeSingle();
   if (!deal) notFound();
@@ -40,7 +40,7 @@ export default async function DealPage({ params, searchParams }: { params: { id:
     notes: string | null;
     owner_id: string | null;
     created_at: string;
-    clients: { name: string } | null;
+    clients: { name: string; stage: string } | null;
   };
 
   const { data: props } = await supabase
@@ -75,6 +75,9 @@ export default async function DealPage({ params, searchParams }: { params: { id:
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     selected ? (supabase as any).from("proposal_sources").select("facts, ask, decide").eq("proposal_id", selected.id).maybeSingle() : { data: null },
   ]);
+  const theirs = d.client_id ?? selected?.client_id ?? null;
+  const { data: logins } = theirs ? await supabase.from("profiles").select("id").eq("role", "client").eq("client_id", theirs).limit(1) : { data: null };
+  const clientHasLogin = Boolean(logins?.length);
   const isCeo = (me.data as { role?: string } | null)?.role === "ceo";
 
   const origin = requestOrigin();
@@ -122,7 +125,7 @@ export default async function DealPage({ params, searchParams }: { params: { id:
         </Link>
       </p>
       <DealView
-        deal={{ id: d.id, business: d.business_name, contact: d.contact_name, email: d.email, clientId: d.client_id, clientName: d.clients?.name ?? null, status: d.status, notes: d.notes }}
+        deal={{ id: d.id, business: d.business_name, contact: d.contact_name, email: d.email, clientId: d.client_id, clientName: d.clients?.name ?? null, isLead: Boolean(d.clients) && d.clients?.stage !== "active", clientHasLogin, status: d.status, notes: d.notes }}
         versions={versions}
         selectedId={selected?.id ?? null}
         report={report}

@@ -226,7 +226,7 @@ export function MonthCalendar({
             onClick={toggleVideos}
             style={{
               marginLeft: "auto",
-              background: showVideos ? MARKER_COLOUR.video : undefined,
+              background: showVideos ? "#7c3aed" : undefined,
               color: showVideos ? "#fff" : undefined,
               borderColor: MARKER_COLOUR.video,
             }}
@@ -328,7 +328,7 @@ export function MonthCalendar({
                 boxShadow: selected === key ? `0 0 0 2px var(--accent-ring)` : "none",
                 borderRadius: "var(--radius-sm)",
                 background: cell.inMonth ? "var(--surface)" : "var(--surface-2)",
-                opacity: cell.inMonth ? 1 : 0.45,
+                opacity: cell.inMonth ? 1 : 0.86,
                 transition: "border-color 0.15s ease, box-shadow 0.15s ease",
                 cursor: total > 0 || editor ? "pointer" : "default",
                 display: "flex",
@@ -607,6 +607,7 @@ function AddToDay({ day, editor }: { day: string; editor: CalendarEditor }) {
   }
 
   async function save() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     const err = await editor.addEntry(day, { title: title.trim() || catName || "Booking", time, categoryId: categoryId || null, location });

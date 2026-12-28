@@ -267,6 +267,7 @@ export function PackagePanel({
   }
 
   async function save() {
+    if (busy) return;
     if (!candidate.ok) {
       setError(candidate.error);
       return;
@@ -286,6 +287,7 @@ export function PackagePanel({
   }
 
   async function saveAsPreset() {
+    if (busy) return;
     if (!candidate.ok) {
       setError(candidate.error);
       return;

@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -717,7 +718,7 @@ function LogoManager({ logos, onChange }: { logos: VslContent["logos"]; onChange
         }
         added.push({ id: newId("logo"), name: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim(), url: res.url });
       } catch (e) {
-        setError(`${file.name}: ${e instanceof Error ? e.message : "couldn’t be read"}`);
+        setError(`${file.name}: ${e instanceof Error ? plain(e) : "couldn’t be read"}`);
       }
     }
     setBusy(null);

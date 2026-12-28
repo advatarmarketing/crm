@@ -1,3 +1,4 @@
+import { plain } from "@/lib/plain-error";
 import "server-only";
 
 /**
@@ -76,7 +77,7 @@ export async function sendEmail({
 
     return { sent: true };
   } catch (e) {
-    return { sent: false, reason: "failed", detail: e instanceof Error ? e.message : "unknown error" };
+    return { sent: false, reason: "failed", detail: e instanceof Error ? plain(e) : "unknown error" };
   }
 }
 

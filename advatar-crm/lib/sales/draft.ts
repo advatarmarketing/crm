@@ -115,8 +115,8 @@ export function aiProblem(e: unknown): string {
   if (e instanceof Anthropic.AuthenticationError) return "The ANTHROPIC_API_KEY in Vercel was refused. Check it's copied in full and still active.";
   if (e instanceof Anthropic.RateLimitError) return "Too many requests just now. Wait a minute and try again.";
   if (e instanceof Anthropic.APIConnectionError) return "Couldn't reach the AI. Try again in a moment.";
-  if (e instanceof Anthropic.APIError) return `The AI couldn't do it just now (${e.status ?? "error"}). Try again in a moment.`;
-  return "Something went wrong reading the call. Try again.";
+  if (e instanceof Anthropic.APIError) return "The AI isn't answering just now. Try again in a moment.";
+  return "That didn't come through properly this time. Press it again in a minute.";
 }
 
 /** Puts what was read into a copy of the template, keeping only what can be traced back. */

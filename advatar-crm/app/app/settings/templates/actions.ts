@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
@@ -72,7 +73,7 @@ export async function createTemplate(_prev: TemplateState, formData: FormData): 
     .select("id")
     .single();
 
-  if (error || !template) return { error: error?.message ?? "Could not create the template.", success: null };
+  if (error || !template) return { error: (error && plain(error)) ?? "Could not create the template.", success: null };
 
   const { error: itemsError } = await supabase
     .from("task_template_items")
@@ -82,7 +83,7 @@ export async function createTemplate(_prev: TemplateState, formData: FormData): 
     // Don't leave a template with no tasks in it — an empty template
     // in the dropdown does nothing and looks broken.
     await supabase.from("task_templates").delete().eq("id", template.id);
-    return { error: itemsError.message, success: null };
+    return { error: plain(itemsError), success: null };
   }
 
   revalidatePath("/app/settings/templates");

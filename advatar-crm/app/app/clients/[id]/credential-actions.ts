@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logActivity } from "@/lib/activity";
@@ -309,5 +310,5 @@ function friendly(message: string): string {
   if (/row-level security|violates row-level/i.test(message)) {
     return "You don’t have access to this client’s logins.";
   }
-  return message;
+  return plain(message);
 }

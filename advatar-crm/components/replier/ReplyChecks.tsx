@@ -43,6 +43,7 @@ export function ReplyNotes({ clientId, compact = false }: { clientId: string; co
   }, [clientId]);
 
   async function save() {
+    if (busy) return;
     setBusy(true);
     setMsg(null);
     const r = await saveReplyNotesAction(clientId, notes).catch(() => ({ error: "It didn’t save. Try again." }));

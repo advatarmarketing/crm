@@ -45,9 +45,9 @@ export default function AppError({
           maxWidth: "58ch",
         }}
       >
-        Something went wrong on our side, not yours — nothing you did caused
-        this and nothing has been lost. Try again, and if it keeps happening
-        send whoever looks after the CRM the reference below.
+        The problem is on our side, not yours, and what you&rsquo;d already
+        saved is safe. Try again. If it keeps happening, send whoever looks
+        after the CRM the code below.
       </p>
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: "28px 0 0" }}>
@@ -74,7 +74,7 @@ export default function AppError({
             display: "inline-block",
           }}
         >
-          Reference: {error.digest}
+          Code: {error.digest}
         </p>
       )}
     </main>

@@ -123,12 +123,12 @@ export const PLANNER_CSS = `
 /* Videos: the deliverable, so it is drawn as a filled tab rather than
    one more word in the row. */
 .planner-doc .page-nav button.page-nav-feature{
-  color:#fff;background:var(--red);border-radius:999px;
+  color:var(--accent-fg);background:var(--red);border-radius:999px;
   padding:6px 14px;margin:8px 10px 8px 0;border-bottom:none;
   box-shadow:0 0 0 0 var(--red);
 }
-.planner-doc .page-nav button.page-nav-feature:hover{color:#fff;filter:brightness(1.08);}
-.planner-doc .page-nav button.page-nav-feature.active{color:#fff;box-shadow:0 0 0 3px color-mix(in srgb, var(--red) 30%, transparent);}
+.planner-doc .page-nav button.page-nav-feature:hover{color:var(--accent-fg);filter:brightness(1.08);}
+.planner-doc .page-nav button.page-nav-feature.active{color:var(--accent-fg);box-shadow:0 0 0 3px color-mix(in srgb, var(--red) 30%, transparent);}
 .planner-doc .plan-videos{max-width:1040px;margin:0 auto;padding:28px 20px 40px;}
 
 /* ---------- HERO / SLATE ---------- */

@@ -105,7 +105,7 @@ export function ClientCard({
               lineHeight: 1,
             }}
           >
-            £{monthlyValue.toLocaleString()}
+            £{monthlyValue.toLocaleString("en-GB")}
             <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--text-3)" }}>/mo</span>
           </span>
         )}

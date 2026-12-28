@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -59,7 +60,7 @@ export function NoteTodoList({
     const { error: e } = await table().update({ done }).eq("id", id);
     if (e) {
       setItems(before);
-      setError(e.message);
+      setError(plain(e));
     }
   }
 
@@ -75,7 +76,7 @@ export function NoteTodoList({
     setError(null);
     const { error: e } = await table().update(change).eq("id", id);
     if (e) {
-      setError(e.message);
+      setError(plain(e));
       return false;
     }
     setItems((prev) =>
@@ -107,7 +108,7 @@ export function NoteTodoList({
     const { error: e } = await table().delete().eq("id", id);
     if (e) {
       setItems(before);
-      setError(e.message);
+      setError(plain(e));
     }
   }
 
@@ -139,7 +140,7 @@ export function NoteTodoList({
     const bad = results.find((x) => x.error);
     if (bad?.error) {
       setItems(before);
-      setError(bad.error.message);
+      setError(plain(bad.error));
     }
   }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -14,6 +15,7 @@ export function LiveNow({ moments }: { moments: LiveMoment[] }) {
   const [error, setError] = useState<string | null>(null);
 
   async function send() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -24,7 +26,7 @@ export function LiveNow({ moments }: { moments: LiveMoment[] }) {
       setF({ what: "", when: "", where: "" });
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error && !/fetch/i.test(e.message) ? e.message : "That didn't send. Check your internet and try again.");
+      setError(e instanceof Error && !/fetch/i.test(e.message) ? plain(e) : "That didn't send. Check your internet and try again.");
     } finally {
       setBusy(false);
     }

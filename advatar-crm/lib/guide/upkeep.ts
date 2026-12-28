@@ -1,3 +1,4 @@
+import { plain } from "@/lib/plain-error";
 import "server-only";
 import { loadClientMeters } from "@/lib/client-work";
 import { youtubeId, youtubeOn } from "@/lib/performance/youtube";
@@ -116,7 +117,7 @@ export async function guideUpkeep(db: Db, deadline: number, now = new Date()) {
     try {
       out[name] = await go();
     } catch (e) {
-      out[name] = { error: e instanceof Error ? e.message : "failed" };
+      out[name] = { error: e instanceof Error ? plain(e) : "failed" };
     }
   };
   const today = todayKey(now);

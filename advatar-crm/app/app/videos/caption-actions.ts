@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { CAPTION_MAX, cleanCaptionOptions, type CaptionOption, type CaptionOptions } from "@/lib/captions";

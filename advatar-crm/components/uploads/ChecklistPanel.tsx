@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -59,11 +60,12 @@ export function ChecklistPanel({
 
     if (updateError) {
       setRows(before);
-      setError(updateError.message);
+      setError(plain(updateError));
     }
   }
 
   async function add() {
+    if (busy) return;
     const text = adding.trim();
     if (!text) return;
 
@@ -80,7 +82,7 @@ export function ChecklistPanel({
     });
 
     setBusy(false);
-    if (insertError) return setError(insertError.message);
+    if (insertError) return setError(plain(insertError));
 
     setAdding("");
     router.refresh();

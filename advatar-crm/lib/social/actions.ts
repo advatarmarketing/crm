@@ -1,5 +1,7 @@
 "use server";
 
+import { todayKey } from "@/lib/videos";
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -67,7 +69,7 @@ export async function saveSocialSetupAction(clientId: string, input: SetupInput)
     if (!followersText && !started) continue;
     if (followersText && !/^\d{1,12}$/.test(followersText)) return { ok: false, error: `${p.label}: the starting follower count should be a whole number, e.g. 1204.` };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(started)) return { ok: false, error: `${p.label}: add the date we started, as well as the follower count.` };
-    if (started > new Date().toISOString().slice(0, 10)) return { ok: false, error: `${p.label}: the start date can't be in the future.` };
+    if (started > todayKey()) return { ok: false, error: `${p.label}: the start date can't be in the future.` };
     baselines.push({ platform: p.id, followers: followersText ? Number(followersText) : null, started_on: started });
   }
 
@@ -80,10 +82,10 @@ export async function saveSocialSetupAction(clientId: string, input: SetupInput)
   const old = (before?.social_urls ?? {}) as SocialUrls;
 
   const { error } = await admin.from("clients").update({ social_platforms: platforms, social_urls: urls, posting_started_on: earliest }).eq("id", clientId);
-  if (error) return { ok: false, error: /social_|posting_started_on|check constraint/.test(error.message) ? "Run database update 0052 in Supabase first." : error.message };
+  if (error) return { ok: false, error: /social_|posting_started_on|check constraint/.test(error.message) ? "Run database update 0052 in Supabase first." : plain(error) };
 
   const { error: baseError } = await admin.from("social_baselines").delete().eq("client_id", clientId);
-  if (baseError) return { ok: false, error: /social_baselines/.test(baseError.message) ? "Run database update 0052 in Supabase first." : baseError.message };
+  if (baseError) return { ok: false, error: /social_baselines/.test(baseError.message) ? "Run database update 0052 in Supabase first." : plain(baseError) };
   if (baselines.length) {
     const { error: e2 } = await admin.from("social_baselines").insert(baselines.map((b) => ({ ...b, client_id: clientId, updated_by: who.userId })));
     if (e2) return { ok: false, error: e2.message };
@@ -135,7 +137,7 @@ export async function refreshNowAction(clientId: string): Promise<Result> {
   if (busy?.length) return { ok: false, error: "A refresh is already running. It usually takes 3–5 minutes." };
 
   const { data: run, error } = await admin.from("scrape_runs").insert({ trigger: "manual", client_id: clientId, requested_by: who.userId, status: "queued" }).select("id").single();
-  if (error || !run) return { ok: false, error: /scrape_runs/.test(error?.message ?? "") ? "Run database update 0052 in Supabase first." : error?.message ?? "Couldn't start." };
+  if (error || !run) return { ok: false, error: /scrape_runs/.test(error?.message ?? "") ? "Run database update 0052 in Supabase first." : (error && plain(error)) ?? "Couldn't start." };
 
   const repo = process.env.GITHUB_REPOSITORY?.trim() || "advatarmarketing/crm";
   const api = process.env.GITHUB_API_URL?.trim() || "https://api.github.com";
@@ -172,7 +174,7 @@ export async function saveRefreshScheduleAction(clientId: string, days: number |
   if (!who.ok) return who;
   if (days !== null && (!Number.isInteger(days) || days < 1 || days > 60)) return { ok: false, error: "Choose between 1 and 60 days." };
   const { error } = await createAdminClient().from("clients").update({ social_refresh_days: days }).eq("id", clientId);
-  if (error) return { ok: false, error: /social_refresh_days/.test(error.message) ? "Run database update 0071 in Supabase first." : error.message };
+  if (error) return { ok: false, error: /social_refresh_days/.test(error.message) ? "Run database update 0071 in Supabase first." : plain(error) };
   refresh(clientId);
   return {
     ok: true,
@@ -193,7 +195,7 @@ export async function reviewReadingAction(readingId: string, decision: "accept" 
     .from("social_readings")
     .update({ status: decision === "accept" ? "ok" : "rejected", reviewed_by: who.userId, reviewed_at: new Date().toISOString() })
     .eq("id", readingId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: plain(error) };
   if (decision === "accept" && reading.kind === "profile") {
     await admin.from("social_connections").update({ last_synced_at: reading.taken_at, last_error: null }).eq("client_id", reading.client_id).eq("platform", reading.platform);
   } else if (decision === "reject") {

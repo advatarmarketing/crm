@@ -11,6 +11,7 @@ import { loadWelcome } from "@/lib/welcome/load";
 import { loadDelivered } from "@/lib/delivered";
 import { loadVariety } from "@/lib/variety";
 import { todayKey } from "@/lib/videos";
+import { early } from "@/lib/early";
 import { notFound } from "next/navigation";
 import { ClientFilesTab } from "@/components/uploads/ClientFilesTab";
 import { loadAssets } from "@/lib/uploads";
@@ -278,7 +279,40 @@ export default async function ClientDetailPage({
   // and a refused write whatever this says — but there is no sense
   // showing somebody a tab that will always be empty for them.
   // 0044: for staff, the CEO's switches on Team access decide.
-  const myAccess = user ? await loadMyAccess(supabase, user.id, callerRole) : null;
+  // Everything the tabs below need, all asked for at once: one after
+  // another they were over 30 trips to the database for one page.
+  const cid = (client as unknown as { id: string }).id;
+  const seesResults = canAssign || callerRole === "staff";
+  const leadCols = "id, external_id, name, email, phone, source, utm_source, utm_medium, status, value, currency, from_advatar, won_at, lead_at, message, site_id";
+  const readLeads = (cols: string) =>
+    (supabase as any).from("client_leads").select(cols).eq("client_id", cid).order("lead_at", { ascending: false }).limit(500);
+  const soon = {
+    access: early(user ? loadMyAccess(supabase, user.id, callerRole) : Promise.resolve(null)),
+    service: early(loadClientService(cid)),
+    // stage arrives with 0079, test leads and existing customers with 0096; without them, load the rest.
+    leads: canAssign ? early<{ data: unknown[] | null; error: unknown }>(readLeads(`${leadCols}, stage, is_test, existing_customer`)) : null,
+    sites: canAssign ? early<{ data: unknown[] | null }>((createAdminClient() as any).from("build_sites").select("*, build_projects!inner(client_id)").eq("build_projects.client_id", cid)) : null,
+    // What they agreed when they paid: for our share of their sales.
+    paid: canAssign ? early<{ data: { content: unknown }[] | null }>((createAdminClient() as any).from("proposals").select("content").eq("client_id", cid).not("paid_at", "is", null).order("paid_at", { ascending: false }).limit(1)) : null,
+    visitors: early(canAssign ? loadWebsite(supabase, cid, { range: searchParams?.wr, site: searchParams?.ws }).catch(() => null) : Promise.resolve(null)),
+    seo: early(canAssign ? loadSeo(supabase, cid, { site: searchParams?.ss, range: searchParams?.sr }).catch(() => null) : Promise.resolve(null)),
+    website: canAssign ? early(loadClientWebsite(cid)) : null,
+    view: early(loadService(cid, { story: true })),
+    options: early(canAssign ? serviceOptions(supabase).catch(() => ({ proposals: [], templates: [] })) : Promise.resolve({ proposals: [], templates: [] })),
+    results: seesResults ? early(loadDashboard(supabase, cid, parseRange(searchParams?.range))) : null,
+    team: seesResults ? early(loadTeamSide(supabase, cid)) : null,
+    work: early(
+      Promise.all([
+        loadClientWork(supabase, cid),
+        loadScripts(supabase, cid),
+        loadDelivered(supabase, cid).catch(() => null),
+        loadVariety(supabase, cid, todayKey()).catch(() => []),
+      ])
+    ),
+    system: early((client as { internal_kind?: string | null }).internal_kind ? Promise.resolve(null) : loadClientSystem(supabase, cid, callerRole ?? "")),
+    files: canAssign ? early(loadAssets(supabase, { clientId: cid })) : null,
+  };
+  const myAccess = await soon.access;
   const canSeeCredentials =
     callerRole === "ceo" || callerRole === "operations_manager" || (callerRole === "staff" && !!myAccess?.logins);
   const canSeeDocuments = callerRole !== "staff" || !!myAccess?.contracts;
@@ -350,28 +384,22 @@ export default async function ClientDetailPage({
   // What they signed up for, if they came through a proposal. The
   // client was loaded under the viewer's own rules above, so the
   // service-key read only ever shows a client they can already see.
-  const service = await loadClientService(client.id);
+  const service = await soon.service;
 
   // 0077: leads their website or CRM sends in. For the people who manage
   // the client (the database only shows them to those people anyway).
   let leadsPanel: React.ReactNode = null;
   const leadsClientId = (client as unknown as { id: string }).id;
   if (canAssign) {
-    const leadCols = "id, external_id, name, email, phone, source, utm_source, utm_medium, status, value, currency, from_advatar, won_at, lead_at, message, site_id";
-    const readLeads = (cols: string) =>
-      (supabase as any).from("client_leads").select(cols).eq("client_id", leadsClientId).order("lead_at", { ascending: false }).limit(500);
-    // stage arrives with 0079; without it, load the rest.
-    // 0096 marks test leads and people who were customers already.
-    let { data: leadRows, error: leadsError } = await readLeads(`${leadCols}, stage, is_test, existing_customer`);
+    let { data: leadRows, error: leadsError } = (await soon.leads) ?? { data: null, error: true };
     if (leadsError) ({ data: leadRows, error: leadsError } = await readLeads(`${leadCols}, stage`));
     if (leadsError) ({ data: leadRows, error: leadsError } = await readLeads(leadCols));
     if (!leadsError) {
-      const admin = createAdminClient() as any;
-      const { data: siteRows } = await admin.from("build_sites").select("*, build_projects!inner(client_id)").eq("build_projects.client_id", leadsClientId);
+      const siteRows = (await soon.sites)?.data;
       const sitesHere = (siteRows ?? []) as { id: string; ingest_key_hash: string | null; lead_link?: string | null }[];
       const leadLinks = Object.fromEntries(sitesHere.filter((x) => x.lead_link).map((x) => [x.id, x.lead_link as string]));
       if ((leadRows ?? []).length || sitesHere.length) {
-        const { data: paid } = await admin.from("proposals").select("content").eq("client_id", leadsClientId).not("paid_at", "is", null).order("paid_at", { ascending: false }).limit(1);
+        const paid = (await soon.paid)?.data;
         const commission = (paid?.[0]?.content as { commission?: { enabled?: boolean; salePct?: number } } | undefined)?.commission;
         leadsPanel = (
           <ClientLeadsPanel
@@ -388,13 +416,13 @@ export default async function ClientDetailPage({
   // 0079: visitors to their website (CEO and operations managers).
   let visitorsPanel: React.ReactNode = null;
   if (canAssign) {
-    const web = await loadWebsite(supabase, leadsClientId, { range: searchParams?.wr, site: searchParams?.ws }).catch(() => null);
+    const web = await soon.visitors;
     if (web) visitorsPanel = <WebsitePanel data={web} basePath={`/app/clients/${leadsClientId}?tab=website&wt=visitors`} trackerTag={trackerTag(siteUrl(), web.site.publicId)} />;
   }
   // 0082: Google search, the SEO score and site health (CEO and operations managers).
   let seoPanel: React.ReactNode = null;
   if (canAssign) {
-    const seo = await loadSeo(supabase, leadsClientId, { site: searchParams?.ss, range: searchParams?.sr }).catch(() => null);
+    const seo = await soon.seo;
     if (seo) seoPanel = <SeoPanel data={seo} clientId={leadsClientId} basePath={`/app/clients/${leadsClientId}?tab=website&wt=seo`} isCeo={callerRole === "ceo"} />;
   }
   // Phase 3: one Website tab for their website and CRM — connecting it,
@@ -414,12 +442,12 @@ export default async function ClientDetailPage({
             : "overview";
   let websitePanel: React.ReactNode = null;
   let webPerfOn = false;
-  if (canAssign) {
-    const web = await loadClientWebsite(leadsClientId);
+  if (canAssign && soon.website) {
+    const web = await soon.website;
     webPerfOn = web.sites.length > 0;
     const views: Record<string, SiteView[]> = {};
     if (callerRole === "ceo") {
-      for (const p of web.linkedProjects) views[p.id] = await loadView(p.id).catch(() => []);
+      await Promise.all(web.linkedProjects.map(async (p) => { views[p.id] = await loadView(p.id).catch(() => []); }));
     }
     websitePanel = (
       <ClientWebsiteTab
@@ -439,11 +467,11 @@ export default async function ClientDetailPage({
   // 0080: what the client sees under "Your service" (no prices), and
   // every way to set it up, for the people who manage the client.
   const me = client as unknown as { id: string; name: string };
-  const clientView = await loadService(me.id, { story: true });
+  const clientView = await soon.view;
   let proposalOpts: SetupOption[] = [];
   let templateOpts: SetupOption[] = [];
   if (canAssign) {
-    const opts = await serviceOptions(supabase).catch(() => ({ proposals: [], templates: [] }));
+    const opts = await soon.options;
     const likely = new Set(suggestFor(me, opts.proposals).map((o) => o.id));
     const status = (s: string) => (s === "paid" ? "Paid" : s === "draft" ? "Draft" : s.startsWith("awaiting") ? "Accepted" : "Sent");
     const day = (d: string) => (d ? new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
@@ -502,24 +530,19 @@ export default async function ClientDetailPage({
   );
 
   const socialPanel =
-    showsPerformance && client ? (
+    showsPerformance && client && soon.results && soon.team ? (
       <SocialDashboard
-        data={await loadDashboard(supabase, client.id, socialRange)}
+        data={await soon.results}
         clientId={client.id}
         audience="team"
         basePath={`/app/clients/${client.id}?tab=performance`}
         range={socialRange}
-        team={await loadTeamSide(supabase, client.id)}
+        team={await soon.team}
       />
     ) : null;
 
   // 0053: the work dashboard and the scripts, for everyone on the team.
-  const [work, scripts, delivered, variety] = await Promise.all([
-    loadClientWork(supabase, client.id),
-    loadScripts(supabase, client.id),
-    loadDelivered(supabase, me.id).catch(() => null),
-    loadVariety(supabase, me.id, todayKey()).catch(() => []),
-  ]);
+  const [work, scripts, delivered, variety] = await soon.work;
   const dashboardPanel = (
     <>
     <DeliveredCard delivered={delivered} variety={variety} active={(client as { stage?: string }).stage === "active"} packageHref={canAssign ? `/app/clients/${me.id}?tab=package` : null} hasPackage={Boolean(packageRow)} />
@@ -535,15 +558,18 @@ export default async function ClientDetailPage({
   );
   // 0088: their stage and steps. Not for your own content, which isn't a client.
   const forSystem = client as { id: string; stage: string; internal_kind?: string | null };
-  const system = forSystem.internal_kind ? null : await loadClientSystem(supabase, forSystem.id, callerRole ?? "");
+  const system = await soon.system;
   // 0090: call mode, drafting and call reviews, while they're still deciding.
   const stageNow = system?.state?.stage_id ?? 1;
   const selling = forSystem.stage !== "active" && stageNow <= 4 && !system?.state?.ended && !forSystem.internal_kind && callerRole !== "videographer" && user;
-  const sales = selling ? await loadSales(supabase, forSystem.id, { id: user.id, role: callerRole ?? "" }) : null;
+  const salesSoon = early(selling ? loadSales(supabase, forSystem.id, { id: user.id, role: callerRole ?? "" }) : Promise.resolve(null));
   // 0093: what's missing, the kick-off, the next shoot and live moments.
-  const welcome = system?.state && !system.state.ended && forSystem.stage === "active" ? await loadWelcome(supabase, forSystem.id, stageNow, system.state.services ?? []).catch(() => null) : null;
+  const welcomeSoon = early(system?.state && !system.state.ended && forSystem.stage === "active" ? loadWelcome(supabase, forSystem.id, stageNow, system.state.services ?? []).catch(() => null) : Promise.resolve(null));
   // 0095: how happy they are, putting things right, and what's been agreed.
-  const happy = system?.available && !forSystem.internal_kind && !system.state?.ended ? await loadHappy(supabase, forSystem.id) : null;
+  const happySoon = early(system?.available && !forSystem.internal_kind && !system.state?.ended ? loadHappy(supabase, forSystem.id) : Promise.resolve(null));
+  // 0096: closing their leads. Everyone who runs the client sees the set-up; only the CEO sees the terms and what we're owed.
+  const closingSoon = early(system?.state && callerRole !== "videographer" && user ? loadSalesService(supabase, forSystem.id, callerRole ?? "", user.id, system.names) : Promise.resolve(null));
+  const [sales, welcome, happy, closing] = await Promise.all([salesSoon, welcomeSoon, happySoon, closingSoon]);
   const stepsPanel = system?.available ? (
     <>
       {happy && <HappyPanel key={happy.rescue?.id ?? "none"} clientId={forSystem.id} happy={happy} role={callerRole ?? ""} me={user?.id ?? null} now={Date.now()} origin={requestOrigin()} isLead={forSystem.stage !== "active"} />}
@@ -552,11 +578,8 @@ export default async function ClientDetailPage({
       <StepsTab clientId={forSystem.id} isClient={forSystem.stage === "active"} system={system} role={callerRole ?? ""} canManage={canAssign} now={Date.now()} />
     </>
   ) : null;
-  // 0096: closing their leads. Everyone who runs the client sees the set-up; only the CEO sees the terms and what we're owed.
-  const closing = system?.state && callerRole !== "videographer" && user ? await loadSalesService(supabase, forSystem.id, callerRole ?? "", user.id, system.names) : null;
   if (closing && callerRole === "ceo" && !closing.terms) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: agreed } = await (supabase as any).from("proposals").select("content").eq("client_id", forSystem.id).not("paid_at", "is", null).order("paid_at", { ascending: false }).limit(1);
+    const agreed = (await soon.paid)?.data;
     const deal = (agreed?.[0]?.content as { commission?: { enabled?: boolean; salePct?: number; note?: string | null } } | undefined)?.commission;
     if (deal?.enabled && Number(deal.salePct) > 0) closing.fromProposal = { share: Number(deal.salePct), note: deal.note ?? null };
   }
@@ -569,13 +592,13 @@ export default async function ClientDetailPage({
 
   // The client's Files, section by section, for the CEO and operations.
   const filesPanel =
-    callerRole === "ceo" || callerRole === "operations_manager"
-      ? await (async () => {
-          const { assets, problem } = await loadAssets(supabase, { clientId: client.id });
+    soon.files
+      ? await (async (files) => {
+          const { assets, problem } = await files;
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const docs = ((documents ?? []) as any[]).map((d) => ({ ...d, section: documentSection(d) }));
           return <ClientFilesTab clientId={client.id} assets={assets} documents={docs} problem={problem} currentUserId={user?.id ?? ""} />;
-        })()
+        })(soon.files)
       : null;
 
   return (

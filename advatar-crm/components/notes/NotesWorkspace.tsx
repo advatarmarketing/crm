@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -377,7 +378,7 @@ export function NotesWorkspace({
       if (itemsError) {
         // The note itself is saved; say what did not make it rather
         // than throwing the whole note away.
-        fail(`The note was saved, but its to-do list was not: ${itemsError.message}`);
+        fail(`The note was saved, but its to-do list was not: ${plain(itemsError)}`);
       } else {
         note.items = (items ?? []) as NoteItem[];
         note.updated_at = new Date().toISOString();
@@ -430,7 +431,7 @@ export function NotesWorkspace({
         .select(ITEM_COLUMNS);
 
       if (itemsError) {
-        fail(`Your changes were saved, but the new to-do items were not: ${itemsError.message}`);
+        fail(`Your changes were saved, but the new to-do items were not: ${plain(itemsError)}`);
       } else {
         items = [...items, ...((added ?? []) as NoteItem[])];
       }
@@ -847,6 +848,7 @@ function FolderBar({
   const childrenOf = (id: string) => folders.filter((f) => f.parent_id === id);
 
   async function submit() {
+    if (busy) return;
     setBusy(true);
     const ok = await onCreate(name, addingIn || null);
     setBusy(false);
@@ -1412,10 +1414,11 @@ function Checklist({
   const [busy, setBusy] = useState(false);
 
   async function submit() {
+    if (busy) return;
     setBusy(true);
     const ok = await onAdd(draft);
     setBusy(false);
-    if (ok) setDraft("");
+    if (ok) setDraft((now) => (now === draft ? "" : now));
   }
 
   if (items.length === 0 && !adding) {
@@ -1625,6 +1628,7 @@ function NoteForm({
   }
 
   async function submit() {
+    if (busy) return;
     const cleanTitle = title.trim();
     if (!cleanTitle) {
       setProblem("Give the note a title.");

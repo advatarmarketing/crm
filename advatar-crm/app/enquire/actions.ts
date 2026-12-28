@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -37,7 +38,7 @@ export async function saveVslAction(content: VslContent): Promise<{ error: strin
     .upsert({ slug: VSL_SLUG, content: checked.value, updated_at: new Date().toISOString(), updated_by: me.id } as never, { onConflict: "slug" });
   if (error) {
     if (error.code === "42P01" || error.code === "PGRST205" || /site_pages/.test(error.message)) return { error: NEEDS_0062 };
-    return { error: error.message };
+    return { error: plain(error) };
   }
   revalidatePath("/enquire");
   await warmCloudinary(checked.value);
@@ -65,7 +66,7 @@ export async function uploadVslLogoAction(dataUrl: string): Promise<{ error: str
   const { error } = await admin.storage.from("site-media").upload(path, bytes, { contentType: "image/png", upsert: false });
   if (error) {
     if (/bucket/i.test(error.message) && /not found/i.test(error.message)) return { error: NEEDS_0062 };
-    return { error: error.message };
+    return { error: plain(error) };
   }
   const { data } = admin.storage.from("site-media").getPublicUrl(path);
   return { error: null, url: data.publicUrl };

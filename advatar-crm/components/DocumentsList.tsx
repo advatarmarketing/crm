@@ -190,6 +190,7 @@ export function DocumentsList({
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
           {editable ? (
             <select
+              aria-label="Where this document is up to"
               value={doc.status ?? ""}
               onChange={(e) => updateStatus(doc.id, e.target.value)}
               style={{

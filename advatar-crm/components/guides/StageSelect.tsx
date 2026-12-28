@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -24,7 +25,7 @@ export function StageSelect({ id, stage, title }: { id: string; stage: string | 
           const { error: err } = await supabase.from("resources").update({ stage: next || null }).eq("id", id);
           if (err) {
             setValue(prev);
-            setError(err.message);
+            setError(plain(err));
             return;
           }
           router.refresh();

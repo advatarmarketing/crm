@@ -1,3 +1,4 @@
+import { plain } from "@/lib/plain-error";
 import "server-only";
 import { logActivity } from "@/lib/activity";
 import { deliveredBetween } from "@/lib/delivered";
@@ -74,7 +75,7 @@ export async function makeReport(
     .insert({ client_id: clientId, title: `${clientName}: ${label}`.slice(0, 200), range_from: from, range_to: to, content, created_by: o.userId, ...(o.auto ? { auto: true } : {}) })
     .select("id")
     .single();
-  if (error || !data) return { error: error?.message ?? "row-level security", code: error?.code, friendly: true };
+  if (error || !data) return { error: (error && plain(error)) ?? "row-level security", code: error?.code, friendly: true };
 
   await logActivity(db, { clientId, kind: "report_created", summary: `Performance report made: ${label}`, actorId: o.userId });
   return { error: null, id: (data as { id: string }).id, problem };

@@ -1,3 +1,4 @@
+import { early } from "@/lib/early";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -54,7 +55,19 @@ export default async function PortalLayout({ children }: { children: ReactNode }
 
   // 0095: they opened their app. Never counted when we're only looking at it ourselves.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  if (headers().get(VIEW_AS_HEADER) === null) await (supabase as any).rpc("app_opened");
+  const opened = early(headers().get(VIEW_AS_HEADER) === null ? (supabase as any).rpc("app_opened") : Promise.resolve(null));
+  // The rest of the menu's questions, asked at the same time.
+  const seenSoon = early(supabase.from("profiles").select("tour_seen_at").eq("id", user.id).maybeSingle());
+  const countsSoon = early(
+    Promise.all([
+      supabase.from("client_credentials").select("id", { count: "exact", head: true }).eq("client_id", clientId),
+      supabase.from("invoices").select("id", { count: "exact", head: true }).eq("client_id", clientId),
+      supabase.from("client_accounts").select("client_id", { count: "exact", head: true }).eq("client_id", clientId),
+    ])
+  );
+  const serviceSoon = early(loadService(clientId, { forClient: true }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const salesSoon = early<{ data: unknown }>((supabase as any).rpc("my_sales"));
 
   // `messages` has no `client_id` column of its own, only `thread_id`
   // (Phase 3's schema) — one thread per client, enforced by
@@ -79,25 +92,18 @@ export default async function PortalLayout({ children }: { children: ReactNode }
   // The welcome and tour, the first time this account ever signs in
   // (0048). Read on its own: before 0048 the column isn't there, and
   // then nothing is shown rather than showing it on every visit.
-  const { data: seenRow, error: seenError } = await supabase
-    .from("profiles")
-    .select("tour_seen_at")
-    .eq("id", user.id)
-    .maybeSingle();
+  const { data: seenRow, error: seenError } = await seenSoon;
   const firstVisit = !seenError && !(seenRow as { tour_seen_at?: string | null } | null)?.tour_seen_at;
 
-  const [logins, invoices, account] = await Promise.all([
-    supabase.from("client_credentials").select("id", { count: "exact", head: true }).eq("client_id", clientId),
-    supabase.from("invoices").select("id", { count: "exact", head: true }).eq("client_id", clientId),
-    supabase.from("client_accounts").select("client_id", { count: "exact", head: true }).eq("client_id", clientId),
-  ]);
+  const [logins, invoices, account] = await countsSoon;
   const hidden: string[] = [];
   if (logins.error || !logins.count) hidden.push("/app/portal/logins");
   if ((invoices.error || !invoices.count) && (account.error || !account.count)) hidden.push("/app/portal/account");
   // "Your service" once the team has set it up (0080), or they paid a proposal.
-  if (!(await loadService(clientId, { forClient: true })).deliverables) hidden.push("/app/portal/service");
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  if (!(await (supabase as any).rpc("my_sales")).data) hidden.push("/app/portal/sales");
+  if (!(await serviceSoon).deliverables) hidden.push("/app/portal/service");
+  if (!(await salesSoon).data) hidden.push("/app/portal/sales");
+
+  await opened;
 
   return (
     <div>

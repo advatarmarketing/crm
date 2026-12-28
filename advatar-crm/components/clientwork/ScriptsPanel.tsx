@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -75,6 +76,7 @@ export function ScriptsPanel({
   }
 
   async function save() {
+    if (busy) return;
     if (!draft.title.trim()) {
       setError("Give the script a title.");
       return;
@@ -96,7 +98,7 @@ export function ScriptsPanel({
         : await supabase.from("scripts").update({ ...row, updated_by: auth.user?.id ?? null }).eq("id", editing!).select("*").single();
     setBusy(false);
     if (res.error || !res.data) {
-      setError(res.error?.message ?? "Couldn't save the script.");
+      setError((res.error && plain(res.error)) ?? "Couldn't save the script.");
       return;
     }
     const saved = res.data as ScriptRow;
@@ -112,7 +114,7 @@ export function ScriptsPanel({
     const { error: e } = await (supabase as any).rpc("attach_script", { target_script: s.id, target_video: videoId });
     setBusy(false);
     if (e) {
-      setError(e.message);
+      setError(plain(e));
       return;
     }
     setScripts((xs) => xs.map((x) => (x.id === s.id ? { ...x, video_id: videoId } : videoId && x.video_id === videoId ? { ...x, video_id: null } : x)));
@@ -123,7 +125,7 @@ export function ScriptsPanel({
     if (!confirm(`Delete "${s.title}"? ${s.video_id ? "The words already on its video stay there." : ""}`)) return;
     const { error: e } = await supabase.from("scripts").delete().eq("id", s.id);
     if (e) {
-      setError(e.message);
+      setError(plain(e));
       return;
     }
     setScripts((xs) => xs.filter((x) => x.id !== s.id));

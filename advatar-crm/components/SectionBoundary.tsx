@@ -1,5 +1,6 @@
 "use client";
 
+import { plain } from "@/lib/plain-error";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 /**
@@ -33,7 +34,7 @@ export class SectionBoundary extends Component<
   state: { message: string | null } = { message: null };
 
   static getDerivedStateFromError(error: unknown) {
-    return { message: error instanceof Error ? error.message : "Unknown error" };
+    return { message: error instanceof Error ? plain(error) : "Unknown error" };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {

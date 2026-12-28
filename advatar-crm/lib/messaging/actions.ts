@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -37,7 +38,7 @@ export async function sendMessage(threadId: string, body: string): Promise<{ err
     body: trimmed,
   });
 
-  return { error: error?.message ?? null };
+  return { error: (error && plain(error)) ?? null };
 }
 
 /**
@@ -64,7 +65,7 @@ export async function markThreadRead(threadId: string): Promise<{ error: string 
     .eq("read", false)
     .neq("sender_id", user.id);
 
-  return { error: error?.message ?? null };
+  return { error: (error && plain(error)) ?? null };
 }
 
 /**
@@ -95,7 +96,7 @@ export async function ensureThreadForClient(clientId: string): Promise<{ threadI
     // constraint on client_id. Re-fetch rather than assuming which.
     const { data: retry } = await supabase.from("message_threads").select("id").eq("client_id", clientId).maybeSingle();
     if (retry) return { threadId: retry.id, error: null };
-    return { threadId: null, error: error.message };
+    return { threadId: null, error: plain(error) };
   }
 
   return { threadId: created.id, error: null };

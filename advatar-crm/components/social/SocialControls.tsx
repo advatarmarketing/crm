@@ -1,5 +1,6 @@
 "use client";
 
+import { todayKey } from "@/lib/videos";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { refreshNowAction, reviewReadingAction, saveRefreshScheduleAction, saveSocialSetupAction } from "@/lib/social/actions";
@@ -257,7 +258,7 @@ export function AccountsSetup({
                 type="date"
                 className="sh-setup-url"
                 value={base[p.id].startedOn}
-                max={new Date().toISOString().slice(0, 10)}
+                max={todayKey()}
                 onChange={(e) => setBase((prev) => ({ ...prev, [p.id]: { ...prev[p.id], startedOn: e.target.value } }))}
                 aria-label={`${p.label} date we started`}
               />

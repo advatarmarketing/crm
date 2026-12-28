@@ -1,5 +1,6 @@
 "use server";
 
+import { plain } from "@/lib/plain-error";
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -31,7 +32,7 @@ async function ceo(): Promise<{ db: any; id: string; name: string | null } | nul
   return p?.role === "ceo" ? { db: supabase, id: user.id, name: p.full_name ?? null } : null;
 }
 const NOT = "Only the CEO can do this.";
-const LOST = "Something went wrong at our end. Nothing has changed. Try again.";
+const LOST = "We couldn't reach the CRM's database, so nothing has changed. Try again in a minute.";
 
 const s = (n: number) => z.string().max(n).nullable();
 const Wishes = z
@@ -139,7 +140,7 @@ export async function saveAction(input: { id: string; said: string[]; wishes: Wi
     const { error } = await me.db.rpc("voice_apply", { p_id: input.id, p_said: input.said.join("\n").slice(0, 8000), p_lines: plainLines, p: opsOf(lines) });
     if (error) {
       if (/^CHANGED/.test(error.message)) return { error: again, changed: show(build(list.data as Wish[], await loadVoiceFacts(me.db, me.id))) };
-      return { error: error.code === "P0001" ? `${error.message} Nothing was saved.` : LOST };
+      return { error: error.code === "P0001" ? `${plain(error)} Nothing was saved.` : LOST };
     }
     revalidatePath("/app", "layout");
     return { error: null, done: { id: input.id, at: new Date().toISOString(), lines: plainLines, undone: false, tell: await tellFor(me, lines, facts).catch(() => []) } };

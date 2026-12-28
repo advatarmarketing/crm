@@ -62,6 +62,7 @@ export function ReportTools({
   const ready = three.win.trim().length > 2 && three.learned.trim().length > 2 && three.next.trim().length > 2;
 
   async function saveLines() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     const res = await saveReportLinesAction(reportId, three).catch(() => ({ error: "It didn’t save. Try again." }));
@@ -88,6 +89,7 @@ export function ReportTools({
   }
 
   async function save() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     const split = (t: string) =>
@@ -111,6 +113,7 @@ export function ReportTools({
   }
 
   async function startSend() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setDone(null);
@@ -129,6 +132,7 @@ export function ReportTools({
   const mailto = `mailto:${encodeURIComponent(to.replace(/\s+/g, ""))}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
   async function send() {
+    if (busy) return;
     if (!draft) return;
     setBusy(true);
     setError(null);

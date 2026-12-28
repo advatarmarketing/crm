@@ -65,7 +65,7 @@ export default async function MyPaymentsPage() {
           {currentYear} total
         </span>
         <span style={{ fontFamily: "var(--font-display)", fontSize: 30, color: "var(--text-1)" }}>
-          £{yearTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          £{yearTotal.toLocaleString("en-GB", { minimumFractionDigits: 2 })}
         </span>
       </div>
 
@@ -94,7 +94,7 @@ export default async function MyPaymentsPage() {
                 )}
               </div>
               <span style={{ fontFamily: "var(--font-mono)", fontSize: 15, color: "var(--text-1)" }}>
-                £{Number(p.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                £{Number(p.amount).toLocaleString("en-GB", { minimumFractionDigits: 2 })}
               </span>
             </li>
           ))}

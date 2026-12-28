@@ -1,5 +1,6 @@
 "use client";
 
+import { roleWord } from "@/lib/format";
 import { useFormState, useFormStatus } from "react-dom";
 import type { CSSProperties, ReactNode } from "react";
 import { addPayment, type AddPaymentState } from "./actions";
@@ -15,7 +16,7 @@ export function AddPaymentForm({ staff }: { staff: { id: string; fullName: strin
       action={formAction}
       style={{
         display: "grid",
-        gridTemplateColumns: "1fr 140px 1fr 160px auto",
+        gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))",
         gap: 10,
         alignItems: "end",
         marginBottom: 28,
@@ -30,7 +31,7 @@ export function AddPaymentForm({ staff }: { staff: { id: string; fullName: strin
           <option value="">Select…</option>
           {staff.map((s) => (
             <option key={s.id} value={s.id}>
-              {`${displayName(s.fullName)} (${s.role})`}
+              {`${displayName(s.fullName)} (${roleWord(s.role)})`}
             </option>
           ))}
         </select>

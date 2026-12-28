@@ -173,7 +173,7 @@ export default async function MyWorkPage() {
                       fontFamily: "var(--font-mono)",
                       fontSize: 10.5,
                       color: late ? "var(--danger-fg)" : today_ ? "var(--warn-fg)" : "var(--text-3)",
-                      flexShrink: 0,
+                      maxWidth: "50%", overflowWrap: "anywhere", textAlign: "right",
                     }}
                   >
                     {t.clients?.name ? `${t.clients.name} · ` : ""}
