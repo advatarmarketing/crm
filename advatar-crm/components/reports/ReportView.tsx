@@ -2,6 +2,7 @@ import { compact, monthName, percent, platformLabel, viewsUnknown, type Group } 
 import type { ReportContent } from "@/lib/performance/read";
 import { WebPerfPanel } from "@/components/performance/WebPerfPanel";
 import { hasWebPerf } from "@/lib/web-performance";
+import { honestLines } from "@/lib/performance/honest";
 
 /**
  * One performance report, laid out to be read, printed, saved as a
@@ -78,6 +79,10 @@ export function ReportView({ content, internal = false }: { content: ReportConte
       </section>
     );
 
+  // 0095: the month in three lines, and the plain truth about it, before anything else.
+  const honest = honestLines(c);
+  const short = c.lines && (c.lines.win || c.lines.learned || c.lines.next) ? c.lines : null;
+
   return (
     <article className="report" id="report">
       <header>
@@ -88,6 +93,34 @@ export function ReportView({ content, internal = false }: { content: ReportConte
         </p>
         <p className="report-note">Prepared {made}</p>
       </header>
+
+      {(short || honest.lines.length > 0) && (
+        <section className="report-short">
+          <h2>In short</h2>
+          {short && (
+            <ul>
+              {short.win && (
+                <li>
+                  <strong>What went well:</strong> {short.win}
+                </li>
+              )}
+              {short.learned && (
+                <li>
+                  <strong>What we learned:</strong> {short.learned}
+                </li>
+              )}
+              {short.next && (
+                <li>
+                  <strong>{honest.down ? "What we'll change:" : "What's next:"}</strong> {short.next}
+                </li>
+              )}
+            </ul>
+          )}
+          {honest.lines.map((l) => (
+            <p key={l}>{l}</p>
+          ))}
+        </section>
+      )}
 
       <section>
         <h2>{c.analysis.headline}</h2>

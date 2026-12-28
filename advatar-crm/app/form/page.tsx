@@ -32,6 +32,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function EnquirePage() {
-  return <EnquiryFlow />;
+/** ?from=…: opened from a client's own link, so we know who to thank (0095). */
+export default function EnquirePage({ searchParams }: { searchParams: { from?: string | string[] } }) {
+  const from = typeof searchParams.from === "string" && /^[a-z0-9]{6,20}$/i.test(searchParams.from) ? searchParams.from : null;
+  return <EnquiryFlow from={from} />;
 }

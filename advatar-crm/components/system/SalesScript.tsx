@@ -12,6 +12,7 @@ const GROUPS: { id: ScriptRow["call"]; label: string }[] = [
   { id: "meeting", label: CALL_NAME.meeting },
   { id: "worry", label: "Answers to common worries" },
   { id: "kickoff", label: CALL_NAME.kickoff },
+  { id: "monthly", label: CALL_NAME.monthly },
 ];
 
 /** The scripts (0090). The team reads them; the CEO changes any words here. */

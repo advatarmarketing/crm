@@ -65,6 +65,14 @@ export default async function ProspectsPage({ searchParams }: { searchParams?: {
     .order("created_at", { ascending: false })
     .limit(100);
   const enquiries = (enquiriesRes.error ? [] : enquiriesRes.data ?? []) as unknown as Enquiry[];
+  if (enquiries.length) {
+    // Who sent them, so it's said in the first message.
+    const { data: sent } = await supabase.from("client_systems" as never).select("client_id, referred_by, how_came").eq("how_came", "referred").in("client_id", enquiries.map((e) => e.id));
+    for (const r of (sent ?? []) as { client_id: string; referred_by: string | null }[]) {
+      const e = enquiries.find((x) => x.id === r.client_id);
+      if (e && r.referred_by?.trim()) e.sent_by = r.referred_by.trim();
+    }
+  }
 
   const [{ data: calls }, dealsRes, templatesRes, clientsRes, internal, needRes] = await Promise.all([
     supabase

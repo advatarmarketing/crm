@@ -2,6 +2,8 @@ import "server-only";
 import { sendEmail, emailIsConfigured } from "@/lib/email";
 import { siteUrl } from "@/lib/site-url";
 import { loadClientMeters } from "@/lib/client-work";
+import { checkBehind, draftMonthReports } from "@/lib/happy/month";
+import { checkMoods } from "@/lib/happy/moods";
 import type { ProfileRole } from "@/lib/supabase/types";
 import { isQuiet, lookOf, tagOf, wayFor, wordsFor, type AlertRow } from "./kinds";
 import { goodEndpoint, isApple, pushKeys, sendTo, type Device } from "./push";
@@ -55,6 +57,7 @@ async function peopleFor(admin: Db, ids: string[]): Promise<Map<string, Person>>
 }
 
 export async function runAlerts(admin: Db, now = new Date()): Promise<Record<string, unknown>> {
+  const began = Date.now();
   // Calls in 15 minutes, late steps and the rest. Does nothing before 0092.
   const due = await admin.rpc("alerts_due");
   const ready = !due.error;
@@ -63,8 +66,14 @@ export async function runAlerts(admin: Db, now = new Date()): Promise<Record<str
     await admin.from("push_keys").update({ told_at: new Date().toISOString() }).eq("id", true);
     await runningLow(admin, now).catch(() => {});
   }
+  // Early warnings (0095). Before it's run, these do nothing.
+  await checkMoods(admin, now).catch(() => 0);
+  const happy = await admin.rpc("happy_due");
   const pushed = keys ? await sendPushes(admin, keys, now) : 0;
-  return { pushed, ...(await sendEmails(admin, ready, now)) };
+  const emails = await sendEmails(admin, ready, now);
+  // Month-end reports are slow to write, so they go last and only while there's time left.
+  const drafted = happy.error ? 0 : await draftMonthReports(admin, now, began + 20000).catch(() => 0);
+  return { pushed, ...emails, ...(drafted ? { drafted } : {}) };
 }
 
 async function sendPushes(admin: Db, keys: { public_key: string; private_key: string }, now: Date): Promise<number> {
@@ -213,6 +222,7 @@ async function runningLow(admin: Db, now: Date): Promise<void> {
   q = k.ahead_on ? q.eq("ahead_on", k.ahead_on) : q.is("ahead_on", null);
   const { data: mine } = await q.select("id");
   if (!mine?.length) return;
+  await checkBehind(admin, now).catch(() => {});
 
   const meters = await loadClientMeters(admin, day);
   const before = (k.ahead ?? {}) as Record<string, number>;

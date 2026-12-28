@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Analysis } from "@/lib/performance/read";
+import type { Analysis, ReportContent } from "@/lib/performance/read";
 import {
   reportSendDraftAction,
+  saveReportLinesAction,
   sendReportAction,
   unsendReportAction,
   updateReportTextAction,
@@ -32,14 +33,22 @@ export function ReportTools({
   analysis,
   sent,
   edited,
+  lines,
+  toCheck,
+  honest,
 }: {
   reportId: string;
   analysis: Analysis;
   sent: { at: string; to: string | null } | null;
   edited: string | null;
+  /** The three lines at the top of it (0095). */
+  lines: ReportContent["lines"];
+  /** The CRM drafted it by itself and nobody has checked it yet. */
+  toCheck: boolean;
+  honest: { down: boolean; lines: string[] };
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<null | "edit" | "send">(null);
+  const [mode, setMode] = useState<null | "edit" | "send" | "lines">(toCheck ? "lines" : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -48,6 +57,20 @@ export function ReportTools({
   const [headline, setHeadline] = useState(analysis.headline);
   const [overview, setOverview] = useState(analysis.overview);
   const [lists, setLists] = useState<Record<string, string>>(Object.fromEntries(LISTS.map((l) => [l.key, analysis[l.key].join("\n")])));
+
+  const [three, setThree] = useState({ win: lines?.win ?? "", learned: lines?.learned ?? "", next: lines?.next ?? "" });
+  const ready = three.win.trim().length > 2 && three.learned.trim().length > 2 && three.next.trim().length > 2;
+
+  async function saveLines() {
+    setBusy(true);
+    setError(null);
+    const res = await saveReportLinesAction(reportId, three).catch(() => ({ error: "It didn’t save. Try again." }));
+    setBusy(false);
+    if (res.error) return setError(res.error);
+    setMode(null);
+    setDone("Checked. The three lines are at the top of the report. Now send it.");
+    router.refresh();
+  }
 
   // Sending
   const [draft, setDraft] = useState<ReportSendDraft | null>(null);
@@ -143,7 +166,7 @@ export function ReportTools({
             </>
           ) : (
             <>
-              <strong>Not sent yet.</strong> Only the team can see this. Check it over, change any wording, then send it.
+              <strong>{toCheck ? "Drafted, not checked yet." : "Not sent yet."}</strong> Only the team can see this. Check it over, change any wording, then send it.
             </>
           )}
           {edited && <span className="report-edited"> · Wording changed {when(edited)}</span>}
@@ -153,7 +176,10 @@ export function ReportTools({
             <button type="button" className="btn" onClick={startEdit} disabled={busy}>
               Edit the text
             </button>
-            <button type="button" className="btn btn-primary" onClick={startSend} disabled={busy}>
+            <button type="button" className="btn" onClick={() => (setError(null), setDone(null), setMode("lines"))} disabled={busy}>
+              {lines ? "Change the three lines" : "Write the three lines"}
+            </button>
+            <button type="button" className="btn btn-primary" onClick={startSend} disabled={busy || toCheck} title={toCheck ? "Check it and write the three lines first" : undefined}>
               {busy ? "Getting it ready…" : sent ? "Send it again" : "Send to the client"}
             </button>
             {sent && (
@@ -164,6 +190,42 @@ export function ReportTools({
           </div>
         )}
       </div>
+
+      {mode === "lines" && (
+        <div className="report-form fade-in">
+          <p className="report-confirm">
+            <strong>{toCheck ? "Check this report, then write three lines." : "Three lines at the top."}</strong> Read it below first. Plain words, and only what the numbers show.
+          </p>
+          {honest.lines.length > 0 && (
+            <ul className="report-honest">
+              {honest.lines.map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+          )}
+          {honest.down && <p className="vd-email-warn">This wasn’t our best month. Say so, and say what we’ll change. It’s shown at the top of the report.</p>}
+          <label>
+            <span className="vm-label">What went well</span>
+            <textarea rows={2} value={three.win} onChange={(e) => setThree({ ...three, win: e.target.value })} maxLength={300} />
+          </label>
+          <label>
+            <span className="vm-label">What we learned</span>
+            <textarea rows={2} value={three.learned} onChange={(e) => setThree({ ...three, learned: e.target.value })} maxLength={300} />
+          </label>
+          <label>
+            <span className="vm-label">{honest.down ? "What we’ll change" : "What we’ll do next month"}</span>
+            <textarea rows={2} value={three.next} onChange={(e) => setThree({ ...three, next: e.target.value })} maxLength={300} />
+          </label>
+          <div className="onboard-actions">
+            <button type="button" className="btn btn-primary" onClick={saveLines} disabled={busy || !ready}>
+              {busy ? "Saving…" : toCheck ? "I’ve checked it" : "Save the three lines"}
+            </button>
+            <button type="button" className="btn" onClick={() => setMode(null)} disabled={busy}>
+              {toCheck ? "Change the wording first" : "Cancel"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {mode === "edit" && (
         <div className="report-form fade-in">

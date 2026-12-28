@@ -1,3 +1,5 @@
+import { ACTION } from "@/lib/happy/load";
+import type { Action } from "@/lib/happy/types";
 import { loadTeamDirectory, type TeamMember } from "@/lib/people";
 import { maySend, MESSAGE_COLUMNS } from "@/lib/system-messages";
 import type { MessageGroup, StepMessage, SystemMessage } from "@/lib/message-format";
@@ -46,6 +48,8 @@ export interface ClientSystemRow {
   ended: "lost" | "left" | null;
   ended_reason: string | null;
   ended_at: string | null;
+  /** 0095: the client who sent them. */
+  referred_by_client?: string | null;
 }
 
 export interface ClientSystem {
@@ -59,6 +63,8 @@ export interface ClientSystem {
   names: Record<string, string>;
   /** 0089: every message this person may send them. */
   messages: MessageGroup[];
+  /** Clients who could have sent them, once 0095 is in. */
+  referrers?: { id: string; name: string }[];
 }
 
 const STEP_COLUMNS =
@@ -134,7 +140,7 @@ export async function loadClientSystem(supabase: Db, clientId: string, role: str
   try {
     // Brings the steps up to date first. A read-only preview can't, and shows what's there.
     await supabase.rpc("system_refresh", { p_client: clientId });
-    const [words, state, runs, steps, team, staff, messages, sent] = await Promise.all([
+    const [words, state, runs, steps, team, staff, messages, sent, clients] = await Promise.all([
       supabase.from("system_stages").select("id, name, goal, done_when, always, repeats").order("id"),
       supabase.from("client_systems").select("*").eq("client_id", clientId).maybeSingle(),
       supabase.from("client_stage_runs").select("*").eq("client_id", clientId).order("stage_id").order("starts_at"),
@@ -143,6 +149,7 @@ export async function loadClientSystem(supabase: Db, clientId: string, role: str
       supabase.from("client_staff").select("staff_id").eq("client_id", clientId),
       loadMessages(supabase, role),
       supabase.from("client_messages").select("step_id, message_id").eq("client_id", clientId).order("sent_at", { ascending: false }).limit(1000),
+      role === "videographer" ? { data: [] } : supabase.from("clients").select("id, name, internal_kind").eq("stage", "active").neq("id", clientId).order("name"),
     ]);
     if (words.error) return none;
     const byRun = new Map<string, StepRow[]>();
@@ -170,6 +177,7 @@ export async function loadClientSystem(supabase: Db, clientId: string, role: str
       messages: [...((words.data ?? []) as SystemStage[]).map((s) => ({ id: s.id as number | null, label: `${s.id}. ${s.name}` })), { id: null, label: "Any time" }]
         .map((g) => ({ label: g.label, items: messages.filter((m) => m.stage_id === g.id).map((m) => ({ id: m.id, title: m.title })) }))
         .filter((g) => g.items.length),
+      ...(state.data && "referred_by_client" in state.data ? { referrers: ((clients.data ?? []) as Db[]).filter((c) => !c.internal_kind).map((c) => ({ id: c.id, name: c.name?.trim() || "Untitled client" })) } : {}),
     };
   } catch {
     return none;
@@ -246,6 +254,43 @@ async function loadOpenWork(supabase: Db): Promise<OpenWork> {
 
 const byDue = (a: { dueAt: string | null; must: boolean }, b: { dueAt: string | null; must: boolean }) =>
   (a.dueAt ?? "9999").localeCompare(b.dueAt ?? "9999") || Number(b.must) - Number(a.must);
+
+export interface MyAction {
+  action: Action;
+  clientName: string;
+  /** What kind of thing it is, in a word or two. */
+  sub: string;
+  messageId?: string;
+}
+
+/** What they've agreed to do for a client, and the next step of any rescue plan (0095). Empty before that update. */
+export async function loadMyActions(supabase: Db, me: { id: string; role: string }, days = 2, now = Date.now()): Promise<MyAction[]> {
+  const { data, error } = await supabase.from("client_actions").select(`${ACTION}, clients(name, stage)`).is("done_at", null).order("due_at").limit(500);
+  if (error || !data?.length) return [];
+  const rows = data as (Action & { clients: { name: string | null } | null })[];
+  const [{ data: sys }, { data: msgs }] = await Promise.all([
+    supabase.from("client_systems").select("client_id, lead_id, videographer_id, ended").in("client_id", [...new Set(rows.map((r) => r.client_id))]),
+    supabase.from("system_messages").select("id, key").eq("active", true).not("key", "is", null),
+  ]);
+  const of = new Map(((sys ?? []) as { client_id: string; lead_id: string | null; videographer_id: string | null; ended: string | null }[]).map((s) => [s.client_id, s]));
+  const message = new Map(((msgs ?? []) as { id: string; key: string }[]).map((m) => [m.key, m.id]));
+  const until = now + days * 86400000;
+  return rows
+    .filter((a) => {
+      const s = of.get(a.client_id);
+      if (s?.ended) return false;
+      const mine = a.owner === "ceo" ? me.role === "ceo" : a.owner === "videographer" ? s?.videographer_id === me.id : s?.lead_id === me.id || (me.role === "ceo" && !s?.lead_id);
+      // One step of a rescue at a time: the next one.
+      const next = a.kind !== "rescue" || !rows.some((b) => b.rescue_id === a.rescue_id && b.kind === "rescue" && b.position < a.position);
+      return mine && next && (!a.due_at || Date.parse(a.due_at) <= until);
+    })
+    .map(({ clients: c, ...action }) => ({
+      action,
+      clientName: c?.name?.trim() || "Untitled client",
+      sub: { agreed: "Agreed with them", rescue: "Put it right", win: "Good news", referral: "A referral", ceo: "Needs your call" }[action.kind],
+      messageId: action.message_key && action.kind !== "rescue" && me.role !== "videographer" ? message.get(action.message_key) : undefined,
+    }));
+}
 
 /**
  * The steps this person owns that are late or due in the next `days`.

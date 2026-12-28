@@ -5,6 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { plainError } from "@/lib/system-format";
 import { fillPlanFromKickoffAction } from "@/app/app/clients/[id]/welcome-actions";
+import { MeetingPart } from "@/components/happy/MeetingPart";
+import { AgreedEditor } from "@/components/happy/AgreedEditor";
+import { ScorePick } from "@/components/happy/ScorePick";
+import { MessageBox } from "@/components/system/MessageBox";
+import { unpackAgreed } from "@/lib/happy/types";
+import type { MeetingFacts } from "@/lib/happy/load";
 import { CALL_NAME, OUTCOME, type CallKind, type Fit, type Outcome, type SalesCall, type ScriptRow } from "@/lib/sales/types";
 
 /**
@@ -24,7 +30,7 @@ const rpc = async (fn: string, args: Record<string, unknown>): Promise<{ data: a
 };
 const NOTES = "notes";
 
-export function CallMode({ clientId, kind, script, open, known, proposalId, isCeo }: { clientId: string; kind: CallKind; script: ScriptRow[]; open: SalesCall | null; known: Record<string, string>; proposalId: string | null; isCeo: boolean }) {
+export function CallMode({ clientId, kind, script, open, known, proposalId, isCeo, facts, asks }: { clientId: string; kind: CallKind; script: ScriptRow[]; open: SalesCall | null; known: Record<string, string>; proposalId: string | null; isCeo: boolean; facts?: MeetingFacts | null; asks?: Record<string, string> }) {
   const parts = useMemo(() => script.filter((s) => s.call === kind && !s.part_id), [script, kind]);
   const worries = script.filter((s) => s.call === "worry" && !s.part_id);
   const fits = script.filter((s) => s.call === "fit");
@@ -41,6 +47,12 @@ export function CallMode({ clientId, kind, script, open, known, proposalId, isCe
   const [result, setResult] = useState<Outcome | null>(null);
   const [filled, setFilled] = useState<{ added: string[]; error: string | null } | null>(null);
   const kickoff = kind === "kickoff";
+  const monthly = kind === "monthly";
+  const byField = (f: string) => {
+    const q = script.find((x) => x.call === kind && x.part_id && x.field === f);
+    return q ? text[q.id]?.trim() ?? "" : "";
+  };
+  const [message, setMessage] = useState<string | null>(null);
   const top = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -132,7 +144,14 @@ export function CallMode({ clientId, kind, script, open, known, proposalId, isCe
       setBusy(false);
       return setError("The last answers haven't saved yet. Check your internet and press it again.");
     }
-    const r = kickoff ? await rpc("kickoff_finish", { p_call: callId }) : await rpc("sales_call_finish", { p_call: callId, p_fit: kind === "discovery" ? fit : [], p_outcome: ended || null });
+    const r = monthly
+      ? await rpc("monthly_finish", {
+          p_call: callId,
+          p_score: byField("score") === "" ? null : Number(byField("score")),
+          p_words: byField("ten"),
+          p_actions: unpackAgreed(byField("agreed")).filter((a) => a.text.trim()).map((a) => ({ text: a.text, owner: a.owner, due: a.due })),
+        })
+      : kickoff ? await rpc("kickoff_finish", { p_call: callId }) : await rpc("sales_call_finish", { p_call: callId, p_fit: kind === "discovery" ? fit : [], p_outcome: ended || null });
     // What was agreed goes into their plan. The call is saved whatever happens here.
     if (kickoff && !r.error) setFilled(await fillPlanFromKickoffAction(callId!).catch(() => ({ added: [], error: "The plan wasn't filled in. What you typed is saved on the call." })));
     setBusy(false);
@@ -150,6 +169,35 @@ export function CallMode({ clientId, kind, script, open, known, proposalId, isCe
   const missed = parts.flatMap((p, i) => script.filter((s) => s.part_id === p.id && !text[s.id]?.trim()).map((s) => ({ ...s, at: i })));
   const back = `/app/clients/${clientId}?tab=steps`;
 
+  if (result && monthly) {
+    const score = byField("score") === "" ? null : Number(byField("score"));
+    const agreed = unpackAgreed(byField("agreed")).filter((a) => a.text.trim()).length;
+    return (
+      <main className="page page-md sl-call">
+        <h1 className="page-title">Meeting done</h1>
+        <p className="sl-lead">
+          {agreed ? `${agreed} thing${agreed === 1 ? "" : "s"} agreed, each with a person and a date. ` : ""}
+          {score === null ? "No score this time. Ask next time you speak." : score <= 6 ? "They're not happy, so their rescue plan has started. Open it now." : score >= 9 ? "They're really happy. It's a good moment to ask who they know." : `They gave us ${score} out of 10.`}
+        </p>
+        <div className="sl-row">
+          <Link className={score !== null && score <= 6 ? "btn btn-primary" : "btn"} href={back}>
+            {score !== null && score <= 6 ? "Open the rescue plan" : "Go to their steps"}
+          </Link>
+          {facts?.recap && (
+            <button type="button" className={score !== null && score <= 6 ? "btn" : "btn btn-primary"} onClick={() => setMessage(facts.recap)}>
+              Send them what we agreed
+            </button>
+          )}
+          {score !== null && score >= 9 && asks?.m37 && (
+            <button type="button" className="btn" onClick={() => setMessage(asks.m37)}>
+              Ask for a referral
+            </button>
+          )}
+        </div>
+        {message && <MessageBox key={message} clientId={clientId} messageId={message} stepId={null} onClose={() => setMessage(null)} />}
+      </main>
+    );
+  }
   if (result)
     return (
       <main className="page page-md sl-call">
@@ -260,7 +308,18 @@ export function CallMode({ clientId, kind, script, open, known, proposalId, isCe
           <h1 className="page-title">{part.title}</h1>
           {part.say && <Say text={part.say} values={values} />}
           {part.tip && <p className="sl-tip">{part.tip}</p>}
-          {questions.map((q) => (
+          {monthly && facts && <MeetingPart part={part.key ?? ""} facts={facts} clientId={clientId} />}
+          {questions.map((q) => q.field === "score" || q.field === "agreed" ? (
+            <div key={q.id} className="sl-q">
+              <span>{q.title}</span>
+              {q.tip && <small>{q.tip}</small>}
+              {q.field === "score" ? (
+                <ScorePick value={text[q.id] ? Number(text[q.id]) : null} onPick={(n) => type(q.id, String(n))} label={q.title} />
+              ) : (
+                <AgreedEditor value={text[q.id] ?? ""} onChange={(v) => type(q.id, v)} />
+              )}
+            </div>
+          ) : (
             <label key={q.id} className="sl-q">
               <span>{q.title}</span>
               {q.tip && <small>{q.tip}</small>}
@@ -284,7 +343,7 @@ export function CallMode({ clientId, kind, script, open, known, proposalId, isCe
 
       {last && (
         <section aria-label="Finish">
-          <h1 className="page-title">Finish the call</h1>
+          <h1 className="page-title">Finish the {monthly ? "meeting" : "call"}</h1>
           {missed.length > 0 && (
             <div className="sl-missed">
               <strong>Not answered yet</strong>
@@ -324,6 +383,8 @@ export function CallMode({ clientId, kind, script, open, known, proposalId, isCe
             </fieldset>
           ) : kickoff ? (
             <p className="sl-lead">What you agreed goes into the empty parts of their content plan. Nothing already written is changed.</p>
+          ) : monthly ? (
+            <p className="sl-lead">Everything agreed goes to the person doing it, with its date. Their score is saved too.</p>
           ) : (
             <fieldset className="sl-fit">
               <legend>How did it end?</legend>

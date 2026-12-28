@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { emailMessageAction, messageDraftAction, messageSentAction, personaliseAction, type Personal } from "@/app/app/system/message-actions";
 import { NotIncludedBox } from "@/components/replier/ReplyChecks";
-import { detailLabel, detailsIn, fillIn, isReady, leaveOut, MSG_CHANNELS, pieces, whatsappLink, whatsappNumber, type MessageDraft, type MsgChannel } from "@/lib/message-format";
+import { detailLabel, detailsIn, fillIn, isReady, leaveOut, MSG_CHANNELS, pieces, reviewWordsOk, whatsappLink, whatsappNumber, type MessageDraft, type MsgChannel } from "@/lib/message-format";
 import { shortDate } from "@/lib/system-format";
 
 /**
@@ -102,6 +102,10 @@ export function MessageBox({ clientId, messageId, stepId, onClose }: { clientId:
       setError(missing.length ? `Fill in the ${missing.length === 1 ? "highlighted detail" : `${missing.length} highlighted details`} first.` : "The message is empty.");
       const el = gaps.current?.querySelector<HTMLInputElement>('input[data-empty="true"]');
       el?.focus();
+      return true;
+    }
+    if (draft!.review && !reviewWordsOk(`${finalSubject} ${finalBody}`)) {
+      setError("A review message can't offer anything or ask for 5 stars. Google removes reviews for that.");
       return true;
     }
     if (warn && !again) {

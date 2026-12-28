@@ -1,5 +1,8 @@
 import { StepsTab } from "@/components/system/StepsTab";
 import { loadClientSystem } from "@/lib/system";
+import { HappyPanel } from "@/components/happy/HappyPanel";
+import { loadHappy } from "@/lib/happy/load";
+import { requestOrigin } from "@/lib/proposals/origin";
 import { SalesPanel } from "@/components/sales/SalesPanel";
 import { loadSales } from "@/lib/sales/load";
 import { WelcomePanel } from "@/components/welcome/WelcomePanel";
@@ -534,8 +537,11 @@ export default async function ClientDetailPage({
   const sales = selling ? await loadSales(supabase, forSystem.id, { id: user.id, role: callerRole ?? "" }) : null;
   // 0093: what's missing, the kick-off, the next shoot and live moments.
   const welcome = system?.state && !system.state.ended && forSystem.stage === "active" ? await loadWelcome(supabase, forSystem.id, stageNow, system.state.services ?? []).catch(() => null) : null;
+  // 0095: how happy they are, putting things right, and what's been agreed.
+  const happy = system?.available && !forSystem.internal_kind && !system.state?.ended ? await loadHappy(supabase, forSystem.id) : null;
   const stepsPanel = system?.available ? (
     <>
+      {happy && <HappyPanel key={happy.rescue?.id ?? "none"} clientId={forSystem.id} happy={happy} role={callerRole ?? ""} me={user?.id ?? null} now={Date.now()} origin={requestOrigin()} isLead={forSystem.stage !== "active"} />}
       {welcome && <WelcomePanel clientId={forSystem.id} welcome={welcome} stage={stageNow} role={callerRole ?? ""} />}
       {sales?.available && <SalesPanel clientId={forSystem.id} sales={sales} stage={stageNow} isCeo={callerRole === "ceo"} names={system.names} />}
       <StepsTab clientId={forSystem.id} isClient={forSystem.stage === "active"} system={system} role={callerRole ?? ""} canManage={canAssign} now={Date.now()} />

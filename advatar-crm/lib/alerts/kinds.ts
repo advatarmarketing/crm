@@ -102,6 +102,14 @@ const team = (kind: string): Look | null => {
       return { group: "decisions", one: "Someone is ready for review", many: (n) => `${n} people are ready for review`, list: "/app/journey/team" };
     case "guide_review":
       return { group: "other", one: "Something to check in the videographer guide", many: () => "A few things to check in the videographer guide", list: "/app/tools/guide" };
+    case "report_drafted":
+      return { group: "steps", one: "A monthly report is ready to check", many: (n) => `${n} monthly reports are ready to check`, list: "/app/system?tab=happy" };
+    case "action_new":
+      return { group: "steps", one: "Something new for you to do", many: (n) => `${n} new things for you to do`, list: "/app/dashboard" };
+    case "action_due":
+      return { group: "steps", one: "Something you agreed is due today", many: (n) => `${n} things you agreed are due today`, list: "/app/dashboard" };
+    case "case_answer":
+      return { group: "other", one: "A client answered about their case study" };
     case "client_at_risk":
       return { group: "messages", one: "A client needs you", many: (n) => `${n} clients need you`, urgent: true };
     case "message":
@@ -170,6 +178,10 @@ const client = (kind: string): Look | null => {
       return { group: "live", one: "Your video is live", many: (n) => `${n} of your videos are live`, list: "/app/portal/videos" };
     case "report_ready":
       return { group: "report", one: "Your report is ready", list: "/app/portal/reports" };
+    case "case_ask":
+      return { group: "report", one: "Can we share your story?" };
+    case "story_ready":
+      return { group: "report", one: "Your story so far is ready to read" };
     case "live_answer":
       return { group: "messages", one: "We answered about what's happening", list: "/app/portal#live" };
     case "message_reply":

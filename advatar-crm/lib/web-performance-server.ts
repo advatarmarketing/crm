@@ -48,8 +48,9 @@ export async function webPerfOn(supabase: Db, clientId: string): Promise<boolean
 
 const host = (u: string | null) => (u ?? "").replace(/^https?:\/\//, "").replace(/\/+$/, "");
 
-export async function loadWebPerf(supabase: Db, clientId: string, fromIn: string | null, toIn: string | null): Promise<WebPerf | null> {
-  if (!(await canManage(supabase, clientId))) return null;
+/** `trusted`: the server itself is asking (the month-end draft), not a person. */
+export async function loadWebPerf(supabase: Db, clientId: string, fromIn: string | null, toIn: string | null, trusted = false): Promise<WebPerf | null> {
+  if (!trusted && !(await canManage(supabase, clientId))) return null;
   const sites = await clientSites(clientId);
   if (!sites.length) return null;
   const ids = sites.map((s) => s.id);

@@ -45,6 +45,10 @@ export async function loadMessageDraft(supabase: Db, me: { id: string; role: str
   if (!c) return "You can’t open this client.";
   if (!maySend(m.who, me.role)) return m.who === "ceo" ? "Only the CEO sends this one." : "The client lead sends this one.";
 
+  // Not the right moment for this one (0095)? Say so before they write it. Before that update, there's nothing to ask.
+  const { data: no } = await supabase.rpc("message_check", { p_client: clientId, p_message: messageId, p_text: `${m.subject ?? ""} ${m.body}` });
+  if (typeof no === "string") return no;
+
   const now = Date.now();
   const wanted = new Set(detailsIn(`${m.subject ?? ""}\n${m.body}`));
   const wants = (...keys: string[]) => keys.some((k) => wanted.has(k));
@@ -62,7 +66,7 @@ export async function loadMessageDraft(supabase: Db, me: { id: string; role: str
     wants("video_title", "video_link", "video_date", "post_link") || wants("posted")
       ? supabase.from("content_videos").select("id, title, pillar, publish_on, posted_at, submission_id").eq("client_id", clientId).gte("publish_on", addDays(londonDay(now), -45)).lte("publish_on", addDays(londonDay(now), 60)).order("publish_on").limit(200)
       : { data: [] },
-    wants("report_month", "report_link") ? supabase.from("performance_reports").select("id, range_from, range_to, sent_at").eq("client_id", clientId).order("created_at", { ascending: false }).limit(1) : { data: [] },
+    wants("report_month", "report_link", "win", "lesson") ? supabase.from("performance_reports").select("id, range_from, range_to, sent_at, lines:content->lines").eq("client_id", clientId).order("created_at", { ascending: false }).limit(1) : { data: [] },
     m.money && me.role === "ceo" ? supabase.from("invoices").select("number, amount, due_date, status").eq("client_id", clientId).is("paid_at", null).neq("status", "paid").not("due_date", "is", null).lt("due_date", londonDay(now)).order("due_date").limit(1) : { data: [] },
     wants("ready", "covered_until") ? loadClientWork(supabase, clientId, londonDay(now)).catch(() => null) : null,
     me.role === "videographer" || m.other_person ? { to: [] as string[], hasLogin: false } : clientEmails(clientId, c.contact_email),
@@ -139,7 +143,9 @@ export async function loadMessageDraft(supabase: Db, me: { id: string; role: str
     ]);
     const said = answersByField((calls.data ?? []) as { answers: Answers }[]);
     // A long answer would read oddly inside a message, so the person words that one.
-    for (const k of ["goal", "problem", "decision_maker"]) if (said[k] && said[k].length <= 90 && !said[k].includes("\n")) put(k, said[k].replace(/[.!]+$/, ""));
+    // "You're right about …" is about what went wrong, which only the person sending it can word.
+    const sorry = m.key === "m32" || m.key === "m33";
+    for (const k of sorry ? ["goal"] : ["goal", "problem", "decision_maker"]) if (said[k] && said[k].length <= 90 && !said[k].includes("\n")) put(k, said[k].replace(/[.!]+$/, ""));
     const ideas = (made.data?.[0]?.content?.slides as { id: string; headlines?: string[] }[] | undefined)?.find((x) => x.id === "ideas");
     put("idea", ideas?.headlines?.[0]);
   }
@@ -155,7 +161,13 @@ export async function loadMessageDraft(supabase: Db, me: { id: string; role: str
   put("booking_link", `${origin}/form`);
   put("review_link", settings.data?.review_link);
 
-  const rep = ((report.data ?? []) as { id: string; range_from: string | null; range_to: string | null; sent_at: string | null }[])[0];
+  const rep = ((report.data ?? []) as { id: string; range_from: string | null; range_to: string | null; sent_at: string | null; lines?: { win?: string; learned?: string; next?: string } | null }[])[0];
+  // The three lines their lead wrote on the report. Our own full stop is taken off, as the message has one if it needs it.
+  if (rep?.lines) {
+    put("win", rep.lines.win);
+    put("lesson", rep.lines.learned);
+    put("next_step", rep.lines.next);
+  }
   if (rep?.range_from && rep.range_to) {
     // The middle of the period, so 28 Nov to 27 Dec reads as December.
     const mid = new Date((Date.parse(rep.range_from) + Date.parse(rep.range_to)) / 2);
@@ -163,6 +175,8 @@ export async function loadMessageDraft(supabase: Db, me: { id: string; role: str
   }
   // The client can only open a report that has been sent to them.
   if (rep?.sent_at) put("report_link", `${origin}/app/portal/reports/${rep.id}`);
+
+  await happyValues(supabase, clientId, m.key ?? "", origin, put);
 
   const inv = ((invoice.data ?? []) as { number: string | null; amount: number | null; due_date: string }[])[0];
   if (inv) {
@@ -198,7 +212,39 @@ export async function loadMessageDraft(supabase: Db, me: { id: string; role: str
     history: pastRows.map((r) => ({ at: r.sent_at, by: r.sent_by ? nameOf.get(r.sent_by) ?? null : null, channel: r.channel, body: r.body })),
     already: !m.many && pastRows.some((r) => (stepId ? r.step_id === stepId : now - Date.parse(r.sent_at) < 5 * 86400000)),
     outOfHours: outOfHours(settings.data, now),
+    review: ["m34", "m35", "m36"].includes(m.key ?? ""),
   };
+}
+
+const inside = (t: string) => {
+  const x = t.trim().replace(/[.!]+$/, "");
+  return /^(The|Their|Our|We|A|An|Your|Film|Book|Send|Make|Post|Write|Plan|Try|Move|Add)\b/.test(x) ? x[0].toLowerCase() + x.slice(1) : x;
+};
+
+/** Happy clients (0095): what was agreed, the fix, their results and their own link.
+ *  Anything that has to fit mid-sentence is left for the person to write. */
+async function happyValues(supabase: Db, clientId: string, key: string, origin: string, put: (k: string, v: string | null | undefined) => void) {
+  if (key === "m31") {
+    const { data: calls } = await supabase.from("sales_calls").select("id").eq("client_id", clientId).eq("call", "monthly").not("finished_at", "is", null).order("finished_at", { ascending: false }).limit(1);
+    if (!calls?.[0]) return;
+    const { data } = await supabase.from("client_actions").select("text").eq("call_id", calls[0].id).order("due_at");
+    const acts = (data ?? []) as { text: string }[];
+    put("agreed", joinAnd(acts.map((a) => inside(a.text))));
+  } else if (key === "m32" || key === "m33") {
+    const { data } = await supabase.from("client_rescues").select("fix, fix_by").eq("client_id", clientId).is("finished_at", null).limit(1);
+    const r = data?.[0] as { fix: string | null; fix_by: string | null } | undefined;
+    if (r?.fix) put(key === "m32" ? "fix" : "what_changed", inside(r.fix));
+    if (r?.fix_by) {
+      put("date", keyDay(r.fix_by));
+      put("check_date", keyDay(r.fix_by));
+    }
+  } else if (key === "m38") {
+    const { data } = await supabase.rpc("referral_code", { p_client: clientId });
+    if (typeof data === "string") put("booking_link", `${origin}/form?from=${data}`);
+  } else if (key === "m40") {
+    const { data } = await supabase.from("client_stories").select("content").eq("client_id", clientId).eq("kind", "renewal").maybeSingle();
+    if (data?.content?.changed) put("results", inside(data.content.changed));
+  }
 }
 
 /** The videos this message could be about: live ones for "it's live", otherwise ones the client can watch and hasn't had posted. */

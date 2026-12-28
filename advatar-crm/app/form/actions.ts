@@ -53,7 +53,7 @@ function hashVisitor(): string {
 /** Which page the enquiry came from, so the Leads board can tell them apart. */
 export type EnquirySource = "enquire" | "vsl";
 
-export async function submitEnquiry(payload: EnquiryPayload, from: EnquirySource = "enquire"): Promise<EnquiryResult> {
+export async function submitEnquiry(payload: EnquiryPayload, from: EnquirySource = "enquire", code: string | null = null): Promise<EnquiryResult> {
   const source = from === "vsl" ? "Website enquiry (VSL page)" : "Website enquiry";
   // ---------------------------------------------------------------
   // The honeypot
@@ -175,6 +175,15 @@ export async function submitEnquiry(payload: EnquiryPayload, from: EnquirySource
   // The enquiry is saved. Nothing from this point may turn a saved
   // enquiry into an error message on the visitor's screen — if the
   // email provider is down, that is ours to notice, not theirs.
+
+  // 0095: a client sent them. Their name goes on the lead before anyone replies.
+  if (leadId && typeof code === "string" && /^[a-z0-9]{6,20}$/i.test(code)) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (admin as any).rpc("referral_arrived", { p_lead: leadId, p_code: code }).then(
+      () => {},
+      () => {}
+    );
+  }
 
   await recordSend(admin, visitor);
   await tellTheTeam({ admin, leadId, business: from === "vsl" ? `${business} (VSL page)` : business, name, phone, email, answers });

@@ -7,6 +7,9 @@ import { MessageLibrary } from "@/components/system/MessageLibrary";
 import { SalesScript } from "@/components/system/SalesScript";
 import { loadScript } from "@/lib/sales/load";
 import { Checklists, type CheckRow } from "@/components/system/Checklists";
+import { HappyBoard } from "@/components/happy/HappyBoard";
+import { loadHappyAll } from "@/lib/happy/load";
+import { loadTeamDirectory } from "@/lib/people";
 import { loadMessageLibrary, loadOverview, loadSystemWords } from "@/lib/system";
 
 export const dynamic = "force-dynamic";
@@ -81,6 +84,10 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
           },
         ]
       : [];
+  // 0095: how happy everyone is. Not there until that update is run.
+  const team = role === "videographer" ? [] : await loadTeamDirectory(supabase).catch(() => []);
+  const everyone = role === "videographer" ? null : await loadHappyAll(supabase, new Map(team.map((p) => [p.id, p.full_name?.trim() || "Someone"])), now);
+  const happy = everyone ? [{ key: "happy", label: "Happy clients", blurb: "How happy everyone is, worst first. Reviews, renewals and month-end reports too.", content: <HappyBoard data={everyone} role={role} /> }] : [];
   return (
     <main className="page">
       <h1 className="page-title page-title-accent">The System</h1>
@@ -96,6 +103,7 @@ export default async function SystemPage({ searchParams }: { searchParams: { tab
               blurb: "Worst first. Tap a client to see their steps.",
               content: <OverviewBoard data={await loadOverview(supabase, now)} stages={words.stages} canManage={manages} now={now} />,
             },
+            ...happy,
             book,
             ...messages,
             ...scripts,

@@ -13,6 +13,7 @@ import { SchedulePanel, type ScheduleEntry, type ClientChoice, type EventCategor
 import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
 import { withTaskExtras, withTaskPositions, withTaskPriorities } from "@/lib/tasks";
 import { PinnedTodos } from "@/components/PinnedTodos";
+import { NeedsYou } from "@/components/happy/NeedsYou";
 import { MyStepsServer } from "@/components/system/MyStepsServer";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { MonthCalendar } from "@/components/MonthCalendar";
@@ -369,6 +370,9 @@ export default async function DashboardPage() {
       <header style={{ marginBottom: 40 }}>
         <h1 className="page-title page-title-accent">Dashboard</h1>
       </header>
+
+      {/* 0095: a client who's unhappy comes before everything. */}
+      <NeedsYou supabase={supabase} />
 
       {/* The video schedule's deadlines, worst first, before anything
           else on the page. RLS scopes it to this person's clients. */}

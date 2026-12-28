@@ -7,7 +7,7 @@ import { METRICS, POST_COLUMNS, detectPlatform, loadPerformance, summarise, PLAT
 import { youtubeId, youtubeNumbers, youtubeOn } from "@/lib/performance/youtube";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { applyToVideoPosts } from "@/lib/social/sync";
-import { writeAnalysis, type ReportContent } from "@/lib/performance/read";
+import { makeReport } from "@/lib/performance/make";
 import { linkFromPaste } from "@/lib/video-links";
 import { filterPlatform, followerSpan, loadGrowth, platformName, type PlatformFilter } from "@/lib/performance/growth";
 import { loadWebPerf } from "@/lib/web-performance-server";
@@ -238,50 +238,11 @@ export async function createReportAction(
   if (!user) return { error: "Not signed in." };
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
   if ((from && !DATE.test(from)) || (to && !DATE.test(to))) return { error: "Those dates aren’t valid." };
-  const only = platform !== "all" && PLATFORMS.some((p) => p.id === platform) ? platform : "all";
-  const label = `${range.trim().slice(0, 80) || "All time"}${only === "all" ? "" : ` · ${platformName(only)}`}`;
-
-  const { data: client } = await supabase.from("clients").select("name").eq("id", clientId).maybeSingle();
-  const clientName = (client as { name: string } | null)?.name;
-  if (!clientName) return { error: "That client isn’t there." };
-
-  const perf = await loadPerformance(supabase, clientId);
-  if (!perf.available) return { error: friendly("video_posts does not exist") };
-  const growth = await loadGrowth(supabase, clientId, perf.videos);
-  const summary = summarise(filterPlatform([...perf.videos, ...growth.extra], only), from, to);
-  const span = followerSpan(growth.points, from, to, only);
-  if (summary.totals.videos === 0) return { error: "No videos in that time have numbers yet, so there is nothing to report on." };
-
-  // Phase 4: their website, leads and Google numbers for the same time,
-  // frozen into the report. Only for the people who manage the client
-  // (others get the video report as before).
-  const web = await loadWebPerf(supabase, clientId, from, to).catch(() => null);
-
-  const { analysis, written, problem } = await writeAnalysis({ clientName, range: label, summary, clientId, web: hasWebPerf(web) ? web : null });
-  const content: ReportContent = {
-    clientName,
-    range: label,
-    from,
-    to,
-    madeAt: new Date().toISOString(),
-    summary,
-    analysis,
-    written,
-    platform: only,
-    followers: span.total ? { ...span.total, rows: span.rows } : null,
-    web: hasWebPerf(web) ? web : null,
-  };
-
-  const { data, error } = await supabase
-    .from("performance_reports")
-    .insert({ client_id: clientId, title: `${clientName}: ${label}`.slice(0, 200), range_from: from, range_to: to, content: content as never, created_by: user.id } as never)
-    .select("id")
-    .single();
-  if (error || !data) return { error: friendly(error?.message ?? "row-level security", error?.code) };
-
-  await logActivity(supabase, { clientId, kind: "report_created", summary: `Performance report made: ${label}`, actorId: user.id });
+  const made = await makeReport(supabase, { clientId, from, to, range, platform, userId: user.id });
+  if (made.missing) return { error: friendly("video_posts does not exist") };
+  if (made.error || !made.id) return { error: made.friendly ? friendly(made.error ?? "row-level security", made.code) : made.error };
   revalidatePath(`/app/clients/${clientId}`);
-  return { error: null, id: (data as { id: string }).id, problem };
+  return { error: null, id: made.id, problem: made.problem };
 }
 
 export async function deleteReportAction(reportId: string): Promise<PerfResult> {

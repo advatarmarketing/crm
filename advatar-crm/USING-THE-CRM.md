@@ -992,6 +992,21 @@ changes the words in **System → Checklists**.
 
 ---
 
+## Happy clients (System → Happy clients, and each client's Steps)
+Needs database update **0095** and the "happy clients words". Everything here is on the client's **Steps** tab, with everyone together on **System → Happy clients**, worst first.
+
+- **How happy they are.** Ask "out of 10, how happy are you with us?" at day 14, day 30 and every monthly meeting, and press **Add a score**. The CEO and the client's team see the scores; the client never does.
+- **Early warnings.** The CRM tells the client lead and the CEO, with the reason in plain words, when: a score is 6 or lower, or drops by 2; two of our messages go unanswered; they haven't opened their app for 3 weeks; we're behind on the videos we promised; a payment is late; or a message sounds unhappy. A phone's lock screen only ever says "a client needs you".
+- **Put this right.** A warning starts a 7-step rescue plan, done in order: call today, say what we got wrong, agree one fix within 3 working days, tell the CEO in three lines, check it's fixed, ask for the score again after a week, and write down what we'll change. The CEO is only asked to call for a refund, someone thinking of leaving, or a client who's still unhappy after the fix. Late payments show as a warning but don't start a plan.
+- **Month-end report.** On the first working day after a client's month ends, their report drafts itself (from the same numbers as Performance). It says honestly what was promised, what was posted, and whether views went down. The client lead checks it, writes three lines and sends it. It can't be sent until someone has pressed **I've checked it**.
+- **Monthly meeting.** **Run the monthly meeting** goes through 7 parts in 30 minutes, with the right numbers on screen for each. Everything agreed needs a person and a date, and goes onto their list. Then **Send them what we agreed**.
+- **Reviews.** Every client gets the same ask after 60 days, happy or not, with one reminder a week later. If they're unhappy, it waits until the rescue plan is finished, then still asks. The CRM won't let a review message offer anything or ask for 5 stars, because Google removes reviews for that.
+- **Referrals.** **Copy their link** gives a client their own enquiry link; anyone who uses it arrives with that client's name on them. The CRM reminds the lead to thank them when a call is booked and again when they join. A thank-you gift for referrals is optional (System → Happy clients, CEO only).
+- **Their story so far.** One page for the renewal chat, 3 weeks before the first 3 months end. They can only read it once you press **Share it with them**.
+- **Case study.** Drafted from their real numbers. Nobody sees it until the client says yes in writing (in their app, or a message you paste in). Then the CEO or operations can put it on the enquiry page. If they change their mind it comes off straight away.
+
+---
+
 ## Notifications on your phone
 
 Everything in the bell can reach your phone or computer, even when the

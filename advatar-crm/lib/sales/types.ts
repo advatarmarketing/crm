@@ -42,8 +42,8 @@ export const WANTED: { key: string; label: string; ask: boolean }[] = [
   { key: "start", label: "When they want to start", ask: true },
 ];
 
-export type CallKind = "discovery" | "meeting" | "kickoff";
-export const CALL_NAME: Record<CallKind, string> = { discovery: "Discovery call", meeting: "Formal meeting", kickoff: "Kick-off call" };
+export type CallKind = "discovery" | "meeting" | "kickoff" | "monthly";
+export const CALL_NAME: Record<CallKind, string> = { discovery: "Discovery call", meeting: "Formal meeting", kickoff: "Kick-off call", monthly: "Monthly meeting" };
 
 export interface ScriptRow {
   id: string;

@@ -92,6 +92,10 @@ const ASK: Record<string, string> = {
   fix: "What we're doing about it",
   action: "What we'll do",
   agreed: "What was agreed",
+  first_thing: "The first thing they'll get, e.g. your new plan",
+  what_changed: "What we've changed",
+  plan: "What you'd suggest next",
+  check_date: "The day you'll check with them",
   win: "What went well",
   the_win: "The win you're pleased with",
   results: "Their real results so far",
@@ -188,4 +192,8 @@ export interface MessageDraft {
   /** It already went out for this step, so say so before it goes again. */
   already: boolean;
   outOfHours: boolean;
+  /** Asking for a Google review: nothing offered, no 5 stars. The database checks it too. */
+  review?: boolean;
 }
+
+export const reviewWordsOk = (text: string) => !/discount|voucher|gift|reward|prize|freebie|money off|% ?off|£|in return|(?:5|five)[ -]?stars?|thank_you_gift/i.test(text);

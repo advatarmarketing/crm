@@ -89,6 +89,7 @@ export function StepsTab({ clientId, isClient, system, role, canManage, now }: {
       </ol>
 
       {role !== "videographer" && <WhoAndWhat key={JSON.stringify(state)} clientId={clientId} system={system} canManage={canManage} />}
+      {!isClient && state.how_came === "referred" && state.referred_by && <p className="hp-sent">Sent to us by {state.referred_by}. Say their name in your first message.</p>}
       {(!state.lead_id || (state.stage_id >= 5 && !state.videographer_id)) && !state.ended && (
         <p className="access-note">
           Needs a person: {[!state.lead_id && "client lead", state.stage_id >= 5 && !state.videographer_id && "videographer"].filter(Boolean).join(" and ")}. {canManage && people.length < 2 ? "Add them to the team on the Info tab first, then pick them above." : ""}
@@ -243,6 +244,7 @@ function WhoAndWhat({ clientId, system, canManage }: { clientId: string; system:
   const s = system.state!;
   const [how, setHow] = useState(s.how_came ?? "");
   const [ref, setRef] = useState(s.referred_by ?? "");
+  const [from, setFrom] = useState(s.referred_by_client ?? "");
   const [services, setServices] = useState<string[]>(s.services);
   const [lead, setLead] = useState(s.lead_id ?? "");
   const [video, setVideo] = useState(s.videographer_id ?? "");
@@ -259,7 +261,11 @@ function WhoAndWhat({ clientId, system, canManage }: { clientId: string; system:
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void call("system_save_client", { p_client: clientId, p_how: how, p_referred: ref, p_services: services, p_lead: lead || null, p_videographer: video || null });
+          void (async () => {
+            const ok = await call("system_save_client", { p_client: clientId, p_how: how, p_referred: ref, p_services: services, p_lead: lead || null, p_videographer: video || null });
+            const now = how === "referred" ? from : "";
+            if (ok && system.referrers && now !== (s.referred_by_client ?? "")) await call("referral_set", { p_client: clientId, p_from: now || null });
+          })();
         }}
       >
         <div className="sy-fields">
@@ -296,9 +302,28 @@ function WhoAndWhat({ clientId, system, canManage }: { clientId: string; system:
               ))}
             </select>
           </label>
+          {how === "referred" && (system.referrers?.length ?? 0) > 0 && (
+            <label>
+              <span>Which client sent them</span>
+              <select
+                value={from}
+                onChange={(e) => {
+                  setFrom(e.target.value);
+                  if (!ref.trim() || system.referrers!.some((r) => r.name === ref)) setRef(system.referrers!.find((r) => r.id === e.target.value)?.name ?? "");
+                }}
+              >
+                <option value="">Not a client</option>
+                {system.referrers!.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {how === "referred" && (
             <label>
-              <span>Who referred them</span>
+              <span>Their name, for the thank-you</span>
               <input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={200} />
             </label>
           )}

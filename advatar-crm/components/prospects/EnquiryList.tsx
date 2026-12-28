@@ -23,6 +23,8 @@ export interface Enquiry {
   notes: string | null;
   stage: string | null;
   lead_source: string | null;
+  /** The client who sent them. */
+  sent_by?: string;
   created_at: string;
   last_contacted_at: string | null;
 }
@@ -127,6 +129,7 @@ function EnquiryCard({ e, templates, clients }: { e: Enquiry; templates: { id: s
             <span className="pill pill-accent">New</span>
           )}
           <span className="pill">{vsl ? "VSL page (/enquire)" : "Form page (/form)"}</span>
+          {e.sent_by && <span className="pill pill-ok">Sent by {e.sent_by}</span>}
         </div>
         <span className="enq-when" title={new Date(e.created_at).toLocaleString("en-GB")}>
           {ago(e.created_at)}
