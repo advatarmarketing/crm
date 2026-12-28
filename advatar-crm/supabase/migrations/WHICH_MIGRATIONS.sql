@@ -304,6 +304,14 @@ from (
     (
       '0097', 'The Business: the CEO''s page, decisions, hours on work, hiring and the quarter plan',
       case when to_regclass('public.business_words') is not null and to_regclass('public.decisions') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0098', 'Talk to the CRM: the CEO says what changed, checks the list and confirms, with undo for 24 hours',
+      case when to_regclass('public.voice_runs') is not null then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0099', 'Locks: tightens who can change what in the database',
+      case when to_regprocedure('public.profiles_guard()') is not null and not has_table_privilege('authenticated', 'public.team_directory', 'update') then 'RUN' else 'NOT RUN - do this one first' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

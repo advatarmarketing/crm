@@ -128,6 +128,15 @@ function toStep(r: Db): StepRow {
   };
 }
 
+/** Steps given to one particular person (0098). Before that update, nobody has any. */
+async function loadGiven(supabase: Db, clientId?: string): Promise<Map<string, { given: string; givenMe: boolean }>> {
+  const q = supabase.from("client_steps").select("id, given_to").not("given_to", "is", null).is("done_at", null).limit(1000);
+  const { data } = await (clientId ? q.eq("client_id", clientId) : q);
+  if (!data?.length) return new Map();
+  const me = (await supabase.auth.getUser()).data.user?.id;
+  return new Map((data as { id: string; given_to: string }[]).map((r) => [r.id, { given: r.given_to, givenMe: r.given_to === me }]));
+}
+
 /** PostgREST stops at 1,000 rows, so read in pages. */
 async function allRows(query: (from: number, to: number) => PromiseLike<{ data: Db[] | null; error: Db }>): Promise<Db[]> {
   const out: Db[] = [];
@@ -147,7 +156,7 @@ export async function loadClientSystem(supabase: Db, clientId: string, role: str
   try {
     // Brings the steps up to date first. A read-only preview can't, and shows what's there.
     await supabase.rpc("system_refresh", { p_client: clientId });
-    const [words, state, runs, steps, team, staff, messages, sent, clients] = await Promise.all([
+    const [words, state, runs, steps, team, staff, messages, sent, clients, given] = await Promise.all([
       loadStages(supabase),
       supabase.from("client_systems").select("*").eq("client_id", clientId).maybeSingle(),
       supabase.from("client_stage_runs").select("*").eq("client_id", clientId).order("stage_id").order("starts_at"),
@@ -157,11 +166,12 @@ export async function loadClientSystem(supabase: Db, clientId: string, role: str
       loadMessages(supabase, role),
       supabase.from("client_messages").select("step_id, message_id").eq("client_id", clientId).order("sent_at", { ascending: false }).limit(1000),
       role === "videographer" ? { data: [] } : supabase.from("clients").select("id, name, internal_kind").eq("stage", "active").neq("id", clientId).order("name"),
+      loadGiven(supabase, clientId),
     ]);
     if (words.error) return none;
     const byRun = new Map<string, StepRow[]>();
     const stepIds = new Map(steps.map((r) => [r.id as string, r.step_id as string]));
-    for (const s of withMessages(steps.map(toStep), stepIds, messages, sentKeys(sent.data))) byRun.set(s.runId, [...(byRun.get(s.runId) ?? []), s]);
+    for (const s of withMessages(steps.map((r) => ({ ...toStep(r), ...given.get(r.id) })), stepIds, messages, sentKeys(sent.data))) byRun.set(s.runId, [...(byRun.get(s.runId) ?? []), s]);
     const onClient = new Set(((staff.data ?? []) as { staff_id: string }[]).map((s) => s.staff_id));
     return {
       available: true,
@@ -215,7 +225,7 @@ async function loadOpenWork(supabase: Db): Promise<OpenWork> {
   const words = await loadStages(supabase);
   if (words.error || !(words.data ?? []).length) return none;
   await supabase.rpc("system_refresh_all");
-  const [systems, runs, steps, clients, team] = await Promise.all([
+  const [systems, runs, steps, clients, team, given] = await Promise.all([
     supabase.from("client_systems").select("*"),
     supabase.from("client_stage_runs").select("id, client_id, stage_id, label, starts_at").eq("state", "open"),
     allRows((a, b) =>
@@ -230,6 +240,7 @@ async function loadOpenWork(supabase: Db): Promise<OpenWork> {
     ),
     supabase.from("clients").select("id, name, stage, internal_kind"),
     loadTeamDirectory(supabase).catch(() => [] as TeamMember[]),
+    loadGiven(supabase),
   ]);
   const clientRows = ((clients.data ?? []) as Db[]).filter((c) => !c.internal_kind).map((c) => ({ id: c.id, name: c.name?.trim() || "Untitled client", stage: c.stage }));
   const clientName = new Map(clientRows.map((c) => [c.id, c.name]));
@@ -243,10 +254,11 @@ async function loadOpenWork(supabase: Db): Promise<OpenWork> {
       const sys = byClient.get(s.clientId);
       return {
         ...s,
+        ...given.get(s.id),
         clientName: clientName.get(s.clientId)!,
         runLabel: label.get(s.runId) ?? null,
         stageName: stageName.get(s.stageId) ?? "",
-        person: s.owner === "lead" ? sys?.lead_id ?? null : s.owner === "videographer" ? sys?.videographer_id ?? null : null,
+        person: given.get(s.id)?.given ?? (s.owner === "lead" ? sys?.lead_id ?? null : s.owner === "videographer" ? sys?.videographer_id ?? null : null),
       };
     });
   return {
@@ -313,7 +325,7 @@ export async function loadMySteps(supabase: Db, me: { id: string; role: string }
       (s) =>
         s.dueAt &&
         new Date(s.dueAt).getTime() <= until &&
-        (s.owner === "ceo" ? me.role === "ceo" : s.person === me.id || (me.role === "ceo" && !s.person && s.stageId <= 4))
+        (s.given ? s.given === me.id : s.owner === "ceo" ? me.role === "ceo" : s.person === me.id || (me.role === "ceo" && !s.person && s.stageId <= 4))
     );
     if (!mine.length) return { available: work.available, steps: [] };
     // The message each step needs is ready on it. Asked for in small groups, so the address never gets too long.
@@ -389,7 +401,7 @@ export async function loadOverview(supabase: Db, now = Date.now()): Promise<Over
           endedReason: sys.ended_reason,
           late: steps.filter((s) => s.dueAt && new Date(s.dueAt).getTime() < now).length,
           stuckDays: !live && !sys.ended && since >= 7 && !moved.has(c.id) ? since : null,
-          next: next ? { text: next.text, dueAt: next.dueAt, who: next.owner === "ceo" ? "CEO" : next.person ? work.names.get(next.person) ?? "Someone" : "Nobody named yet" } : null,
+          next: next ? { text: next.text, dueAt: next.dueAt, who: next.owner === "ceo" && !next.given ? "CEO" : next.person ? work.names.get(next.person) ?? "Someone" : "Nobody named yet" } : null,
           needsPerson,
           lead: sys.lead_id ? work.names.get(sys.lead_id) ?? null : null,
           videographer: sys.videographer_id ? work.names.get(sys.videographer_id) ?? null : null,

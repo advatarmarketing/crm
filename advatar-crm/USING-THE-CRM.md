@@ -1044,6 +1044,28 @@ One page for running the business. Nobody else can open it.
 
 **Hours:** when a video is approved or a shoot is done, your dashboard asks how long it took. For calls and planning, use "Add time you spent" on the client's Steps tab.
 
+## Talk to the CRM (CEO only)
+
+The round microphone button is on every page. Press it, say what's changed, and check the list.
+
+1. Press **Speak**, or type. The words show as you talk, and you can fix them.
+2. Press **See the changes**. Each line shows what it is now and what it will be.
+3. If a line has buttons, it could mean two things. Pick one. "Next Friday" said on a Thursday asks which Friday.
+4. Say more if it's not right: "Actually make it Friday". Or untick a line.
+5. Press **Confirm**. All of it is saved, or none of it.
+
+**What it can change:** shoots, calls and meetings, video dates, names, notes and order, marking a video as posted, client steps, to-dos, lead follow-ups and stages, and notes. You can also ask "What's late?" or "What's on next week?"
+
+**What it never does:** delete a client, video or file, change anything about money or passwords, or send a message. When a client's dates move, it gets a message ready for you to send.
+
+**It warns you** when a change clashes with something, falls on a day off, or makes a video late. If a video should move too, it offers that as its own line, switched off until you tick it.
+
+**Undo** works for 24 hours, under **What I've changed before**. If something has been changed again since, it says so and leaves it alone.
+
+**The microphone:** listening is done by your browser. Chrome and Safari may send the sound to Google or Apple to turn it into words. The CRM only keeps the words. If the Speak button isn't there (Firefox, or the app opened from an iPhone's Home Screen), use the microphone on your phone's keyboard.
+
+It needs `ANTHROPIC_API_KEY` in Vercel. The cost shows on Finance as "Talk to the CRM".
+
 ## Notifications on your phone
 
 Everything in the bell can reach your phone or computer, even when the

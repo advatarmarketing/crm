@@ -112,6 +112,9 @@ const team = (kind: string): Look | null => {
       return { group: "decisions", one: "A decision needs you", many: (n) => `${n} decisions need you`, list: "/app/business?tab=decide", urgent: true };
     case "decision_done":
       return { group: "decisions", one: "The CEO has answered you", many: (n) => `The CEO has answered ${n} of your questions`, list: "/app/ask" };
+    // Given by the CEO out loud (0098).
+    case "step_given":
+      return { group: "steps", one: "A step is yours", many: (n) => `${n} steps are yours` };
     case "plan_check":
       return { group: "steps", one: "Monday: check the plan" };
     case "hire_old":

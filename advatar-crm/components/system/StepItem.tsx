@@ -36,7 +36,7 @@ export function StepItem({
   const [message, setMessage] = useState<string | null>(null);
   const ticked = done ?? Boolean(step.doneAt);
   const skipped = Boolean(step.skipReason) && !ticked;
-  const mayTick = open && !(step.owner === "ceo" && role !== "ceo") && !(role === "videographer" && step.owner !== "videographer") && !(step.why && step.doneAt);
+  const mayTick = open && (step.givenMe || (!(step.owner === "ceo" && role !== "ceo") && !(role === "videographer" && step.owner !== "videographer"))) && !(step.why && step.doneAt);
   const due = isOpenStep(step) && !ticked ? dueNow(step.dueAt, now) : null;
   // A step that ticked itself (e.g. the call was booked) can still have its message to send.
   const messages = open && !skipped ? (step.messages ?? []).filter((m) => !ticked || !m.sent) : [];
@@ -77,8 +77,7 @@ export function StepItem({
           <>
             {!context && (
               <span>
-                {OWNERS[step.owner]}
-                {step.owner !== "ceo" && (who ? `: ${who}` : ": nobody named yet")}
+                {step.given ? `For ${step.givenMe ? "you" : names[step.given] ?? "someone on the team"}` : `${OWNERS[step.owner]}${step.owner === "ceo" ? "" : who ? `: ${who}` : ": nobody named yet"}`}
               </span>
             )}
             {due?.label ? <span className="sy-due" data-tone={due.tone}>{due.label}</span> : step.due ? <span>{dueWords(step.due)}</span> : null}
