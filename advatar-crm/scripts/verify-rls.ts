@@ -387,6 +387,27 @@ async function verifyGuide() {
   }
 }
 
+async function verifyBusiness() {
+  console.log("\n--- The Business (0097) ---");
+  const none = "00000000-0000-0000-0000-000000000000";
+  const mine = ["business_words", "business_true", "business_costs", "business_spend", "business_plans", "business_plan_checks", "ceo_time", "call_shows", "hires", "hire_people"];
+  for (const who of ["staff", "videographer", "client"] as const) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = (await signInAs(TEST_EMAILS[who])) as any;
+    for (const t of mine) {
+      const { data, error } = await db.from(t).select("*").limit(1);
+      expectEmpty(`${t}: the CEO's only, not ${who}`, data, error);
+    }
+    const { data: me } = await db.auth.getUser();
+    const asks = await db.from("decisions").select("id").neq("asked_by", me.user.id).limit(1);
+    expectEmpty(`decisions: ${who} sees only their own`, asks.data, asks.error);
+    const hours = await db.from("work_hours").select("id").neq("person_id", me.user.id).limit(1);
+    expectEmpty(`work_hours: ${who} sees only their own`, hours.data, hours.error);
+    const yes = await db.rpc("decision_answer", { p_id: none, p_answer: "yes", p_note: null });
+    expectRejected(`decisions: ${who} can't answer`, yes.data, yes.error);
+  }
+}
+
 async function verifyServices() {
   console.log("\n--- Extra services (0096) ---");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -488,6 +509,7 @@ async function verifyAlerts() {
 }
 
 async function main() {
+  await verifyBusiness();
   await verifyServices();
   await verifyHappy();
   await verifyGuide();

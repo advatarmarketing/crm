@@ -14,6 +14,7 @@ import { TodoPanel, type TodoEntry } from "@/components/TodoPanel";
 import { withTaskExtras, withTaskPositions, withTaskPriorities } from "@/lib/tasks";
 import { PinnedTodos } from "@/components/PinnedTodos";
 import { NeedsYou } from "@/components/happy/NeedsYou";
+import { HoursServer } from "@/components/business/HoursServer";
 import { MyStepsServer } from "@/components/system/MyStepsServer";
 import { CollapsibleSection } from "@/components/CollapsibleSection";
 import { MonthCalendar } from "@/components/MonthCalendar";
@@ -380,6 +381,9 @@ export default async function DashboardPage() {
 
       {/* 0088: the System steps they own that are late or due. */}
       {user && <MyStepsServer supabase={supabase} me={{ id: user.id }} />}
+
+      {/* 0097: how long finished work took, and asking the CEO. */}
+      {user && <HoursServer supabase={supabase} />}
 
       {/* 0073: the daily tasks group pinned from To-do > Daily tasks. */}
       <DailyPinned supabase={supabase} />

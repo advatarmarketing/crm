@@ -1029,6 +1029,21 @@ Sales people see the leads of the clients they call for, and nothing else about 
 
 ---
 
+## The Business (CEO only)
+
+One page for running the business. Nobody else can open it.
+
+- **Now:** your plan for the quarter, and the one thing to fix. It goes down a list of 8 and stops at the first real problem. "How this was picked" shows the list, what it couldn't check yet, and the numbers you can change.
+- **Decisions:** what your team needs from you, with their suggestion and when they need it. Answer Yes, No or Talk to me. A No needs a reason.
+- **Numbers:** the 8 numbers for this month and the last 3. A star means there are too few to tell yet. Mark who turned up to calls here, and put in what you spent on getting clients.
+- **Worth it?** What each client pays, what they cost and the hours they take. Put the costs in once and it does the rest. It never guesses: blank means something is missing.
+- **My week:** your weekly jobs, and where your hours went.
+- **Next size:** what has to be true for 2 months before you grow, and hiring. When you finish hiring, everyone's details are deleted.
+
+**For the team:** "Ask the CEO" is on your dashboard and on each client's Steps tab. Only the CEO decides prices, partnerships, refunds, ending a client, hiring and moving someone up a level.
+
+**Hours:** when a video is approved or a shoot is done, your dashboard asks how long it took. For calls and planning, use "Add time you spent" on the client's Steps tab.
+
 ## Notifications on your phone
 
 Everything in the bell can reach your phone or computer, even when the

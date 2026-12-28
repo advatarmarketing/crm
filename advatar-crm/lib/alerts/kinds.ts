@@ -107,6 +107,15 @@ const team = (kind: string): Look | null => {
       return { group: "decisions", one: "News on the sales service", many: (n) => `${n} bits of news on the sales service` };
     case "sales_answer":
       return { group: "feedback", one: "A client answered about our sales calls" };
+    // The Business (0097). A phone never says what the decision is about.
+    case "decision_ask":
+      return { group: "decisions", one: "A decision needs you", many: (n) => `${n} decisions need you`, list: "/app/business?tab=decide", urgent: true };
+    case "decision_done":
+      return { group: "decisions", one: "The CEO has answered you", many: (n) => `The CEO has answered ${n} of your questions`, list: "/app/ask" };
+    case "plan_check":
+      return { group: "steps", one: "Monday: check the plan" };
+    case "hire_old":
+      return { group: "other", one: "Still hiring?" };
     case "meeting":
       return { group: "decisions", one: "A recorded call needs you", many: (n) => `${n} recorded calls need you`, list: "/app/prospects?tab=calls" };
     case "training":

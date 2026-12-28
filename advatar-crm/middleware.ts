@@ -56,6 +56,8 @@ const ALLOWED_PREFIXES: Record<ProfileRole, string[]> = {
     "/app/videos/open",
     // The shoot pack and the editor pack (0093).
     "/app/packs",
+    // Asking the CEO for a decision (0097).
+    "/app/ask",
     // Phone alerts (0092): the settings, and where tapping one goes.
     "/app/settings/notifications",
     "/app/open",

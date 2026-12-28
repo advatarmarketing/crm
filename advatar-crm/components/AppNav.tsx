@@ -29,6 +29,8 @@ import { BackButton } from "@/components/BackButton";
 const NAV_BY_ROLE: Record<ProfileRole, { href: string; label: string; icon: NavIconName }[]> = {
   ceo: [
     { href: "/app/dashboard", label: "Dashboard", icon: "dashboard" },
+    // 0097: the CEO's own page (the page and the database check too).
+    { href: "/app/business", label: "The Business", icon: "business" },
     { href: "/app/calendar", label: "Calendar", icon: "calendar" },
     { href: "/app/schedule", label: "Schedule", icon: "schedule" },
     { href: "/app/todo", label: "To-do", icon: "todo" },
