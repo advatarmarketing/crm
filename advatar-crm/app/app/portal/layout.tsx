@@ -53,9 +53,6 @@ export default async function PortalLayout({ children }: { children: ReactNode }
 
   const clientId = profile.client_id;
 
-  // 0095: they opened their app. Never counted when we're only looking at it ourselves.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const opened = early(headers().get(VIEW_AS_HEADER) === null ? (supabase as any).rpc("app_opened") : Promise.resolve(null));
   // The rest of the menu's questions, asked at the same time.
   const seenSoon = early(supabase.from("profiles").select("tour_seen_at").eq("id", user.id).maybeSingle());
   const countsSoon = early(
@@ -102,8 +99,6 @@ export default async function PortalLayout({ children }: { children: ReactNode }
   // "Your service" once the team has set it up (0080), or they paid a proposal.
   if (!(await serviceSoon).deliverables) hidden.push("/app/portal/service");
   if (!(await salesSoon).data) hidden.push("/app/portal/sales");
-
-  await opened;
 
   return (
     <div>

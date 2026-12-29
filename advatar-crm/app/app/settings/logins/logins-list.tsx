@@ -19,7 +19,9 @@ export interface LoginRow {
   role: string;
   email: string | null;
   clientName: string | null;
-  lastSignInAt: string | null;
+  /** When they last opened the app themselves (app_opens), never from "See their CRM". */
+  lastOpenedAt: string | null;
+  signedIn: boolean;
   /**
    * Where the CRM emails them. Null means it falls back to their
    * sign-in address — which is why the input below shows that address
@@ -291,13 +293,18 @@ function LoginItem({ login }: { login: LoginRow }) {
             {ROLE_LABEL[login.role] ?? login.role}
             {login.clientName ? ` · ${login.clientName}` : ""}
             {" · "}
-            {login.lastSignInAt
-              ? `last signed in ${new Date(login.lastSignInAt).toLocaleDateString("en-GB", {
+            {login.lastOpenedAt
+              ? `last opened ${new Date(login.lastOpenedAt).toLocaleString("en-GB", {
+                  timeZone: "Europe/London",
                   day: "numeric",
                   month: "short",
                   year: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
                 })}`
-              : "never signed in"}
+              : login.signedIn
+                ? "no visit seen yet"
+                : "never signed in"}
           </span>
         </div>
 

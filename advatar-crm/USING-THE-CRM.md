@@ -1410,6 +1410,23 @@ reads: it changes nothing, and you can run it as often as you like.
 
 ---
 
+## Opening the app, messages and "last opened"
+
+- **While a page loads** the screen goes soft and a ring turns around the
+  Advatar logo. Quick pages don't show it. Opening the app or tapping a phone
+  alert shows the logo straight away. That starts from the second time you
+  open it on each phone. The iPhone's own start picture may only change if
+  you remove the app from the Home Screen and add it again. If you do,
+  switch your phone alerts on again afterwards.
+- **Messages on a phone:** press a name and their chat takes over the screen,
+  with who it is and who can read it at the top. **All names** (or the arrow)
+  goes back.
+- **See their CRM is look-only.** Nothing can be sent or changed in there, and
+  private one-to-one messages don't show. Close it to use your own login.
+- **Logins → last opened** is the last time they opened the app themselves.
+  Looking at their CRM never counts. Needs database update **0101**. "No visit
+  seen yet" means we haven't seen them open it since we started keeping count.
+
 ## Notification pop-ups
 
 Every new notification, for everyone (enquiries, uploads, client feedback and approvals, tasks, proposals and so on), opens as a **big pop-up in the middle of the screen** with the page dimmed behind it:

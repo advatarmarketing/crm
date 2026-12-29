@@ -5,6 +5,9 @@ import "./globals.css";
 // Fonts are the device's own (SF Pro on Apple, Helvetica or the system
 // sans elsewhere), set in globals.css. Nothing is downloaded.
 
+/** Every iPhone and iPad screen: points wide, points tall, sharpness. The pictures are in public/splash. */
+const SCREENS = [[320, 568, 2], [375, 667, 2], [414, 736, 3], [375, 812, 3], [414, 896, 2], [414, 896, 3], [390, 844, 3], [393, 852, 3], [402, 874, 3], [420, 912, 3], [428, 926, 3], [430, 932, 3], [440, 956, 3], [744, 1133, 2], [768, 1024, 2], [810, 1080, 2], [820, 1180, 2], [834, 1194, 2], [1024, 1366, 2]];
+
 export const metadata: Metadata = {
   title: "Advatar",
   description: "Advatar CRM",
@@ -21,6 +24,14 @@ export const metadata: Metadata = {
     // UNDER the status bar, which would put the clock on top of the
     // nav. This reserves the space and fills it from `themeColor`.
     statusBarStyle: "default",
+    // What an iPhone shows the moment the icon is tapped, before anything
+    // of ours can run. Without them it's a blank (on dark phones, black) screen.
+    startupImage: SCREENS.flatMap(([w, h, r]) =>
+      ["light", "dark"].map((scheme) => ({
+        url: `/splash/${w}x${h}@${r}-${scheme}.png`,
+        media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: portrait) and (prefers-color-scheme: ${scheme})`,
+      }))
+    ),
   },
   applicationName: "Advatar",
   formatDetection: { telephone: false },
