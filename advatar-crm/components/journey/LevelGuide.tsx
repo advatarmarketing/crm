@@ -10,7 +10,7 @@ import { watchUrl } from "@/lib/guide/types";
 export const hasGuide = (l: JourneyLevel) => Boolean(l.goal || l.learn?.length || l.practise?.length || l.with_clients?.length || l.watch?.length);
 
 /** The parts of a level that open and close. */
-export function LevelGuide({ level, here, learned, onLearn, canTick, dead, proof, proofCount }: { level: JourneyLevel; here: boolean; learned: string[]; onLearn: (id: string) => void; canTick: boolean; dead: string[]; proof: React.ReactNode; proofCount: string }) {
+export function LevelGuide({ level, here, learned, onLearn, canTick, dead, proof, proofCount, onRemove }: { level: JourneyLevel; here: boolean; learned: string[]; onLearn: (id: string) => void; canTick: boolean; dead: string[]; proof: React.ReactNode; proofCount: string; /** The CEO and operations managers only. */ onRemove?: (w: { youtube_id: string; title: string }) => void }) {
   const watch = (level.watch ?? []).filter((w) => !dead.includes(w.youtube_id));
   const ticks = (list: { id: string; text: string }[], prefix: string) => (
     <ul className="jy-learn">
@@ -80,18 +80,31 @@ export function LevelGuide({ level, here, learned, onLearn, canTick, dead, proof
             String(watch.length),
             <div className="jy-watch">
               {watch.map((w) => (
-                <ClickPlayer key={w.youtube_id} url={watchUrl(w.youtube_id)} title={w.title} channel={w.channel} />
+                <div key={w.youtube_id}>
+                  <ClickPlayer url={watchUrl(w.youtube_id)} title={w.title} channel={w.channel} />
+                  {onRemove && (
+                    <button type="button" className="btn vg-small jy-drop" onClick={() => onRemove(w)} aria-label={`Remove ${w.title}`}>
+                      Remove
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
           )
         : null}
+      {onRemove && (
+        <p className="cw-sub jy-choose">
+          <Link href="/app/tools/guide/videos#journey">Choose the videos</Link>: only the ones you keep show here.
+        </p>
+      )}
       {level.steps.length ? part("Proof to move up", proofCount, proof) : null}
     </div>
   );
 }
 
 /** "Your next step": where you are, and the one thing to do next. */
-export function NextStep({ level, learned, ticks, mine, name }: { level: JourneyLevel; learned: string[]; ticks: JourneyTick[]; mine: boolean; name: string }) {
+/** On the Dashboard, `open` adds a button to the rest of it. */
+export function NextStep({ level, learned, ticks, mine, name, open = false }: { level: JourneyLevel; learned: string[]; ticks: JourneyTick[]; mine: boolean; name: string; open?: boolean }) {
   const at = (id: string) => ticks.find((t) => t.level_id === level.id && t.step_id === id);
   const signed = level.steps.filter((s) => at(s.id)?.status === "confirmed").length;
   const learn = (level.learn ?? []).find((i) => !learned.includes(`l:${i.id}`));
@@ -106,7 +119,7 @@ export function NextStep({ level, learned, ticks, mine, name }: { level: Journey
       <p className="jy-next-text">{next.text}</p>
       <p className="cw-sub">
         {level.title}
-        {level.steps.length > 0 && ` · ${signed} of ${level.steps.length} proof${level.steps.length === 1 ? "" : "s"} signed off`} · <a href="#you-are-here">See the level</a>
+        {level.steps.length > 0 && ` · ${signed} of ${level.steps.length} proof${level.steps.length === 1 ? "" : "s"} signed off`} {!open && <>· <a href="#you-are-here">See the level</a></>}
         {mine && (
           <>
             {" · "}
@@ -114,6 +127,11 @@ export function NextStep({ level, learned, ticks, mine, name }: { level: Journey
           </>
         )}
       </p>
+      {open && (
+        <Link className="btn btn-primary jy-next-open" href="/app/journey">
+          Open Your Journey
+        </Link>
+      )}
     </section>
   );
 }

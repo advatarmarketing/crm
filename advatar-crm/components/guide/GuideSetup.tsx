@@ -4,14 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { checkNowAction, loadGuideAction, previewGuideAction, type Preview } from "@/app/app/tools/guide/actions";
-import { driveUrl, styleHref, watchUrl, type Recording, type StyleRef } from "@/lib/guide/types";
+import { driveUrl, styleHref, watchUrl, type Recording } from "@/lib/guide/types";
 import { driveFileId } from "@/lib/video-links";
-import { ClickPlayer } from "./ClickPlayer";
 import { useSave } from "./useSave";
 
 export interface SetupData {
   styles: { id: string; key: string; title: string }[];
-  review: StyleRef[];
+  toChoose: number;
   recordings: Recording[];
   dead: { youtube_id: string; why: string; title: string; where: string }[];
   priv: { drive_folder: string | null; drive_mode: "folder" | "paste" | null; drive_ok: boolean | null; drive_note: string | null; drive_at: string | null; youtube_ok: boolean | null; youtube_note: string | null; youtube_at: string | null; loaded_at: string | null };
@@ -24,7 +23,7 @@ export function GuideSetup({ data }: { data: SetupData }) {
   return (
     <div className="vg">
       <Load loadedAt={data.priv.loaded_at} />
-      <Review review={data.review} styles={data.styles} />
+      <Review toChoose={data.toChoose} />
       <Recordings recordings={data.recordings} styles={data.styles} />
       <Keys priv={data.priv} />
       {data.dead.length > 0 && (
@@ -203,44 +202,16 @@ function Load({ loadedAt }: { loadedAt: string | null }) {
   );
 }
 
-function Review({ review, styles }: { review: StyleRef[]; styles: SetupData["styles"] }) {
-  const { save, busy, error } = useSave();
-  const say = (ids: string[], status: "approved" | "rejected") => save((db) => db.from("style_refs").update({ status }).in("id", ids));
+function Review({ toChoose }: { toChoose: number }) {
   return (
     <section className="card card-pad" aria-labelledby="gs-review" id="review">
       <h2 className="cw-h" id="gs-review">
-        To review {review.length > 0 && <span className="pill pill-warn">{review.length}</span>}
+        Choose the videos {toChoose > 0 && <span className="pill pill-warn">{toChoose} to choose</span>}
       </h2>
-      <p className="cw-sub">{review.length ? "Found on YouTube for your styles. Staff only see the ones you approve." : "Nothing waiting. New videos are looked for every Tuesday."}</p>
-      {error && (
-        <p className="sy-error" role="alert">
-          {error}
-        </p>
-      )}
-      {styles
-        .filter((s) => review.some((r) => r.style_id === s.id))
-        .map((s) => (
-          <div key={s.id} className="vg-review">
-            <h3>{s.title}</h3>
-            <ul>
-              {review
-                .filter((r) => r.style_id === s.id)
-                .map((r) => (
-                  <li key={r.id}>
-                    <ClickPlayer url={watchUrl(r.youtube_id)} title={r.title} channel={r.channel} />
-                    <span className="sl-row">
-                      <button type="button" className="btn btn-primary" disabled={busy} onClick={() => say([r.id], "approved")} aria-label={`Approve ${r.title}`}>
-                        Approve
-                      </button>
-                      <button type="button" className="btn" disabled={busy} onClick={() => say([r.id], "rejected")} aria-label={`Reject ${r.title}`}>
-                        Reject
-                      </button>
-                    </span>
-                  </li>
-                ))}
-            </ul>
-          </div>
-        ))}
+      <p className="cw-sub">Keep the ones you want your team to see and remove the rest. New ones are looked for on YouTube every Tuesday, and wait here for you too.</p>
+      <Link className="btn btn-primary vg-go" href="/app/tools/guide/videos">
+        Choose the videos
+      </Link>
     </section>
   );
 }

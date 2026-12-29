@@ -3,6 +3,8 @@ import { mondayOf, type Health } from "@/lib/deadlines";
 import { loadClientMeters, type ClientMeterRow } from "@/lib/client-work";
 import { addDays, todayKey, videoLabel } from "@/lib/videos";
 import { GUIDE_STAGES, guideHref, samePillar } from "@/lib/guides";
+import { youtubeId } from "@/lib/performance/youtube";
+import { loadChoices, shows } from "./choices";
 import type { PackagePreset, PackageSettings } from "@/lib/packages";
 import { pointsFor, videosAMonth, RECORDING_COLUMNS, REF_COLUMNS, STYLE_COLUMNS, type PageKey, type Recording, type Section, type Style, type StyleRef } from "./types";
 
@@ -25,8 +27,8 @@ export interface StyleCard {
 }
 
 export async function loadStyles(db: Db): Promise<{ available: boolean; styles: StyleCard[] }> {
-  const { data, error } = await db.from("styles").select("id, key, title, used_for, active, position, example_url").order("position").order("title");
-  return { available: !error, styles: (data ?? []) as StyleCard[] };
+  const [{ data, error }, choices] = await Promise.all([db.from("styles").select("id, key, title, used_for, active, position, example_url").order("position").order("title"), loadChoices(db)]);
+  return { available: !error, styles: ((data ?? []) as StyleCard[]).map((s) => (shows(s.example_url, choices) ? s : { ...s, example_url: null })) };
 }
 
 export interface RunVideo {
@@ -37,8 +39,12 @@ export interface RunVideo {
   pillar: string | null;
 }
 export interface StyleView {
+  /** example_url is empty unless it's been kept. */
   style: Style;
+  /** Only the ones that have been kept. */
   refs: StyleRef[];
+  /** This style's YouTube videos nobody has kept or removed yet. */
+  undecided: number;
   recordings: Recording[];
   dead: string[];
   /** Videos still being made, for "which video is this for?". */
@@ -52,13 +58,18 @@ export interface StyleView {
 export async function loadStyle(db: Db, key: string, videoId: string | null): Promise<StyleView | null> {
   const { data: style } = await db.from("styles").select(STYLE_COLUMNS).eq("key", key).maybeSingle();
   if (!style) return null;
-  const [refs, recs, dead, videos, clients] = await Promise.all([
-    db.from("style_refs").select(REF_COLUMNS).eq("style_id", style.id).eq("status", "approved").order("position").order("found_at"),
+  const [allRefs, recs, dead, videos, clients, choices] = await Promise.all([
+    db.from("style_refs").select(REF_COLUMNS).eq("style_id", style.id).neq("status", "rejected").order("position").order("found_at"),
     db.from("recordings").select(RECORDING_COLUMNS).eq("style_id", style.id).eq("hidden", false).order("position").order("created_at"),
     db.from("guide_dead").select("youtube_id"),
     db.from("content_videos").select("id, client_id, title, pillar, publish_on").is("posted_at", null).order("publish_on", { nullsFirst: false }).limit(400),
     db.from("clients").select("id, name, stage, internal_kind"),
+    loadChoices(db),
   ]);
+  const all = (allRefs.data ?? []) as StyleRef[];
+  const mainId = youtubeId(style.example_url ?? "");
+  const undecided = new Set([mainId, ...all.map((r) => r.youtube_id)].filter((id) => id && !choices.by.has(id))).size;
+  if (!shows(style.example_url, choices)) style.example_url = style.example_title = style.example_channel = null;
   const names = new Map(((clients.data ?? []) as Db[]).filter((c) => c.stage === "active" || c.internal_kind).map((c) => [c.id, c.name?.trim() || "Untitled client"]));
   const toRun = (v: Db): RunVideo => ({ id: v.id, label: videoLabel(v), client: names.get(v.client_id) as string, clientId: v.client_id, pillar: v.pillar?.trim() || null });
   const list = ((videos.data ?? []) as Db[]).filter((v) => names.has(v.client_id)).map(toRun);
@@ -79,7 +90,9 @@ export async function loadStyle(db: Db, key: string, videoId: string | null): Pr
     : [{ data: null }, { data: [] }];
   return {
     style: style as Style,
-    refs: (refs.data ?? []) as StyleRef[],
+    // The main video is already at the top, so it isn't listed twice.
+    refs: all.filter((r) => r.status === "approved" && choices.by.get(r.youtube_id) === "keep" && r.youtube_id !== mainId),
+    undecided,
     recordings: (recs.data ?? []) as Recording[],
     dead: ((dead.data ?? []) as { youtube_id: string }[]).map((d) => d.youtube_id),
     videos: list,

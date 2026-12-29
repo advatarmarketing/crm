@@ -6,6 +6,7 @@ import type { StyleCard } from "@/lib/guide/load";
 import { styleHref } from "@/lib/guide/types";
 import { youtubeId } from "@/lib/performance/youtube";
 import { driveThumbUrl } from "@/lib/video-links";
+import { MusicNote } from "./MusicNote";
 import { useSave } from "./useSave";
 
 /** Every style, one card each (0094). The CEO adds and reorders them here. */
@@ -49,6 +50,11 @@ export function StylesList({ styles, canManage, pages }: { styles: StyleCard[]; 
           </Link>
         )}
         {canManage && (
+          <Link className="btn btn-primary" href="/app/tools/guide/videos">
+            Choose the videos
+          </Link>
+        )}
+        {canManage && (
           <Link className="btn" href="/app/tools/guide">
             Guide set-up
           </Link>
@@ -67,10 +73,12 @@ export function StylesList({ styles, canManage, pages }: { styles: StyleCard[]; 
                   <span className="vg-still">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {still && <img src={still} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = "none")} />}
+                    {!s.example_url && <span className="vg-none">{canManage ? "No main video chosen yet" : "Video coming soon"}</span>}
                   </span>
                   <span className="vg-card-text">
                     <strong>{s.title}</strong>
                     {s.used_for && <small>{s.used_for}</small>}
+                    {s.example_url && <MusicNote plain />}
                     {!s.active && <span className="pill">Hidden from staff</span>}
                   </span>
                 </Link>

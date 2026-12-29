@@ -13,6 +13,8 @@ import { withTaskEverything } from "@/lib/tasks";
 import { PinnedTodos } from "@/components/PinnedTodos";
 import { HoursServer } from "@/components/business/HoursServer";
 import { MyStepsServer } from "@/components/system/MyStepsServer";
+import { NextStep } from "@/components/journey/LevelGuide";
+import { loadJourney } from "@/lib/journey";
 import { StatTile } from "@/components/StatTile";
 import { UpcomingStrip } from "@/components/UpcomingStrip";
 import { MonthCalendar } from "@/components/MonthCalendar";
@@ -69,6 +71,7 @@ export default async function MyDashboardPage() {
   const calendarTo = new Date(today.getFullYear(), today.getMonth() + 2, 1);
 
   const namesSoon = early(supabase.from("clients").select("id, name"));
+  const journeySoon = early(loadJourney(supabase, user.id, "You").catch(() => null));
   const metersSoon = early(loadClientMeters(supabase).catch(() => []));
   const [{ data: profile }, { data: events }, { data: tasks }, { data: categories }, { data: threads }] =
     await Promise.all([
@@ -211,6 +214,8 @@ export default async function MyDashboardPage() {
   }
 
   const meters = await metersSoon;
+  const journey = await journeySoon;
+  const level = journey?.path?.levels.find((l) => l.id === journey.levelId) ?? null;
 
   return (
     <main className="page">
@@ -222,6 +227,17 @@ export default async function MyDashboardPage() {
           {today.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
         </p>
       </header>
+
+      {/* The one next thing on their own path, from Your Journey. */}
+      {journey && level ? (
+        <div className="jy-ondash">
+          <NextStep level={level} learned={journey.learned[level.id] ?? []} ticks={journey.ticks} mine name="You" open />
+        </div>
+      ) : (
+        journey?.available && (
+          <p className="access-note jy-ondash">Your next step shows here once the CEO puts you on your path in Your Journey.</p>
+        )
+      )}
 
       <DueFromYou role="videographer" />
 

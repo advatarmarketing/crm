@@ -320,6 +320,10 @@ from (
     (
       '0101', 'Last opened: only when they open the app themselves, never when you look at their CRM',
       case when exists (select 1 from pg_proc where proname = 'app_opened' and prosrc like '%5 minutes%') then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0102', 'You choose which guide videos your team sees',
+      case when to_regclass('public.guide_video_choices') is not null then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

@@ -7,6 +7,7 @@ import type { StyleView as View } from "@/lib/guide/load";
 import { GROUPS, checklistOf, driveUrl, styleHref, watchUrl, type Recording, type StyleRef } from "@/lib/guide/types";
 import { youtubeId } from "@/lib/performance/youtube";
 import { linkFromPaste } from "@/lib/video-links";
+import { choose, makeMain } from "@/lib/guide/choices";
 import { ClickPlayer } from "./ClickPlayer";
 import { StyleEditor } from "./StyleEditor";
 import { useSave } from "./useSave";
@@ -61,9 +62,9 @@ export function StyleView({ view, canManage, hasAi }: { view: View; canManage: b
       {style.example_url && !exampleDead ? (
         <ClickPlayer url={style.example_url} title={style.example_title ?? style.title} channel={style.example_channel} big />
       ) : (
-        canManage && <p className="access-note">{exampleDead ? "The example video doesn't play any more, so it's hidden from staff. Put a new one below." : "No example video yet."}</p>
+        canManage && <p className="access-note">{exampleDead ? "The main video doesn't play any more, so it's hidden. Put a new one below." : "No main video chosen yet."}</p>
       )}
-      {canManage && (style.stand_in || !style.example_url || exampleDead) && <Replace view={view} />}
+      {canManage && <MainVideo view={view} />}
       {style.used_for && <p className="vg-for">{style.used_for}</p>}
 
       <nav className="vg-links" aria-label="Goes with this">
@@ -151,7 +152,7 @@ export function StyleView({ view, canManage, hasAi }: { view: View; canManage: b
   );
 }
 
-function Replace({ view }: { view: View }) {
+function MainVideo({ view }: { view: View }) {
   const { style } = view;
   const { save, busy, error, setError } = useSave();
   const [link, setLink] = useState("");
@@ -159,18 +160,20 @@ function Replace({ view }: { view: View }) {
     e.preventDefault();
     const url = linkFromPaste(link);
     if (!url || !/^https:\/\/([a-z]+\.)*(youtube\.com|youtu\.be|google\.com)\//i.test(url)) return setError("Paste a YouTube or Google Drive link.");
-    if (await save((db) => db.from("styles").update({ example_url: url, example_title: style.title, example_channel: null, stand_in: false }).eq("id", style.id))) setLink("");
+    if (await save((db) => makeMain(db, style.id, { url, title: style.title, channel: null }))) setLink("");
   }
   return (
     <form className="vg-replace" onSubmit={go}>
-      {style.stand_in && <span className="pill pill-warn">Stand-in</span>}
       <label>
-        <span>Replace with our own video</span>
+        <span>{style.example_url ? "Change the main video" : "Choose the main video"}: paste a link</span>
         <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="YouTube or Drive link" type="url" inputMode="url" maxLength={1000} />
       </label>
       <button className="btn" disabled={busy || !link.trim()}>
         Use this one
       </button>
+      <Link className="btn" href={`/app/tools/guide/videos#${style.key}`}>
+        {view.undecided ? `Choose from ${view.undecided} video${view.undecided === 1 ? "" : "s"}` : "Choose the videos"}
+      </Link>
       {error && (
         <p className="sy-error" role="alert">
           {error}
@@ -194,7 +197,7 @@ function Watch({ view, canManage }: { view: View; canManage: boolean }) {
           Our recordings
         </button>
       </div>
-      {tab === "web" ? <Refs view={view} refs={refs} canManage={canManage} /> : <Recordings recs={recs} canManage={canManage} />}
+      {tab === "web" ? <Refs view={view} refs={refs} canManage={canManage} /> : <Recordings view={view} recs={recs} canManage={canManage} />}
     </aside>
   );
 }
@@ -208,9 +211,11 @@ function Refs({ view, refs, canManage }: { view: View; refs: StyleRef[]; canMana
     const id = youtubeId(link);
     if (!id) return setError("Paste a YouTube link.");
     if (!title.trim()) return setError("Give it a short title.");
-    const ok = await save((db) =>
-      db.from("style_refs").upsert({ style_id: view.style.id, youtube_id: id, title: title.trim(), status: "approved", source: "us", position: (refs.at(-1)?.position ?? 0) + 1 }, { onConflict: "style_id,youtube_id" })
-    );
+    const ok = await save(async (db) => {
+      const kept = await choose(db, [id], "keep");
+      if (kept.error) return kept;
+      return db.from("style_refs").upsert({ style_id: view.style.id, youtube_id: id, title: title.trim(), status: "approved", source: "us", position: (refs.at(-1)?.position ?? 0) + 1 }, { onConflict: "style_id,youtube_id" });
+    });
     if (ok) {
       setLink("");
       setTitle("");
@@ -235,8 +240,11 @@ function Refs({ view, refs, canManage }: { view: View; refs: StyleRef[]; canMana
               <button type="button" className="btn" disabled={busy || i === refs.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${r.title} down`}>
                 ↓
               </button>
-              <button type="button" className="btn" disabled={busy} onClick={() => save((db) => db.from("style_refs").update({ status: "rejected" }).eq("id", r.id))} aria-label={`Take out ${r.title}`}>
-                Take out
+              <button type="button" className="btn" disabled={busy} onClick={() => save((db) => choose(db, [r.youtube_id], "remove"))} aria-label={`Remove ${r.title}`}>
+                Remove
+              </button>
+              <button type="button" className="btn" disabled={busy} onClick={() => save((db) => makeMain(db, view.style.id, { url: watchUrl(r.youtube_id), title: r.title, channel: r.channel }))} aria-label={`Make ${r.title} the main video`}>
+                Make it the main video
               </button>
             </p>
           )}
@@ -263,7 +271,8 @@ function Refs({ view, refs, canManage }: { view: View; refs: StyleRef[]; canMana
   );
 }
 
-function Recordings({ recs, canManage }: { recs: Recording[]; canManage: boolean }) {
+function Recordings({ view, recs, canManage }: { view: View; recs: Recording[]; canManage: boolean }) {
+  const { save, busy, error } = useSave();
   return (
     <div className="vg-watch">
       {recs.length === 0 && <p className="cw-empty">No recordings for this style yet.</p>}
@@ -282,6 +291,13 @@ function Recordings({ recs, canManage }: { recs: Recording[]; canManage: boolean
               )}
             </p>
           )}
+          {canManage && r.drive_id && (
+            <p className="vg-order">
+              <button type="button" className="btn" disabled={busy} onClick={() => save((db) => makeMain(db, view.style.id, { url: driveUrl(r.drive_id!), title: r.title, channel: null }))} aria-label={`Make ${r.title} the main video`}>
+                Make it the main video
+              </button>
+            </p>
+          )}
           {r.stops_early && r.note && <p className="vg-note">{r.note}</p>}
           {r.chapters.length > 0 && (
             <details className="wp-told">
@@ -297,6 +313,11 @@ function Recordings({ recs, canManage }: { recs: Recording[]; canManage: boolean
           )}
         </div>
       ))}
+      {error && (
+        <p className="sy-error" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
