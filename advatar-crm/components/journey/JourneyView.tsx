@@ -6,7 +6,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { VIDEO_KINDS, clientsText, earnText } from "@/lib/journey-format";
+import { choose } from "@/lib/guide/choices";
 import { Evidence, LevelGuide, NextStep, hasGuide } from "./LevelGuide";
+import { LevelForm, saveLevel } from "./LevelForm";
+import { TickedOff, tickedGroups } from "./TickedOff";
 import type { JourneyData, JourneyLevel, JourneyTick, JourneyVideo } from "@/lib/journey";
 
 const prettyDate = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -22,6 +25,7 @@ export function JourneyView({
   mode,
   marker,
   training = false,
+  canEdit = false,
 }: {
   data: JourneyData;
   mode: "self" | "manage";
@@ -29,6 +33,8 @@ export function JourneyView({
   marker?: { levelId: string; label: string };
   /** Someone on the Sales path: their training is one tap away. */
   training?: boolean;
+  /** The CEO: every level can be changed right here, for everyone on the path. */
+  canEdit?: boolean;
 }) {
   const { path, person } = data;
   const [levelId, setLevelId] = useState(data.levelId);
@@ -42,6 +48,9 @@ export function JourneyView({
   const hereRef = useRef<HTMLLIElement>(null);
   const [learned, setLearned] = useState(data.learned);
   const [doneFill, setDoneFill] = useState(0);
+  const [editing, setEditing] = useState<JourneyLevel | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [showTicked, setShowTicked] = useState(false);
 
   const levels = path?.levels ?? [];
   const hereIndex = levels.findIndex((l) => l.id === levelId);
@@ -181,6 +190,32 @@ export function JourneyView({
     router.refresh();
   }
 
+  // Read afresh: the page leaves out videos nobody has kept, and saving mustn't lose them.
+  async function edit(level: JourneyLevel) {
+    setError(null);
+    setSaved(null);
+    const { data: full, error: e } = await supabase.from("journey_levels").select("*").eq("id", level.id).single();
+    if (e) return setError(plain(e));
+    setEditing(full as unknown as JourneyLevel);
+  }
+  async function storeLevel(level: JourneyLevel, patch: Partial<JourneyLevel>) {
+    setError(null);
+    const bad = await saveLevel(level, patch);
+    if (bad) return setError(bad);
+    setEditing(null);
+    setSaved(level.id);
+    router.refresh();
+  }
+  async function dropVideo(id: string, title: string) {
+    if (!confirm(`Remove “${title}” everywhere it's used? You can put it back in Choose the videos.`)) return;
+    setError(null);
+    const res = await choose(supabase, [id], "remove");
+    if (res.error) return setError(plain(res.error));
+    router.refresh();
+  }
+
+  const ticked = tickedGroups(levels, learned, ticks, data.training);
+  const tickedCount = ticked.reduce((n, g) => n + g.lines.length, 0);
   const here = hereIndex >= 0 ? levels[hereIndex] : null;
   const next = hereIndex >= 0 ? levels[hereIndex + 1] ?? null : levels[0] ?? null;
   const waiting = ticks.filter((t) => t.status === "pending").length;
@@ -189,7 +224,12 @@ export function JourneyView({
     <div className="jy" ref={root}>
       <header className="jy-hero">
         <p className="jy-kicker">{path.name} path</p>
-        <h1 className="jy-title">{mode === "self" ? "Your Journey" : `${person.name}'s journey`}</h1>
+        <div className="jy-title-row">
+          <h1 className="jy-title">{mode === "self" ? "Your Journey" : `${person.name}'s journey`}</h1>
+          <button type="button" className="btn btn-primary" aria-expanded={showTicked} aria-controls="ticked" onClick={() => setShowTicked((x) => !x)}>
+            ✓ {mode === "self" ? "Everything I've ticked off" : "Everything ticked off"} ({tickedCount})
+          </button>
+        </div>
         {here ? (
           <p className="jy-lead">
             {mode === "self" ? "You're" : `${person.name} is`} at <strong>{here.title}</strong>
@@ -212,6 +252,8 @@ export function JourneyView({
           </p>
         )}
       </header>
+
+      {showTicked && <TickedOff groups={ticked} mine={mode === "self"} name={person.name} onClose={() => setShowTicked(false)} />}
 
       {here && guided && <NextStep level={here} learned={learned[here.id] ?? []} ticks={ticks} mine={mode === "self"} name={person.name} />}
 
@@ -270,6 +312,18 @@ export function JourneyView({
                 {state === "done" ? "✓" : i + 1}
               </span>
               <div className="jy-card">
+                {editing?.id === l.id ? (
+                  <>
+                    <p className="cw-sub">This changes the level for everyone on the {path.name} path. Their ticks stay.</p>
+                    <LevelForm l={editing} onSave={(patch) => storeLevel(editing, patch)} onCancel={() => setEditing(null)} />
+                    {error && (
+                      <p className="sy-error" role="alert">
+                        {error}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
                 <div className="jy-card-top">
                   {state === "here" && <span className="jy-here">You are here</span>}
                   {state === "done" && <span className="pill pill-ok">Done{data.reached[l.id] ? ` · ${prettyDate(data.reached[l.id])}` : ""}</span>}
@@ -277,6 +331,16 @@ export function JourneyView({
                   {ready && mode === "manage" && <span className="pill pill-ok">Ready for review</span>}
                   {l.vision && <span className="pill pill-violet">The vision</span>}
                   {i === firstPaid && <span className="pill pill-info">First goal: get paid</span>}
+                  {canEdit && (
+                    <button type="button" className="btn jy-edit" onClick={() => void edit(l)} aria-label={`Edit ${l.title}`}>
+                      Edit this level
+                    </button>
+                  )}
+                  {saved === l.id && (
+                    <span className="jy-ok" role="status">
+                      ✓ Saved for everyone
+                    </span>
+                  )}
                   {marker && marker.levelId === l.id && (
                     <span className="pill pill-warn" title="Only you can see this">
                       {marker.label}
@@ -316,6 +380,7 @@ export function JourneyView({
                     onLearn={(item) => void learn(l, item)}
                     canTick={mode === "self"}
                     dead={data.dead}
+                    onRemove={mode === "manage" ? (w) => void dropVideo(w.youtube_id, w.title) : undefined}
                     proof={proof}
                     proofCount={state === "here" ? `${stepsDone} of ${l.steps.length} signed off` : String(l.steps.length)}
                   />
@@ -338,6 +403,8 @@ export function JourneyView({
                   <button type="button" className="btn jy-move" onClick={() => moveTo(l)}>
                     Move {person.name.split(" ")[0]} to this level
                   </button>
+                )}
+                  </>
                 )}
               </div>
             </li>

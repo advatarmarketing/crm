@@ -3,9 +3,24 @@
 import { useState } from "react";
 import { youtubeId } from "@/lib/performance/youtube";
 import { driveThumbUrl, playerFor } from "@/lib/video-links";
+import { MusicNote } from "./MusicNote";
+
+type Props = { url: string; title: string; channel?: string | null; big?: boolean };
+
+/** A video, with the Moises Live note by its title. `note` is off only where the page already says it once. */
+export function ClickPlayer({ note = true, ...p }: Props & { note?: boolean }) {
+  return note ? (
+    <div className="vg-video">
+      <Player {...p} />
+      <MusicNote />
+    </div>
+  ) : (
+    <Player {...p} />
+  );
+}
 
 /** A still with a play button. The player itself loads only when it's pressed. */
-export function ClickPlayer({ url, title, channel, big = false }: { url: string; title: string; channel?: string | null; big?: boolean }) {
+function Player({ url, title, channel, big = false }: Props) {
   const [on, setOn] = useState(false);
   const [blank, setBlank] = useState(false);
   const id = youtubeId(url);

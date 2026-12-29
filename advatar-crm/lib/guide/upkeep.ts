@@ -3,6 +3,7 @@ import "server-only";
 import { loadClientMeters } from "@/lib/client-work";
 import { youtubeId, youtubeOn } from "@/lib/performance/youtube";
 import { todayKey } from "@/lib/videos";
+import { loadChoices, looksLikePhone } from "./choices";
 import { checkYoutube, listDriveFolder, searchYoutube } from "./google";
 
 /**
@@ -65,11 +66,12 @@ export async function readYoutube(db: Db, deadline: number): Promise<{ ok: boole
     await db.from("guide_private").update({ youtube_ok: ok, youtube_note: note, youtube_at: at, ...(searched ? { searched_at: at } : {}) }).eq("id", true);
     return { ok, note };
   };
-  const [refs, styles, levels, dead] = await Promise.all([
+  const [refs, styles, levels, dead, choices] = await Promise.all([
     db.from("style_refs").select("id, style_id, youtube_id, title, status, source, position"),
     db.from("styles").select("id, title, query, example_url, example_title").eq("active", true).order("position"),
     db.from("journey_levels").select("watch"),
     db.from("guide_dead").select("youtube_id"),
+    loadChoices(db),
   ]);
   if (refs.error || styles.error) return { ok: false, note: "Not set up yet" };
   if (!youtubeOn()) return say(false, "No key yet. Add YOUTUBE_API_KEY in Vercel's settings. The saved videos still show.");
@@ -83,6 +85,7 @@ export async function readYoutube(db: Db, deadline: number): Promise<{ ok: boole
     if (id && !title.has(id)) title.set(id, s.example_title ?? s.title);
   }
   for (const l of (levels.data ?? []) as Db[]) for (const w of l.watch ?? []) if (w.youtube_id && !title.has(w.youtube_id)) title.set(w.youtube_id, w.title);
+  for (const [id, c] of choices.by) if (c === "remove") title.delete(id);
   const check = await checkYoutube([...title.keys()], deadline);
   if (!check.ok) return say(false, check.error);
   const before = new Set(((dead.data ?? []) as Db[]).map((d) => d.youtube_id));
@@ -101,12 +104,12 @@ export async function readYoutube(db: Db, deadline: number): Promise<{ ok: boole
     const res = await searchYoutube(s.query);
     if (!res.ok) return say(false, res.error, found > 0);
     const have = new Set(((refs.data ?? []) as Db[]).filter((r) => r.style_id === s.id).map((r) => r.youtube_id));
-    const add = res.data.filter((v) => !have.has(v.youtube_id)).slice(0, PER_STYLE);
+    const add = res.data.filter((v) => !have.has(v.youtube_id) && !choices.by.has(v.youtube_id) && !looksLikePhone(v.title)).slice(0, PER_STYLE);
     if (!add.length) continue;
     const { error } = await db.from("style_refs").upsert(add.map((v) => ({ ...v, style_id: s.id, status: "review", source: "search", position: 500 })), { onConflict: "style_id,youtube_id", ignoreDuplicates: true });
     if (!error) found += add.length;
   }
-  if (found) await db.rpc("guide_alert", { p_key: "review", p_title: `${found} new videos to look at`, p_body: "Found for your style guides. Staff only see the ones you approve." });
+  if (found) await db.rpc("guide_alert", { p_key: "review", p_title: `${found} new videos to look at`, p_body: "Found for your style guides. Your team only sees the ones you keep." });
   return say(true, `Checked ${check.data.checked.length} saved videos. ${found} new to review${check.data.dead.size ? `, ${check.data.dead.size} hidden` : ""}.`, true);
 }
 

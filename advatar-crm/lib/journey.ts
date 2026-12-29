@@ -8,6 +8,8 @@
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type QueryableClient = { from: (table: string) => any };
 
+import { loadChoices } from "@/lib/guide/choices";
+
 export interface JourneyStep {
   id: string;
   text: string;
@@ -78,6 +80,8 @@ export interface JourneyData {
   videos: JourneyVideo[];
   /** 0094: Learn and Practise ticks ("l:<id>", "p:<id>") for the level they're on. */
   learned: Record<string, string[]>;
+  /** Sales training they've finished, for "everything ticked off". */
+  training: { id: string; title: string }[];
   /** YouTube videos that stopped working. */
   dead: string[];
 }
@@ -104,19 +108,23 @@ export async function loadMinimums(supabase: QueryableClient): Promise<Map<strin
 }
 
 export async function loadJourney(supabase: QueryableClient, profileId: string, name: string): Promise<JourneyData> {
-  const empty: JourneyData = { available: false, person: { id: profileId, name }, path: null, levelId: null, startedOn: null, reached: {}, ticks: [], videos: [], learned: {}, dead: [] };
+  const empty: JourneyData = { available: false, person: { id: profileId, name }, path: null, levelId: null, startedOn: null, reached: {}, ticks: [], videos: [], learned: {}, training: [], dead: [] };
   const { available, paths } = await loadPaths(supabase);
   if (!available) return empty;
-  const [m, r, t, v, learn, gone] = await Promise.all([
+  const [m, r, t, v, learn, gone, choices, trained] = await Promise.all([
     supabase.from("journey_members").select("path_id, level_id, started_on").eq("profile_id", profileId).maybeSingle(),
     supabase.from("journey_reached").select("level_id, reached_on").eq("profile_id", profileId),
     supabase.from("journey_ticks").select("*").eq("profile_id", profileId),
     supabase.from("journey_videos").select("id, kind, url, title, note, level_id, added_at").eq("profile_id", profileId).order("added_at"),
     supabase.from("journey_learning").select("level_id, item_id").eq("profile_id", profileId),
     supabase.from("guide_dead").select("youtube_id"),
+    loadChoices(supabase),
+    supabase.from("training_progress").select("item_id, training_items(title, position)").eq("person_id", profileId),
   ]);
   const member = m.data as { path_id: string; level_id: string | null; started_on: string } | null;
-  const path = member ? paths.find((p) => p.id === member.path_id) ?? null : null;
+  const found = member ? paths.find((p) => p.id === member.path_id) ?? null : null;
+  // 0102: only the videos somebody pressed Keep on.
+  const path = found && { ...found, levels: found.levels.map((l) => (l.watch?.length ? { ...l, watch: l.watch.filter((w) => choices.by.get(w.youtube_id) === "keep") } : l)) };
   return {
     available: true,
     person: { id: profileId, name },
@@ -127,6 +135,10 @@ export async function loadJourney(supabase: QueryableClient, profileId: string, 
     ticks: (t.data ?? []) as JourneyTick[],
     videos: (v.data ?? []) as JourneyVideo[],
     learned: ((learn.data ?? []) as { level_id: string; item_id: string }[]).reduce<Record<string, string[]>>((m2, x) => ({ ...m2, [x.level_id]: [...(m2[x.level_id] ?? []), x.item_id] }), {}),
+    training: ((trained.data ?? []) as { item_id: string; training_items: { title: string; position: number } | null }[])
+      .filter((x) => x.training_items)
+      .sort((a, b) => a.training_items!.position - b.training_items!.position)
+      .map((x) => ({ id: x.item_id, title: x.training_items!.title })),
     dead: ((gone.data ?? []) as { youtube_id: string }[]).map((x) => x.youtube_id),
   };
 }

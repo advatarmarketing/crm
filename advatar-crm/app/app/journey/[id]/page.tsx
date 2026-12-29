@@ -27,7 +27,7 @@ export default async function PersonJourneyPage({ params }: { params: { id: stri
       <p style={{ margin: "0 0 12px" }}>
         <Link href="/app/journey/team">← Team journeys</Link>
       </p>
-      <JourneyView data={data} mode="manage" marker={markerLevel ? { levelId: markerLevel, label: "Minimum level (only you see this)" } : undefined} />
+      <JourneyView data={data} mode="manage" canEdit={role === "ceo"} marker={markerLevel ? { levelId: markerLevel, label: "Minimum level (only you see this)" } : undefined} />
     </main>
   );
 }

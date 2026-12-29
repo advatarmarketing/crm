@@ -181,8 +181,20 @@ guidelines, and videos to learn from. **From the web** are YouTube videos,
   top. AI help has four messages to copy into an AI tool, with the client's
   details filled in. Anything in [square brackets] you fill in yourself.
 - The CEO and operations manager can change, add and reorder everything.
-  **Stand-in** means the example is someone else's video: paste one of ours
-  in **Replace with our own video**. Staff don't see that label.
+- **Change the main video** sits under the big video on each style: paste a
+  YouTube or Drive link, or press **Make it the main video** on any other one.
+- Every guide video has a note to listen with **Moises Live**, to avoid music.
+
+### Choose the videos (CEO and operations manager)
+**Tools → Guidelines → Styles → Choose the videos.**
+
+- Nothing from YouTube shows to your team until you press **Keep**. Needs
+  database update **0102**; until it's run, no YouTube videos show at all.
+- **Remove** takes a video off everywhere it's used, including Your Journey.
+  It waits under **Removed**, so you can put it back.
+- Videos about filming on a phone or with DJI are marked, and the weekly
+  search skips them.
+- The CRM can't tell who is in a video. Watch it before you keep it.
 
 **The quality check.** A videographer ticks all the points before sending a
 video, and again for each new version. Without it the video can't be sent.
@@ -195,9 +207,9 @@ We keep who ticked it and when. The points are on **System → Checklists**.
   first, then press **Load**. It only fills empty places. Where you've
   written something different, yours stays and you see both. It's safe to
   load the same file again.
-- **To review**: every Tuesday it looks on YouTube for new videos for each
-  style. Staff only see the ones you **Approve**. Videos that stop working
-  are hidden by themselves and you're told which.
+- **Choose the videos**: every Tuesday it looks on YouTube for new videos for
+  each style. They wait for your **Keep**. Videos that stop working are hidden
+  by themselves and you're told which.
 - **Our recordings**: ones marked **Waiting for the video** need a Drive
   link. New ones need a style. Staff see neither until they're ready.
 - **Is it connected?**: checks the YouTube key and your Drive folder.
@@ -229,6 +241,12 @@ means, what you can do, a **client range** and an **earnings range in £**
   Watch** and **Proof to move up**. They can add a link or note to show a
   proof was done. When every proof is signed off it says **Ready for
   review**. Nobody moves up by themselves: you decide.
+- The same **Your next step** is at the top of a videographer's Dashboard.
+- **Everything I've ticked off**, beside the title, opens one plain list of
+  every tick so far. The CEO and operations manager see it on each person's page.
+- **Edit this level** (CEO only, on any person's journey) changes every line
+  right there: reword, move, add or take out. It saves for everyone on that
+  path, and rewording a line keeps people's ticks.
 - There are two paths to start with: **Videographer** and **Sales**. Put
   each person on one under **Your Journey → Team journeys**.
 - People tick their own steps; they show as **Waiting for sign-off** until

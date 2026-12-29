@@ -364,7 +364,7 @@ async function verifyGuide() {
   console.log("\n--- Videographer guide (0094) ---");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const client = (await signInAs(TEST_EMAILS.client)) as any;
-  for (const t of ["styles", "style_refs", "style_runs", "recordings", "guide_pages", "guide_private", "quality_passes", "client_health_days", "handovers", "journey_learning"]) {
+  for (const t of ["styles", "style_refs", "style_runs", "recordings", "guide_pages", "guide_private", "guide_video_choices", "quality_passes", "client_health_days", "handovers", "journey_learning"]) {
     const { data, error } = await client.from(t).select("*").limit(1);
     expectEmpty(`${t}: a client never sees it`, data, error);
   }
@@ -382,6 +382,8 @@ async function verifyGuide() {
     }
     const style = await sb.from("styles").insert({ key: "x-test", title: "x" }).select("id");
     expectRejected(`styles: only the CEO and operations change them (${email})`, style.data, style.error);
+    const pick = await sb.from("guide_video_choices").insert({ youtube_id: "aaaaaaaaaaa", choice: "keep" }).select("youtube_id");
+    expectRejected(`guide_video_choices: only the CEO and operations choose (${email})`, pick.data, pick.error);
     const pass = await sb.from("quality_passes").insert({ client_id: "00000000-0000-0000-0000-000000000000", done_by: uid, items: 11 }).select("id");
     expectRejected(`quality_passes: nobody can write one by hand (${email})`, pass.data, pass.error);
   }

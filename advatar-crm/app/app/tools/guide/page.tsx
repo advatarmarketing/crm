@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { GuideSetup, type SetupData } from "@/components/guide/GuideSetup";
-import { RECORDING_COLUMNS, REF_COLUMNS, type Recording, type StyleRef } from "@/lib/guide/types";
+import { loadChooser } from "@/lib/guide/chooser";
+import { RECORDING_COLUMNS, type Recording } from "@/lib/guide/types";
 import { youtubeId } from "@/lib/performance/youtube";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +19,9 @@ export default async function GuideSetupPage() {
   if (!user) redirect("/login");
   const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
   if (!["ceo", "operations_manager"].includes(me?.role ?? "")) redirect("/app/tools");
-  const [styles, review, recordings, priv, dead, refs, levels] = await Promise.all([
+  const [styles, chooser, recordings, priv, dead, refs, levels] = await Promise.all([
     supabase.from("styles").select("id, key, title, example_url, example_title").order("position"),
-    supabase.from("style_refs").select(REF_COLUMNS).eq("status", "review").order("found_at").limit(200),
+    loadChooser(supabase),
     supabase.from("recordings").select(RECORDING_COLUMNS).order("position").order("created_at"),
     supabase.from("guide_private").select("*").maybeSingle(),
     supabase.from("guide_dead").select("youtube_id, why").order("found_at", { ascending: false }),
@@ -42,7 +43,7 @@ export default async function GuideSetupPage() {
   };
   const data: SetupData = {
     styles: styles.data ?? [],
-    review: (review.data ?? []) as StyleRef[],
+    toChoose: chooser.toChoose,
     recordings: (recordings.data ?? []) as Recording[],
     dead: ((dead.data ?? []) as { youtube_id: string; why: string }[]).map((d) => ({ ...d, ...name(d.youtube_id) })),
     priv: priv.data,
