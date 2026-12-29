@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
+import { LoadingVeil } from "@/components/PageLoading";
 import { login, type LoginState } from "./actions";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -242,6 +243,7 @@ function SubmitButton() {
       }}
     >
       {pending ? "Signing in…" : "Sign in"}
+      {pending && <LoadingVeil />}
     </button>
   );
 }

@@ -6,6 +6,7 @@ import { ensureThreadForClient } from "@/lib/messaging/actions";
 import { MessageBubbleList, type ChatMessage } from "@/components/messaging/MessageBubbleList";
 import { MessageComposer } from "@/components/messaging/MessageComposer";
 import { MarkThreadRead } from "@/components/messaging/MarkThreadRead";
+import { useChatPane } from "@/components/messaging/useChatPane";
 import { ChatReplySuggestions } from "@/components/replier/ChatReplySuggestions";
 
 export interface ChatThreadSeed {
@@ -74,7 +75,7 @@ export function ChatShell({
   // one is shown at a time and this decides which. It is ignored
   // entirely above the breakpoint (see .chat rules in globals.css),
   // which is why selecting a client can set it unconditionally.
-  const [mobilePane, setMobilePane] = useState<"list" | "thread">("list");
+  const pane = useChatPane();
 
   const selectedThreadId = useMemo(
     () => threads.find((t) => t.clientId === selectedClientId)?.threadId ?? null,
@@ -179,7 +180,7 @@ export function ChatShell({
 
   function selectThread(clientId: string) {
     setSelectedClientId(clientId);
-    setMobilePane("thread");
+    pane.show();
     // Optimistic: the reader is looking at this thread right now.
     // The real mark-as-read call (MarkThreadRead below) and its
     // Realtime echo will settle the exact count shortly after.
@@ -207,7 +208,7 @@ export function ChatShell({
   const selected = threads.find((t) => t.clientId === selectedClientId) ?? null;
 
   return (
-    <div className={`chat ${mobilePane === "thread" ? "chat--thread" : "chat--list"}`}>
+    <div className={`chat ${pane.open ? "chat--thread" : "chat--list"}`} ref={pane.top}>
       <aside className="chat-list" style={{ width: 300, flexShrink: 0, borderRight: "1px solid var(--border)", overflowY: "auto" }}>
         <h1
           style={{
@@ -330,7 +331,7 @@ export function ChatShell({
               <button
                 type="button"
                 className="chat-back"
-                onClick={() => setMobilePane("list")}
+                onClick={pane.back}
                 aria-label="Back to conversations"
                 style={{
                   alignItems: "center",
@@ -350,7 +351,10 @@ export function ChatShell({
                   <path d="M15 18l-6-6 6-6" />
                 </svg>
               </button>
-              <h2 style={{ fontFamily: "var(--font-display)", fontSize: 20, margin: 0 }}>{selected.clientName}</h2>
+              <div style={{ minWidth: 0 }}>
+                <h2 style={{ fontFamily: "var(--font-display)", fontSize: 20, margin: 0, overflowWrap: "anywhere" }}>{selected.clientName}</h2>
+                <p style={{ fontFamily: "var(--font-body)", fontSize: 12.5, color: "var(--text-3)", margin: "2px 0 0" }}>The client reads this in their app</p>
+              </div>
             </header>
             <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", padding: "16px 24px" }}>
               {messagesLoading ? (

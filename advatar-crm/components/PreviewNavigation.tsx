@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { LOADING } from "@/components/PageLoading";
 
 /**
  * Keeps the preview a preview while somebody clicks around in it.
@@ -45,6 +46,7 @@ export function PreviewNavigation() {
 
       url.searchParams.set("_viewAs", "1");
       event.preventDefault();
+      window.dispatchEvent(new Event(LOADING));
       window.location.assign(url.toString());
     }
 

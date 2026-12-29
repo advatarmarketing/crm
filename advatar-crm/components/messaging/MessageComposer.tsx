@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { sendMessage } from "@/lib/messaging/actions";
+import { ONLY_LOOKING, onlyLooking } from "@/lib/view-as";
 
 /**
  * Phase 10: shared by both ChatShell (staff/ceo/videographer) and the
@@ -65,6 +66,7 @@ export function MessageComposer({
   async function doSend() {
     const body = value.trim();
     if (!body || sending) return;
+    if (onlyLooking()) return setError(ONLY_LOOKING);
 
     setSending(true);
     setError(null);

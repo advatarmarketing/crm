@@ -1,3 +1,4 @@
+import { PageLoading } from "@/components/PageLoading";
 import { Suspense, type ReactNode } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -59,6 +60,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
   const soon = {
+    // They opened the app themselves. Never counted when somebody else is only looking at it.
+    opened: early(isPreview ? Promise.resolve(null) : db.rpc("app_opened")),
     seen: early(myRole === "client" ? db.from("profiles").select("tour_seen_at").eq("id", user.id).maybeSingle() : Promise.resolve(null)),
     alerts: early(db.from("alert_settings").select("user_id").limit(1)),
     voice: early(!isPreview && myRole === "ceo" ? db.from("voice_runs").select("id").limit(1) : Promise.resolve({ error: true })),
@@ -107,9 +110,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const showsTour = !isPreview && (tourKind !== null || role === "ceo" || role === "operations_manager");
   const tour = showsTour ? await soon.tour : null;
 
+  await soon.opened;
+
   return (
     <div style={{ minHeight: "100vh" }}>
       <ScrollReveal />
+      <PageLoading />
       {isPreview && <PreviewNavigation />}
       <AppNav role={profile.role as ProfileRole} notifications={(notifications ?? []) as AppNotification[]} hidden={hiddenLinks} />
       {/* Not while previewing somebody else's login: their toasts are

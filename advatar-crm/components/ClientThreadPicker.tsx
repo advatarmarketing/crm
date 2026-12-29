@@ -3,6 +3,8 @@
 import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useChatPane } from "@/components/messaging/useChatPane";
+import { ChatTop } from "@/components/messaging/ChatTop";
 import { ClientTeamThread, type TeamMessage } from "./ClientTeamThread";
 
 export interface PickableClient {
@@ -38,10 +40,12 @@ export function ClientThreadPicker({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const pane = useChatPane();
   const supabase = createClient();
 
   async function open(client: PickableClient) {
     setSelected(client);
+    pane.show();
     setLoading(true);
     setError(null);
     setMessages([]);
@@ -76,8 +80,8 @@ export function ClientThreadPicker({
   }
 
   return (
-    <div className="dm-layout">
-      <div style={{ minWidth: 0 }}>
+    <div className={`dm-layout ${pane.open ? "dm-layout--chat" : ""}`}>
+      <div className="dm-names">
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
           {clients.map((c) => {
             const active = selected?.id === c.id;
@@ -86,6 +90,7 @@ export function ClientThreadPicker({
                 <button
                   type="button"
                   onClick={() => open(c)}
+                  aria-pressed={active}
                   style={{
                     width: "100%",
                     textAlign: "left",
@@ -109,26 +114,14 @@ export function ClientThreadPicker({
         </ul>
       </div>
 
-      <div style={{ minWidth: 0 }}>
+      <div className="dm-chat" ref={pane.top}>
         {!selected ? (
           <p style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text-3)" }}>
             Pick a client to see the team&rsquo;s notes about them.
           </p>
         ) : (
           <div>
-            <h3 style={{ fontFamily: "var(--font-display)", fontSize: 18, margin: "0 0 2px" }}>{selected.name}</h3>
-            <p
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 10.5,
-                letterSpacing: "0.06em",
-                textTransform: "uppercase",
-                color: "var(--text-3)",
-                margin: "0 0 14px",
-              }}
-            >
-              Internal — the client cannot see this
-            </p>
+            <ChatTop name={selected.name} note="Team only. The client cannot see this" back="All clients" onBack={pane.back} />
 
             {error && <p style={{ color: "var(--status-closed)", fontSize: 12.5 }}>{error}</p>}
 

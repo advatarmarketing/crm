@@ -52,10 +52,13 @@ export default async function LoginsPage() {
   // already established the caller manages logins.
   const admin = createAdminClient();
 
-  const [{ data: profileRows }, { data: clientRows }, { data: authUsers }] = await Promise.all([
+  const [{ data: profileRows }, { data: clientRows }, { data: authUsers }, { data: opens }] = await Promise.all([
     admin.from("profiles").select("id, full_name, role, client_id"),
     admin.from("clients").select("id, name").order("name"),
     admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+    // Not the sign-in date: "See their CRM" signs in behind the scenes, which moves it.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (admin as any).from("app_opens").select("user_id, opened_at"),
   ]);
 
   // Fetched separately from the query above, and allowed to come back
@@ -69,8 +72,10 @@ export default async function LoginsPage() {
   );
 
   const authById = new Map(
-    (authUsers?.users ?? []).map((u) => [u.id, { email: u.email ?? null, lastSignInAt: u.last_sign_in_at ?? null }])
+    (authUsers?.users ?? []).map((u) => [u.id, { email: u.email ?? null, signedIn: Boolean(u.last_sign_in_at) }])
   );
+
+  const openedById = new Map(((opens ?? []) as { user_id: string; opened_at: string }[]).map((o) => [o.user_id, o.opened_at]));
 
   const clients: ClientOption[] = ((clientRows ?? []) as { id: string; name: string }[]).map((c) => ({
     id: c.id,
@@ -92,7 +97,8 @@ export default async function LoginsPage() {
         email: auth?.email ?? null,
         clientName: p.client_id ? clientNameById.get(p.client_id) ?? null : null,
         notifyEmail: notifyEmailById.get(p.id) ?? null,
-        lastSignInAt: auth?.lastSignInAt ?? null,
+        lastOpenedAt: openedById.get(p.id) ?? null,
+        signedIn: auth?.signedIn ?? false,
         manageable: creatableRoles.includes(p.role as ProfileRole),
         // CEO only, and not your own row — looking at your own CRM
         // through a window is just your CRM.

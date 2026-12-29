@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { markThreadRead } from "@/lib/messaging/actions";
+import { onlyLooking } from "@/lib/view-as";
 
 /**
  * Phase 10: renders nothing — fires `markThreadRead` once whenever
@@ -16,7 +17,7 @@ import { markThreadRead } from "@/lib/messaging/actions";
  */
 export function MarkThreadRead({ threadId, tick = 0 }: { threadId: string | null; tick?: number }) {
   useEffect(() => {
-    if (!threadId) return;
+    if (!threadId || onlyLooking()) return;
     markThreadRead(threadId);
     // `tick` is intentionally in the dependency array with no other
     // use — see the comment above.

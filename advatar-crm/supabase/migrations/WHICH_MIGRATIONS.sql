@@ -316,6 +316,10 @@ from (
     (
       '0100', 'One alert, not two, when a client asks for changes',
       case when exists (select 1 from pg_proc where proname = 'notify_feedback' and prosrc like '%client_decided_at = now()%') then 'RUN' else 'NOT RUN' end
+    ),
+    (
+      '0101', 'Last opened: only when they open the app themselves, never when you look at their CRM',
+      case when exists (select 1 from pg_proc where proname = 'app_opened' and prosrc like '%5 minutes%') then 'RUN' else 'NOT RUN' end
     )
 ) as t(migration, what_it_adds, status)
 order by migration;

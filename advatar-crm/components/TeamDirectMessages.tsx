@@ -4,7 +4,9 @@ import { plain } from "@/lib/plain-error";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { displayName } from "@/lib/names";
+import { onlyLooking } from "@/lib/view-as";
+import { useChatPane } from "@/components/messaging/useChatPane";
+import { ChatTop } from "@/components/messaging/ChatTop";
 
 export interface Teammate {
   id: string;
@@ -58,14 +60,20 @@ export function TeamDirectMessages({
     new Map(teammates.map((t) => [t.id, t.unread]))
   );
 
+  const [looking, setLooking] = useState(false);
+  const pane = useChatPane();
   const supabase = createClient();
   const router = useRouter();
 
   async function openConversation(person: Teammate) {
+    if (person.id !== selected?.id) setBody("");
     setSelected(person);
-    setLoading(true);
+    pane.show();
     setError(null);
     setMessages([]);
+    // Private between the two of them: looking at a login doesn't open these.
+    if (onlyLooking()) return setLooking(true);
+    setLoading(true);
 
     const { data, error: loadError } = await supabase
       .from("direct_messages")
@@ -138,8 +146,8 @@ export function TeamDirectMessages({
   }
 
   return (
-    <div className="dm-layout">
-      <div style={{ minWidth: 0 }}>
+    <div className={`dm-layout ${pane.open ? "dm-layout--chat" : ""}`}>
+      <div className="dm-names">
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4 }}>
           {teammates.map((t) => {
             const unread = unreadByPerson.get(t.id) ?? 0;
@@ -149,6 +157,7 @@ export function TeamDirectMessages({
                 <button
                   type="button"
                   onClick={() => openConversation(t)}
+                  aria-pressed={active}
                   style={{
                     width: "100%",
                     textAlign: "left",
@@ -194,16 +203,20 @@ export function TeamDirectMessages({
         </ul>
       </div>
 
-      <div style={{ minWidth: 0 }}>
+      <div className="dm-chat" ref={pane.top}>
         {!selected ? (
           <p style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text-3)" }}>
             Pick someone to start a conversation.
           </p>
         ) : (
           <div>
-            <h3 style={{ fontFamily: "var(--font-display)", fontSize: 18, margin: "0 0 12px" }}>{selected.name}</h3>
+            <ChatTop name={selected.name} note={`${ROLE_LABEL[selected.role] ?? selected.role} · only the two of you can read this`} back="All names" onBack={pane.back} />
 
-            {loading ? (
+            {looking ? (
+              <p style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text-3)", margin: "0 0 12px" }}>
+                These are private between the two of them, so they don&rsquo;t show here. To message {selected.name} yourself, close this window and use your own Messages.
+              </p>
+            ) : loading ? (
               <p style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text-3)" }}>Loading…</p>
             ) : messages.length === 0 ? (
               <p style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text-3)", margin: "0 0 12px" }}>
@@ -264,7 +277,7 @@ export function TeamDirectMessages({
 
             {error && <p style={{ color: "var(--status-closed)", fontSize: 12.5, margin: "0 0 8px" }}>{error}</p>}
 
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: looking ? "none" : "flex", gap: 8, flexWrap: "wrap" }}>
               <textarea
                 value={body}
                 onChange={(e) => setBody(e.target.value)}

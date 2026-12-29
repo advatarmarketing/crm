@@ -145,6 +145,13 @@ export async function openViewAs(cookieValue: string | undefined): Promise<ViewA
   }
 }
 
+/** In the browser: is this page somebody else's CRM, opened to look at? */
+export function onlyLooking(): boolean {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get(VIEW_AS_PARAM) === "1";
+}
+
+export const ONLY_LOOKING = "You're only looking at their CRM, so nothing can be sent or changed here. Close this window to use your own login.";
+
 /** Adds the preview marker to a path, keeping any query already on it. */
 export function withViewAs(path: string): string {
   const [before, hash] = path.split("#");
